@@ -37,11 +37,14 @@ function criarJogo(tamanho) {
         motivoFim: "",          // "passes" (dois passes seguidos) ou "desistencia"
         vencedor: VAZIO,        // a cor de quem ganhou (na desistência ou depois da contagem)
         mortas: {},             // pedras marcadas como mortas na contagem, no formato "linha,coluna"
-        contagemConfirmada: false, // true depois de apertar "Confirmar contagem"
-        resultado: null         // os pontos finais, guardados ao confirmar a contagem
+        acordo: {},             // acordo[PRETO] e acordo[BRANCO]: true quando aquele jogador concordou com a contagem
+        contagemConfirmada: false, // true quando os dois concordaram
+        resultado: null         // os pontos finais, guardados quando os dois concordam
     };
     jogo.capturas[PRETO] = 0;
     jogo.capturas[BRANCO] = 0;
+    jogo.acordo[PRETO] = false;
+    jogo.acordo[BRANCO] = false;
     return jogo;
 }
 
@@ -263,8 +266,146 @@ function emContagem(jogo) {
     return jogo.fim && jogo.motivoFim === "passes" && !jogo.contagemConfirmada;
 }
 
+// Acha as pedras de uma cor que estão vivas COM CERTEZA, pelo algoritmo
+// de Benson. Não é palpite: é uma prova. Um grupo que passa nesse teste
+// não pode ser capturado nem que o adversário jogue quantas vezes quiser
+// (o caso típico é um grupo com dois "olhos" separados).
+// Grupos que não passam podem estar vivos ou mortos: aí só os jogadores decidem.
+// Devolve um objeto com as pedras vivas no formato "linha,coluna" = true.
+function vidaGarantida(jogo, cor) {
+    var tamanho = jogo.tamanho;
+    var tabuleiro = jogo.tabuleiro;
+
+    // 1) Grupos (cadeias) da cor: numera cada um e anota de qual grupo é cada pedra.
+    var grupoDoPonto = {};      // "linha,coluna" -> número do grupo
+    var grupos = [];            // grupos[n] = lista de pedras
+    for (var l = 0; l < tamanho; l++) {
+        for (var c = 0; c < tamanho; c++) {
+            if (tabuleiro[l][c] === cor && grupoDoPonto[l + "," + c] === undefined) {
+                var pedras = grupoDe(jogo, l, c).pedras;
+                for (var p = 0; p < pedras.length; p++) {
+                    grupoDoPonto[pedras[p][0] + "," + pedras[p][1]] = grupos.length;
+                }
+                grupos.push(pedras);
+            }
+        }
+    }
+
+    // 2) Regiões: pedaços ligados de pontos que NÃO são da cor (vazios ou do
+    //    adversário). Para cada região, anota os pontos vazios e os grupos
+    //    da cor que encostam nela.
+    var regioes = [];
+    var vista = {};
+    for (var rl = 0; rl < tamanho; rl++) {
+        for (var rc = 0; rc < tamanho; rc++) {
+            if (tabuleiro[rl][rc] === cor || vista[rl + "," + rc]) {
+                continue;
+            }
+            var vazios = [];
+            var gruposVizinhos = {};
+            var aVisitar = [[rl, rc]];
+            vista[rl + "," + rc] = true;
+            while (aVisitar.length > 0) {
+                var atual = aVisitar.pop();
+                if (tabuleiro[atual[0]][atual[1]] === VAZIO) {
+                    vazios.push(atual);
+                }
+                var lista = vizinhos(jogo, atual[0], atual[1]);
+                for (var i = 0; i < lista.length; i++) {
+                    var chave = lista[i][0] + "," + lista[i][1];
+                    if (tabuleiro[lista[i][0]][lista[i][1]] === cor) {
+                        gruposVizinhos[grupoDoPonto[chave]] = true;
+                    } else if (!vista[chave]) {
+                        vista[chave] = true;
+                        aVisitar.push(lista[i]);
+                    }
+                }
+            }
+            regioes.push({ vazios: vazios, gruposVizinhos: gruposVizinhos });
+        }
+    }
+
+    // Uma região é "vital" (um olho de verdade) para um grupo quando o grupo
+    // encosta nela e TODOS os pontos vazios dela são liberdades desse grupo.
+    function regiaoVitalPara(regiao, numeroDoGrupo) {
+        if (regiao.gruposVizinhos[numeroDoGrupo] !== true) {
+            return false;
+        }
+        for (var v = 0; v < regiao.vazios.length; v++) {
+            var encosta = false;
+            var viz = vizinhos(jogo, regiao.vazios[v][0], regiao.vazios[v][1]);
+            for (var k = 0; k < viz.length; k++) {
+                if (grupoDoPonto[viz[k][0] + "," + viz[k][1]] === numeroDoGrupo) {
+                    encosta = true;
+                }
+            }
+            if (!encosta) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // 3) Repete até não mudar mais:
+    //    - tira os grupos com menos de 2 regiões vitais;
+    //    - tira as regiões que encostam num grupo que foi tirado.
+    var grupoAtivo = [];
+    for (var g = 0; g < grupos.length; g++) {
+        grupoAtivo.push(true);
+    }
+    var regiaoAtiva = [];
+    for (var r = 0; r < regioes.length; r++) {
+        regiaoAtiva.push(true);
+    }
+
+    var mudou = true;
+    while (mudou) {
+        mudou = false;
+        for (var ga = 0; ga < grupos.length; ga++) {
+            if (!grupoAtivo[ga]) {
+                continue;
+            }
+            var vitais = 0;
+            for (var ra = 0; ra < regioes.length; ra++) {
+                if (regiaoAtiva[ra] && regiaoVitalPara(regioes[ra], ga)) {
+                    vitais = vitais + 1;
+                }
+            }
+            if (vitais < 2) {
+                grupoAtivo[ga] = false;
+                mudou = true;
+            }
+        }
+        for (var rb = 0; rb < regioes.length; rb++) {
+            if (!regiaoAtiva[rb]) {
+                continue;
+            }
+            for (var numero in regioes[rb].gruposVizinhos) {
+                if (!grupoAtivo[Number(numero)]) {
+                    regiaoAtiva[rb] = false;
+                    mudou = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // 4) Os grupos que sobraram estão vivos com certeza.
+    var vivas = {};
+    for (var gv = 0; gv < grupos.length; gv++) {
+        if (grupoAtivo[gv]) {
+            for (var pv = 0; pv < grupos[gv].length; pv++) {
+                vivas[grupos[gv][pv][0] + "," + grupos[gv][pv][1]] = true;
+            }
+        }
+    }
+    return vivas;
+}
+
 // Marca como morto o grupo inteiro da pedra clicada.
 // Se o grupo já estava marcado, desmarca.
+// Grupos com vida garantida (vidaGarantida) não podem ser marcados.
+// Qualquer mudança apaga os acordos: os dois precisam concordar de novo.
 // Devolve "" quando deu certo, ou o motivo quando não pode.
 function marcarGrupoMorto(jogo, linha, coluna) {
     if (!emContagem(jogo)) {
@@ -277,6 +418,16 @@ function marcarGrupoMorto(jogo, linha, coluna) {
     var grupo = grupoDe(jogo, linha, coluna);
     // Se a pedra clicada já está marcada, o grupo todo é desmarcado; senão, marcado.
     var jaMarcado = jogo.mortas[linha + "," + coluna] === true;
+
+    if (!jaMarcado) {
+        var vivas = vidaGarantida(jogo, jogo.tabuleiro[linha][coluna]);
+        if (vivas[linha + "," + coluna] === true) {
+            return "Esse grupo está vivo com certeza (tem dois olhos) e não pode ser marcado como morto.";
+        }
+    }
+
+    jogo.acordo[PRETO] = false;
+    jogo.acordo[BRANCO] = false;
     for (var i = 0; i < grupo.pedras.length; i++) {
         var chave = grupo.pedras[i][0] + "," + grupo.pedras[i][1];
         if (jaMarcado) {
@@ -402,15 +553,38 @@ function calcularPontos(jogo) {
     };
 }
 
-// Confirma a contagem: guarda o resultado final e o vencedor.
+// O jogador da cor indicada concorda com as marcações da contagem.
+// Quando os dois concordam, a contagem é confirmada: o resultado final
+// e o vencedor ficam guardados.
 // Devolve "" quando deu certo, ou o motivo quando não pode.
-function confirmarContagem(jogo) {
+function concordar(jogo, cor) {
     if (!emContagem(jogo)) {
-        return "Não há contagem para confirmar.";
+        return "Não há contagem para concordar.";
     }
-    jogo.resultado = calcularPontos(jogo);
-    jogo.vencedor = jogo.resultado.vencedor;
-    jogo.contagemConfirmada = true;
+    jogo.acordo[cor] = true;
+    if (jogo.acordo[PRETO] && jogo.acordo[BRANCO]) {
+        jogo.resultado = calcularPontos(jogo);
+        jogo.vencedor = jogo.resultado.vencedor;
+        jogo.contagemConfirmada = true;
+    }
+    return "";
+}
+
+// Os jogadores não chegaram a um acordo sobre os grupos mortos:
+// as marcações são apagadas e a partida volta, para resolver no tabuleiro.
+// Joga quem jogaria em seguida (o adversário de quem passou por último).
+// Devolve "" quando deu certo, ou o motivo quando não pode.
+function continuarJogando(jogo) {
+    if (!emContagem(jogo)) {
+        return "Só dá para continuar jogando durante a contagem.";
+    }
+    jogo.fim = false;
+    jogo.motivoFim = "";
+    jogo.mortas = {};
+    jogo.acordo[PRETO] = false;
+    jogo.acordo[BRANCO] = false;
+    jogo.passesSeguidos = 0;
+    jogo.ultimoPasse = VAZIO;
     return "";
 }
 

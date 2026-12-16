@@ -18,7 +18,9 @@ var textoMensagem = null;
 var textoResultado = null;
 var botaoPassar = null;
 var botaoDesistir = null;
-var botaoConfirmar = null;
+var botaoPretoConcorda = null;
+var botaoBrancoConcorda = null;
+var botaoContinuar = null;
 
 // Distância entre duas linhas do tabuleiro, em pixels.
 function tamanhoDaCasa() {
@@ -174,7 +176,9 @@ function textoDosPontos(pontos) {
 // no fim), o placar de capturas e os botões.
 function mostrarVez() {
     textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
-    botaoConfirmar.hidden = true;
+    botaoPretoConcorda.hidden = true;
+    botaoBrancoConcorda.hidden = true;
+    botaoContinuar.hidden = true;
 
     if (jogo.fim) {
         botaoPassar.disabled = true;
@@ -192,8 +196,13 @@ function mostrarVez() {
             textoResultado.textContent = textoDosPontos(pontos) + ". " + nomeDaCor(pontos.vencedor) + " venceu por " + formatarPontos(pontos.diferenca) + " pontos! Aperte F5 para um jogo novo.";
         } else {
             textoVez.textContent = "Contagem de pontos";
-            textoResultado.textContent = "Cliquem nos grupos mortos para marcar (clique de novo desmarca). Pontos agora: " + textoDosPontos(pontos) + " (o branco tem " + formatarPontos(KOMI) + " de komi).";
-            botaoConfirmar.hidden = false;
+            textoResultado.textContent = "Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. Pontos agora: " + textoDosPontos(pontos) + " (o branco tem " + formatarPontos(KOMI) + " de komi). " + textoDoAcordo();
+            botaoPretoConcorda.hidden = false;
+            botaoBrancoConcorda.hidden = false;
+            botaoContinuar.hidden = false;
+            // Quem já concordou fica com o botão desligado.
+            botaoPretoConcorda.disabled = jogo.acordo[PRETO];
+            botaoBrancoConcorda.disabled = jogo.acordo[BRANCO];
         }
         return;
     }
@@ -204,10 +213,37 @@ function mostrarVez() {
     botaoDesistir.disabled = false;
 }
 
-// Botão "Confirmar contagem".
-function aoConfirmar() {
-    textoMensagem.textContent = confirmarContagem(jogo);
+// Texto que diz quem já concordou com a contagem.
+function textoDoAcordo() {
+    var preto = "aguardando";
+    var branco = "aguardando";
+    if (jogo.acordo[PRETO]) {
+        preto = "concordou";
+    }
+    if (jogo.acordo[BRANCO]) {
+        branco = "concordou";
+    }
+    return "Preto: " + preto + ". Branco: " + branco + ".";
+}
+
+// Botões "Preto concorda" e "Branco concorda".
+function aoConcordar(cor) {
+    textoMensagem.textContent = concordar(jogo, cor);
     textoMensagem.className = "";
+    desenhar();
+    mostrarVez();
+}
+
+// Botão "Continuar jogando": apaga as marcações e volta à partida.
+function aoContinuar() {
+    var motivo = continuarJogando(jogo);
+    if (motivo !== "") {
+        textoMensagem.textContent = motivo;
+        textoMensagem.className = "";
+    } else {
+        textoMensagem.textContent = "Partida retomada para resolver a dúvida no tabuleiro.";
+        textoMensagem.className = "info";
+    }
     desenhar();
     mostrarVez();
 }
@@ -284,8 +320,12 @@ function iniciar() {
     botaoDesistir = document.getElementById("botaoDesistir");
     botaoPassar.addEventListener("click", aoPassar);
     botaoDesistir.addEventListener("click", aoDesistir);
-    botaoConfirmar = document.getElementById("botaoConfirmar");
-    botaoConfirmar.addEventListener("click", aoConfirmar);
+    botaoPretoConcorda = document.getElementById("botaoPretoConcorda");
+    botaoBrancoConcorda = document.getElementById("botaoBrancoConcorda");
+    botaoContinuar = document.getElementById("botaoContinuar");
+    botaoPretoConcorda.addEventListener("click", function () { aoConcordar(PRETO); });
+    botaoBrancoConcorda.addEventListener("click", function () { aoConcordar(BRANCO); });
+    botaoContinuar.addEventListener("click", aoContinuar);
 
     canvas.width = LADO_CANVAS;
     canvas.height = LADO_CANVAS;

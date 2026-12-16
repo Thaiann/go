@@ -490,16 +490,110 @@
             var jogo = posicaoDuasParedes();
             desistir(jogo, PRETO);
             igual(marcarGrupoMorto(jogo, 0, 3) !== "", true, "não marca");
-            igual(confirmarContagem(jogo) !== "", true, "não confirma");
+            igual(concordar(jogo, PRETO) !== "", true, "não há acordo a fazer");
+            igual(continuarJogando(jogo) !== "", true, "não continua");
         });
 
-        teste("Confirmar a contagem guarda o resultado e trava as marcações", function () {
+        teste("Com um só concordando, a contagem ainda não acaba", function () {
             var jogo = encerrarComPasses(posicaoDuasParedes());
-            igual(confirmarContagem(jogo), "", "confirma");
+            igual(concordar(jogo, PRETO), "", "preto concorda");
+            igual(jogo.contagemConfirmada, false, "ainda falta o branco");
+            igual(emContagem(jogo), true, "continua na contagem");
+        });
+
+        teste("Com os dois concordando, o resultado fica guardado e as marcações travam", function () {
+            var jogo = encerrarComPasses(posicaoDuasParedes());
+            concordar(jogo, BRANCO);
+            concordar(jogo, PRETO);
             igual(jogo.contagemConfirmada, true, "contagem confirmada");
             igual(jogo.vencedor, BRANCO, "vencedor guardado");
             igual(jogo.resultado.total[BRANCO], 43.5, "resultado guardado");
-            igual(marcarGrupoMorto(jogo, 0, 3) !== "", true, "depois de confirmar não marca mais");
+            igual(marcarGrupoMorto(jogo, 0, 3) !== "", true, "depois do acordo não marca mais");
+        });
+
+        teste("Mudar uma marcação apaga os acordos", function () {
+            var jogo = posicaoDuasParedes();
+            jogo.tabuleiro[0][1] = BRANCO;
+            encerrarComPasses(jogo);
+            concordar(jogo, PRETO);
+            marcarGrupoMorto(jogo, 0, 1);
+            igual(jogo.acordo[PRETO], false, "o acordo do preto foi apagado");
+            concordar(jogo, PRETO);
+            concordar(jogo, BRANCO);
+            igual(jogo.contagemConfirmada, true, "com os dois de novo, confirma");
+            igual(jogo.resultado.total[PRETO], 36, "a pedra marcada entrou na conta");
+        });
+
+        teste("Continuar jogando apaga as marcações e volta à partida", function () {
+            var jogo = posicaoDuasParedes();
+            jogo.tabuleiro[0][1] = BRANCO;
+            encerrarComPasses(jogo);
+            var vezAntes = jogo.vez;
+            marcarGrupoMorto(jogo, 0, 1);
+            concordar(jogo, PRETO);
+            igual(continuarJogando(jogo), "", "continua");
+            igual(jogo.fim, false, "a partida voltou");
+            igual(jogo.mortas["0,1"], undefined, "a marcação foi apagada");
+            igual(jogo.acordo[PRETO], false, "o acordo foi apagado");
+            igual(jogo.vez, vezAntes, "joga quem jogaria em seguida");
+            igual(jogar(jogo, 1, 1), "", "dá para jogar de novo");
+            passar(jogo);
+            igual(jogo.fim, false, "um passe sozinho não encerra de novo");
+            passar(jogo);
+            igual(jogo.fim, true, "dois passes encerram de novo");
+        });
+
+        // Grupo preto no canto com dois olhos separados, em (0,0) e (0,2):
+        //   . X . X
+        //   X X X X
+        function posicaoDoisOlhos() {
+            return montarPosicao([
+                ".X.X.....",
+                "XXXX.....",
+                "....O...."
+            ], PRETO);
+        }
+
+        teste("Vida garantida: grupo com dois olhos", function () {
+            var jogo = posicaoDoisOlhos();
+            var vivas = vidaGarantida(jogo, PRETO);
+            igual(vivas["1,0"], true, "o grupo preto está vivo com certeza");
+            igual(vivas["0,1"], true, "todas as pedras do grupo");
+            var vivasBrancas = vidaGarantida(jogo, BRANCO);
+            igual(vivasBrancas["2,4"], undefined, "a branca sozinha não tem vida garantida");
+        });
+
+        teste("Grupo com vida garantida não pode ser marcado como morto", function () {
+            var jogo = encerrarComPasses(posicaoDoisOlhos());
+            igual(marcarGrupoMorto(jogo, 1, 1) !== "", true, "marcação recusada");
+            igual(jogo.mortas["1,1"], undefined, "nada foi marcado");
+            igual(marcarGrupoMorto(jogo, 2, 4), "", "a branca sozinha pode ser marcada");
+        });
+
+        teste("Grupo com um olho só não tem vida garantida", function () {
+            var jogo = montarPosicao([
+                ".X.......",
+                "XX......."
+            ], PRETO);
+            igual(vidaGarantida(jogo, PRETO)["0,1"], undefined, "um olho só não basta");
+        });
+
+        teste("Paredes abertas não têm vida garantida (aí decide o acordo)", function () {
+            // Igual ao teste feito à mão: as paredes estão vivas na prática,
+            // mas não há prova matemática, então o jogo deixa marcar e quem
+            // trava o erro é o outro jogador, que não concorda.
+            var jogo = posicaoDuasParedes();
+            igual(vidaGarantida(jogo, PRETO)["0,3"], undefined, "parede preta");
+            igual(vidaGarantida(jogo, BRANCO)["0,5"], undefined, "parede branca");
+        });
+
+        teste("Dois olhos grandes também dão vida garantida", function () {
+            // Olhos de 2 pontos cada, todos encostados no grupo.
+            var jogo = montarPosicao([
+                "..X..X...",
+                "XXXXXX...",
+            ], BRANCO);
+            igual(vidaGarantida(jogo, PRETO)["1,0"], true, "vivo com dois olhos de 2 pontos");
         });
 
         teste("Pontos aparecem com vírgula", function () {

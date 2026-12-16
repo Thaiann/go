@@ -44,5 +44,5 @@ Marcar [x] só quando a regra estiver pronta e com teste verde no `testes.html`.
 - [x] Suicídio proibido (a menos que a jogada capture algo)
 - [x] Ko simples (não pode repetir a posição de antes da última jogada do adversário)
 - [x] Passar e fim com dois passes seguidos
-- [x] Grupos mortos marcados no fim
+- [x] Grupos mortos marcados no fim, por acordo dos dois jogadores; se discordarem, a partida continua. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados. Sem palpites automáticos: o jogo só bloqueia o que consegue provar.
 - [x] Contagem chinesa (área) com komi 7,5
