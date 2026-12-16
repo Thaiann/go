@@ -370,6 +370,27 @@ function iniciar() {
     botaoCancelarNovoJogo.addEventListener("click", mostrarPartida);
     document.getElementById("botaoNovoJogo").addEventListener("click", mostrarTelaNovoJogo);
 
+    // Painel do resumo rápido das regras: abre pelo botão "Regras" e fecha
+    // pelo botão do painel, pela tecla Esc ou clicando fora da caixa.
+    var painelResumo = document.getElementById("painelResumo");
+    document.getElementById("botaoRegras").addEventListener("click", function () {
+        painelResumo.hidden = false;
+    });
+    document.getElementById("botaoFecharResumo").addEventListener("click", function () {
+        painelResumo.hidden = true;
+    });
+    painelResumo.addEventListener("click", function (evento) {
+        // Só fecha se o clique foi no fundo escuro, não dentro da caixa.
+        if (evento.target === painelResumo) {
+            painelResumo.hidden = true;
+        }
+    });
+    document.addEventListener("keydown", function (evento) {
+        if (evento.key === "Escape") {
+            painelResumo.hidden = true;
+        }
+    });
+
     // Quando a janela muda de tamanho, o tabuleiro acompanha.
     window.addEventListener("resize", function () {
         if (jogo !== null && !areaJogo.hidden) {

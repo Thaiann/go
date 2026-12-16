@@ -47,8 +47,29 @@
         </div>
         <div id="botoesExtras">
             <button id="botaoNovoJogo" type="button">Novo jogo</button>
-            <!-- Abre em outra aba, para não perder a partida em andamento -->
-            <a class="botaoLink" href="regras.html" target="_blank">Regras</a>
+            <!-- Mostra o resumo rápido das regras por cima da partida -->
+            <button id="botaoRegras" type="button">Regras</button>
+        </div>
+    </div>
+
+    <!-- Painel com o resumo rápido das regras. Abre por cima da partida,
+         sem sair da página. Mesmo texto da parte 2 de regras.html:
+         se uma regra mudar, atualize os dois lugares. -->
+    <div id="painelResumo" hidden>
+        <div class="caixaResumo">
+            <h2>Resumo rápido das regras</h2>
+            <ol>
+                <li>Preto começa; uma pedra por vez, nos cruzamentos; pedras não se movem.</li>
+                <li>Liberdades são os vizinhos vazios (sem diagonal). Pedras ligadas formam um grupo.</li>
+                <li>Grupo sem liberdade é capturado.</li>
+                <li>Não pode se suicidar, a não ser que a jogada capture.</li>
+                <li>Ko: não pode repetir a posição de antes da última jogada do adversário.</li>
+                <li>Dois olhos = vivo.</li>
+                <li>Dois passes seguidos acabam a partida.</li>
+                <li>Pedras mortas são marcadas por acordo; se discordarem, continuem jogando.</li>
+                <li>Pontos = pedras vivas + território. Branco ganha 7,5 de komi.</li>
+            </ol>
+            <button id="botaoFecharResumo" type="button">Fechar e voltar à partida</button>
         </div>
     </div>
 
