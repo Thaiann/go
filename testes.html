@@ -337,6 +337,57 @@
             igual(jogo.capturas[BRANCO], 2, "branco capturou duas pedras");
         });
 
+        // ---------------------------------------------------------------
+        // Etapa 4: passar a vez e fim de jogo
+        // ---------------------------------------------------------------
+        teste("Passar troca a vez e não mexe no tabuleiro", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            var antes = tabuleiroEmTexto(jogo.tabuleiro);
+            igual(passar(jogo), "", "branco passa");
+            igual(jogo.vez, PRETO, "volta a vez do preto");
+            igual(tabuleiroEmTexto(jogo.tabuleiro), antes, "tabuleiro igual");
+            igual(jogo.ultimoPasse, BRANCO, "o jogo lembra que o branco passou");
+            igual(jogo.fim, false, "um passe não encerra");
+        });
+
+        teste("Dois passes seguidos encerram a partida", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            passar(jogo);
+            passar(jogo);
+            igual(jogo.fim, true, "a partida acabou");
+            igual(jogo.motivoFim, "passes", "motivo do fim");
+        });
+
+        teste("Passe, jogada e outro passe não encerram", function () {
+            var jogo = criarJogo(9);
+            passar(jogo);           // preto passa
+            jogar(jogo, 4, 4);      // branco joga
+            passar(jogo);           // preto passa de novo
+            igual(jogo.fim, false, "a partida continua");
+            igual(jogo.passesSeguidos, 1, "só um passe seguido");
+        });
+
+        teste("Depois do fim, não dá para jogar nem passar", function () {
+            var jogo = criarJogo(9);
+            passar(jogo);
+            passar(jogo);
+            igual(jogar(jogo, 4, 4) !== "", true, "jogada recusada");
+            igual(jogo.tabuleiro[4][4], VAZIO, "a pedra não foi colocada");
+            igual(passar(jogo) !== "", true, "passe recusado");
+        });
+
+        teste("Desistir encerra e dá a vitória ao outro", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            igual(desistir(jogo, BRANCO), "", "branco desiste");
+            igual(jogo.fim, true, "a partida acabou");
+            igual(jogo.motivoFim, "desistencia", "motivo do fim");
+            igual(jogo.vencedor, PRETO, "o preto venceu");
+            igual(jogar(jogo, 0, 0) !== "", true, "depois de desistir não dá para jogar");
+        });
+
         // Resumo no topo da página.
         var resumo = document.getElementById("resumo");
         resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

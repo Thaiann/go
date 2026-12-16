@@ -13,9 +13,16 @@
     <p id="vez"></p>
     <p id="placar"></p>
     <p id="mensagem"></p>
+    <p id="resultado"></p>
 
     <!-- O tabuleiro é desenhado neste canvas por js/tela.js -->
     <canvas id="tabuleiro"></canvas>
+
+    <!-- Botões de ação do jogador da vez -->
+    <div id="botoes">
+        <button id="botaoPassar" type="button">Passar a vez</button>
+        <button id="botaoDesistir" type="button">Desistir</button>
+    </div>
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->
     <script src="js/regras.js"></script>

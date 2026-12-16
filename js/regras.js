@@ -27,7 +27,12 @@ function criarJogo(tamanho) {
         vez: PRETO,             // de quem é a vez: o preto sempre começa
         ultimaJogada: null,     // { linha, coluna } da última pedra colocada
         capturas: {},           // capturas[PRETO] e capturas[BRANCO]: pedras capturadas por cada um
-        posicaoAnterior: null   // o tabuleiro (em texto) de antes da última jogada, para a regra do ko
+        posicaoAnterior: null,  // o tabuleiro (em texto) de antes da última jogada, para a regra do ko
+        passesSeguidos: 0,      // quantos passes seguidos aconteceram (2 encerra a partida)
+        ultimoPasse: VAZIO,     // cor de quem acabou de passar (VAZIO se a última ação foi uma jogada)
+        fim: false,             // true quando a partida acabou
+        motivoFim: "",          // "passes" (dois passes seguidos) ou "desistencia"
+        vencedor: VAZIO         // na desistência, a cor de quem ganhou
     };
     jogo.capturas[PRETO] = 0;
     jogo.capturas[BRANCO] = 0;
@@ -50,6 +55,9 @@ function dentroDoTabuleiro(jogo, linha, coluna) {
 // Confere se a jogada é permitida.
 // Devolve "" (texto vazio) quando pode, ou o motivo quando não pode.
 function motivoJogadaProibida(jogo, linha, coluna) {
+    if (jogo.fim) {
+        return "A partida acabou.";
+    }
     if (!dentroDoTabuleiro(jogo, linha, coluna)) {
         return "Fora do tabuleiro.";
     }
@@ -198,8 +206,53 @@ function jogar(jogo, linha, coluna) {
     jogo.tabuleiro = rascunho.tabuleiro;
     jogo.capturas[cor] = jogo.capturas[cor] + capturadas;
     jogo.ultimaJogada = { linha: linha, coluna: coluna };
+    jogo.passesSeguidos = 0;
+    jogo.ultimoPasse = VAZIO;
     jogo.vez = adversario;
     return "";
+}
+
+// O jogador da vez passa (não coloca pedra).
+// Dois passes seguidos encerram a partida.
+// Devolve "" quando deu certo, ou o motivo quando não pode passar.
+function passar(jogo) {
+    if (jogo.fim) {
+        return "A partida acabou.";
+    }
+
+    // Depois de um passe, o adversário não fica preso a nenhum ko:
+    // a "posição de antes" passa a ser a de agora.
+    jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
+    jogo.ultimaJogada = null;
+    jogo.ultimoPasse = jogo.vez;
+    jogo.passesSeguidos = jogo.passesSeguidos + 1;
+    jogo.vez = outraCor(jogo.vez);
+
+    if (jogo.passesSeguidos >= 2) {
+        jogo.fim = true;
+        jogo.motivoFim = "passes";
+    }
+    return "";
+}
+
+// O jogador da cor indicada desiste: a partida acaba e o outro ganha.
+// Devolve "" quando deu certo, ou o motivo quando não pode.
+function desistir(jogo, cor) {
+    if (jogo.fim) {
+        return "A partida acabou.";
+    }
+    jogo.fim = true;
+    jogo.motivoFim = "desistencia";
+    jogo.vencedor = outraCor(cor);
+    return "";
+}
+
+// Devolve o nome da cor para mostrar em textos.
+function nomeDaCor(cor) {
+    if (cor === PRETO) {
+        return "Preto";
+    }
+    return "Branco";
 }
 
 // Devolve a lista de pontos de estrela (as bolinhas de referência)

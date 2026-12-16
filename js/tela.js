@@ -15,6 +15,9 @@ var contexto = null;
 var textoVez = null;
 var textoPlacar = null;
 var textoMensagem = null;
+var textoResultado = null;
+var botaoPassar = null;
+var botaoDesistir = null;
 
 // Distância entre duas linhas do tabuleiro, em pixels.
 function tamanhoDaCasa() {
@@ -101,14 +104,55 @@ function desenharPedra(linha, coluna, cor) {
     contexto.stroke();
 }
 
-// Atualiza o texto que diz de quem é a vez e o placar de capturas.
+// Atualiza o texto que diz de quem é a vez (ou o resultado, no fim),
+// o placar de capturas e os botões.
 function mostrarVez() {
-    if (jogo.vez === PRETO) {
-        textoVez.textContent = "Vez do Preto";
-    } else {
-        textoVez.textContent = "Vez do Branco";
-    }
     textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
+
+    if (jogo.fim) {
+        textoVez.textContent = "Fim de jogo";
+        if (jogo.motivoFim === "desistencia") {
+            textoResultado.textContent = nomeDaCor(outraCor(jogo.vencedor)) + " desistiu. " + nomeDaCor(jogo.vencedor) + " venceu!";
+        } else {
+            textoResultado.textContent = "Os dois passaram seguidos. Resultado provisório: a contagem de pontos entra na próxima etapa. Aperte F5 para um jogo novo.";
+        }
+        botaoPassar.disabled = true;
+        botaoDesistir.disabled = true;
+        return;
+    }
+
+    textoVez.textContent = "Vez do " + nomeDaCor(jogo.vez);
+    textoResultado.textContent = "";
+    botaoPassar.disabled = false;
+    botaoDesistir.disabled = false;
+}
+
+// Botão "Passar a vez".
+function aoPassar() {
+    var quemPassou = jogo.vez;
+    var motivo = passar(jogo);
+    if (motivo !== "") {
+        textoMensagem.textContent = motivo;
+        textoMensagem.className = "";
+    } else {
+        // Aviso informativo (azul), não é erro.
+        textoMensagem.textContent = nomeDaCor(quemPassou) + " passou a vez.";
+        textoMensagem.className = "info";
+    }
+    desenhar();
+    mostrarVez();
+}
+
+// Botão "Desistir": quem desiste é o jogador da vez.
+// Pede confirmação para não desistir sem querer.
+function aoDesistir() {
+    var cor = jogo.vez;
+    if (!window.confirm(nomeDaCor(cor) + ", quer mesmo desistir?")) {
+        return;
+    }
+    textoMensagem.textContent = desistir(jogo, cor);
+    desenhar();
+    mostrarVez();
 }
 
 // Trata o clique no tabuleiro: acha o cruzamento mais perto e tenta jogar.
@@ -131,6 +175,7 @@ function aoClicar(evento) {
 
     var motivo = jogar(jogo, linha, coluna);
     textoMensagem.textContent = motivo;
+    textoMensagem.className = "";
     desenhar();
     mostrarVez();
 }
@@ -142,6 +187,11 @@ function iniciar() {
     textoVez = document.getElementById("vez");
     textoPlacar = document.getElementById("placar");
     textoMensagem = document.getElementById("mensagem");
+    textoResultado = document.getElementById("resultado");
+    botaoPassar = document.getElementById("botaoPassar");
+    botaoDesistir = document.getElementById("botaoDesistir");
+    botaoPassar.addEventListener("click", aoPassar);
+    botaoDesistir.addEventListener("click", aoDesistir);
 
     canvas.width = LADO_CANVAS;
     canvas.height = LADO_CANVAS;

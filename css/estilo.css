@@ -32,6 +32,35 @@ h1 {
     margin: 4px 0 8px 0;
 }
 
+/* Aviso informativo, como "Preto passou a vez." */
+#mensagem.info {
+    color: #90caf9;
+}
+
+/* Resultado da partida (fica vazio enquanto o jogo segue) */
+#resultado {
+    color: #ffd54f;
+    font-weight: bold;
+    margin: 4px 0 8px 0;
+}
+
+/* Botões de ação */
+#botoes {
+    margin-top: 12px;
+}
+
+#botoes button {
+    font-size: 16px;
+    padding: 8px 16px;
+    margin: 0 6px;
+    cursor: pointer;
+}
+
+#botoes button:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
 /* O tabuleiro ocupa no máximo a largura da tela, sem passar de 540px */
 #tabuleiro {
     width: 100%;
