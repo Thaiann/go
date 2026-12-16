@@ -601,6 +601,89 @@
             igual(formatarPontos(36), "36", "número inteiro");
         });
 
+        // ---------------------------------------------------------------
+        // Etapa 6: desfazer jogada
+        // ---------------------------------------------------------------
+        teste("Desfazer depois de uma captura devolve as pedras e o placar", function () {
+            var jogo = montarPosicao([
+                "OX......."
+            ], PRETO);
+            var antes = tabuleiroEmTexto(jogo.tabuleiro);
+            jogar(jogo, 1, 0);                      // preto captura a branca do canto
+            igual(jogo.capturas[PRETO], 1, "capturou");
+            igual(desfazer(jogo), "", "desfaz");
+            igual(tabuleiroEmTexto(jogo.tabuleiro), antes, "o tabuleiro voltou");
+            igual(jogo.tabuleiro[0][0], BRANCO, "a branca capturada voltou");
+            igual(jogo.capturas[PRETO], 0, "o placar baixou");
+            igual(jogo.vez, PRETO, "a vez voltou para o preto");
+        });
+
+        teste("Desfazer várias vezes volta até o início", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            jogar(jogo, 3, 3);
+            passar(jogo);
+            jogar(jogo, 2, 2);
+            igual(desfazer(jogo), "", "desfaz a jogada");
+            igual(desfazer(jogo), "", "desfaz o passe");
+            igual(desfazer(jogo), "", "desfaz a segunda jogada");
+            igual(desfazer(jogo), "", "desfaz a primeira jogada");
+            igual(tabuleiroEmTexto(jogo.tabuleiro), tabuleiroEmTexto(criarJogo(9).tabuleiro), "tabuleiro vazio");
+            igual(jogo.vez, PRETO, "vez do preto");
+            igual(jogo.ultimaJogada, null, "sem última jogada");
+            igual(desfazer(jogo) !== "", true, "no início não há mais o que desfazer");
+        });
+
+        teste("Desfazer mantém a regra do ko", function () {
+            var jogo = posicaoDeKo();
+            jogar(jogo, 1, 2);                      // preto captura no ko
+            jogar(jogo, 8, 8);                      // branco joga em outro lugar
+            desfazer(jogo);                         // desfaz a jogada do branco
+            igual(jogo.vez, BRANCO, "vez do branco de novo");
+            igual(jogar(jogo, 1, 1) !== "", true, "recapturar na hora continua proibido");
+        });
+
+        teste("Desfazer um passe", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            passar(jogo);
+            igual(desfazer(jogo), "", "desfaz o passe");
+            igual(jogo.vez, BRANCO, "volta a vez do branco");
+            igual(jogo.passesSeguidos, 0, "nenhum passe seguido");
+            igual(jogo.ultimoPasse, VAZIO, "ninguém passou");
+        });
+
+        teste("Na contagem, desfazer o último passe volta a partida", function () {
+            var jogo = posicaoDuasParedes();
+            jogo.tabuleiro[0][1] = BRANCO;
+            encerrarComPasses(jogo);
+            marcarGrupoMorto(jogo, 0, 1);
+            igual(desfazer(jogo), "", "desfaz o segundo passe");
+            igual(jogo.fim, false, "a partida voltou");
+            igual(jogo.mortas["0,1"], undefined, "as marcações sumiram");
+            igual(jogo.passesSeguidos, 1, "sobrou um passe");
+        });
+
+        teste("Depois de desistir ou da contagem aceita, não dá para desfazer", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            desistir(jogo, BRANCO);
+            igual(desfazer(jogo) !== "", true, "depois de desistir");
+            igual(podeDesfazer(jogo), false, "botão desligado");
+
+            var outro = encerrarComPasses(posicaoDuasParedes());
+            concordar(outro, PRETO);
+            concordar(outro, BRANCO);
+            igual(desfazer(outro) !== "", true, "depois da contagem aceita");
+        });
+
+        teste("Jogada proibida não entra no histórico", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            jogar(jogo, 4, 4);                      // proibida: já tem pedra
+            igual(jogo.historico.length, 1, "só uma jogada guardada");
+        });
+
         // Resumo no topo da página.
         var resumo = document.getElementById("resumo");
         resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

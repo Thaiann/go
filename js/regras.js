@@ -39,7 +39,8 @@ function criarJogo(tamanho) {
         mortas: {},             // pedras marcadas como mortas na contagem, no formato "linha,coluna"
         acordo: {},             // acordo[PRETO] e acordo[BRANCO]: true quando aquele jogador concordou com a contagem
         contagemConfirmada: false, // true quando os dois concordaram
-        resultado: null         // os pontos finais, guardados quando os dois concordam
+        resultado: null,        // os pontos finais, guardados quando os dois concordam
+        historico: []           // cópias do jogo de antes de cada jogada ou passe, para o "Desfazer"
     };
     jogo.capturas[PRETO] = 0;
     jogo.capturas[BRANCO] = 0;
@@ -141,6 +142,54 @@ function removerPedras(jogo, pedras) {
     }
 }
 
+// ---------------------------------------------------------------------
+// Histórico e "Desfazer"
+// ---------------------------------------------------------------------
+
+// Guarda no histórico uma cópia completa do jogo como está agora
+// (tabuleiro, vez, capturas, situação do ko, passes...).
+// O próprio histórico fica de fora da cópia.
+function guardarNoHistorico(jogo) {
+    var historico = jogo.historico;
+    jogo.historico = null;
+    var copia = JSON.parse(JSON.stringify(jogo));
+    jogo.historico = historico;
+    jogo.historico.push(copia);
+}
+
+// Diz se dá para desfazer agora: precisa ter algo no histórico, e a
+// partida não pode ter acabado de vez (desistência ou contagem aceita
+// pelos dois). Na contagem ainda em andamento, dá para desfazer o
+// último passe e voltar a jogar.
+function podeDesfazer(jogo) {
+    if (jogo.historico.length === 0) {
+        return false;
+    }
+    if (jogo.motivoFim === "desistencia" || jogo.contagemConfirmada) {
+        return false;
+    }
+    return true;
+}
+
+// Volta o jogo para como estava antes da última jogada ou passe.
+// Pode ser usado várias vezes seguidas, até o início da partida.
+// Devolve "" quando deu certo, ou o motivo quando não pode.
+function desfazer(jogo) {
+    if (jogo.historico.length === 0) {
+        return "Não há jogada para desfazer.";
+    }
+    if (!podeDesfazer(jogo)) {
+        return "A partida acabou.";
+    }
+    var anterior = jogo.historico.pop();
+    for (var campo in anterior) {
+        if (campo !== "historico") {
+            jogo[campo] = anterior[campo];
+        }
+    }
+    return "";
+}
+
 // Faz uma cópia do tabuleiro, para testar uma jogada sem mexer no original.
 function copiarTabuleiro(tabuleiro) {
     var copia = [];
@@ -210,7 +259,9 @@ function jogar(jogo, linha, coluna) {
         return "Ko: não pode recapturar agora. Jogue em outro lugar primeiro.";
     }
 
-    // Jogada aceita: guarda a posição de agora (para o ko) e aplica o rascunho.
+    // Jogada aceita: guarda uma cópia do jogo para o "Desfazer",
+    // guarda a posição de agora (para o ko) e aplica o rascunho.
+    guardarNoHistorico(jogo);
     jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
     jogo.tabuleiro = rascunho.tabuleiro;
     jogo.capturas[cor] = jogo.capturas[cor] + capturadas;
@@ -228,6 +279,9 @@ function passar(jogo) {
     if (jogo.fim) {
         return "A partida acabou.";
     }
+
+    // Guarda uma cópia do jogo para o "Desfazer".
+    guardarNoHistorico(jogo);
 
     // Depois de um passe, o adversário não fica preso a nenhum ko:
     // a "posição de antes" passa a ser a de agora.

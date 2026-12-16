@@ -18,6 +18,7 @@ var textoMensagem = null;
 var textoResultado = null;
 var botaoPassar = null;
 var botaoDesistir = null;
+var botaoDesfazer = null;
 var botaoPretoConcorda = null;
 var botaoBrancoConcorda = null;
 var botaoContinuar = null;
@@ -179,6 +180,7 @@ function mostrarVez() {
     botaoPretoConcorda.hidden = true;
     botaoBrancoConcorda.hidden = true;
     botaoContinuar.hidden = true;
+    botaoDesfazer.disabled = !podeDesfazer(jogo);
 
     if (jogo.fim) {
         botaoPassar.disabled = true;
@@ -230,6 +232,20 @@ function textoDoAcordo() {
 function aoConcordar(cor) {
     textoMensagem.textContent = concordar(jogo, cor);
     textoMensagem.className = "";
+    desenhar();
+    mostrarVez();
+}
+
+// Botão "Desfazer": volta a última jogada ou passe.
+function aoDesfazer() {
+    var motivo = desfazer(jogo);
+    if (motivo !== "") {
+        textoMensagem.textContent = motivo;
+        textoMensagem.className = "";
+    } else {
+        textoMensagem.textContent = "Jogada desfeita.";
+        textoMensagem.className = "info";
+    }
     desenhar();
     mostrarVez();
 }
@@ -323,6 +339,8 @@ function iniciar() {
     botaoPretoConcorda = document.getElementById("botaoPretoConcorda");
     botaoBrancoConcorda = document.getElementById("botaoBrancoConcorda");
     botaoContinuar = document.getElementById("botaoContinuar");
+    botaoDesfazer = document.getElementById("botaoDesfazer");
+    botaoDesfazer.addEventListener("click", aoDesfazer);
     botaoPretoConcorda.addEventListener("click", function () { aoConcordar(PRETO); });
     botaoBrancoConcorda.addEventListener("click", function () { aoConcordar(BRANCO); });
     botaoContinuar.addEventListener("click", aoContinuar);

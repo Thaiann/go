@@ -23,7 +23,7 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 - [x] 3. Suicídio e ko
 - [x] 4. Passar e fim de jogo
 - [x] 5. Contagem
-- [ ] 6. Desfazer
+- [x] 6. Desfazer
 - [ ] 7. 13x13 e 19x19
 - [ ] 8. Salvar
 - [ ] 9. Revisão
