@@ -9,24 +9,43 @@
 <body>
     <h1>Jogo de Go</h1>
 
-    <!-- De quem é a vez e avisos de jogada proibida -->
-    <p id="vez"></p>
-    <p id="placar"></p>
-    <p id="mensagem"></p>
-    <p id="resultado"></p>
+    <!-- Tela "Novo jogo": escolha do tamanho do tabuleiro -->
+    <div id="telaNovoJogo">
+        <h2>Novo jogo</h2>
+        <p>Escolha o tamanho do tabuleiro:</p>
+        <div class="opcoesTamanho">
+            <button type="button" data-tamanho="9">9x9<br><small>para começar</small></button>
+            <button type="button" data-tamanho="13">13x13<br><small>médio</small></button>
+            <button type="button" data-tamanho="19">19x19<br><small>oficial</small></button>
+        </div>
+        <!-- Só aparece quando já existe uma partida, para voltar a ela -->
+        <button id="botaoCancelarNovoJogo" type="button" hidden>Voltar para a partida</button>
+    </div>
 
-    <!-- O tabuleiro é desenhado neste canvas por js/tela.js -->
-    <canvas id="tabuleiro"></canvas>
+    <!-- Área da partida (fica escondida enquanto a tela "Novo jogo" aparece) -->
+    <div id="areaJogo" hidden>
+        <!-- De quem é a vez e avisos de jogada proibida -->
+        <p id="vez"></p>
+        <p id="placar"></p>
+        <p id="mensagem"></p>
+        <p id="resultado"></p>
 
-    <!-- Botões de ação do jogador da vez -->
-    <div id="botoes">
-        <button id="botaoDesfazer" type="button">Desfazer</button>
-        <button id="botaoPassar" type="button">Passar a vez</button>
-        <button id="botaoDesistir" type="button">Desistir</button>
-        <!-- Só aparecem na contagem de pontos, depois de dois passes -->
-        <button id="botaoPretoConcorda" type="button" hidden>Preto concorda</button>
-        <button id="botaoBrancoConcorda" type="button" hidden>Branco concorda</button>
-        <button id="botaoContinuar" type="button" hidden>Continuar jogando</button>
+        <!-- O tabuleiro é desenhado neste canvas por js/tela.js -->
+        <canvas id="tabuleiro"></canvas>
+
+        <!-- Botões de ação do jogador da vez -->
+        <div id="botoes">
+            <button id="botaoDesfazer" type="button">Desfazer</button>
+            <button id="botaoPassar" type="button">Passar a vez</button>
+            <button id="botaoDesistir" type="button">Desistir</button>
+            <!-- Só aparecem na contagem de pontos, depois de dois passes -->
+            <button id="botaoPretoConcorda" type="button" hidden>Preto concorda</button>
+            <button id="botaoBrancoConcorda" type="button" hidden>Branco concorda</button>
+            <button id="botaoContinuar" type="button" hidden>Continuar jogando</button>
+        </div>
+        <div id="botoesExtras">
+            <button id="botaoNovoJogo" type="button">Novo jogo</button>
+        </div>
     </div>
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->

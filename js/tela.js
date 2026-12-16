@@ -3,8 +3,20 @@
 // Usa as funções de regras.js, que precisa ser carregado antes.
 // =====================================================================
 
-// Tamanho do desenho do tabuleiro, em pixels.
+// Tamanho do desenho do tabuleiro, em pixels. Muda com o tamanho da
+// janela (veja ajustarTamanho).
 var LADO_CANVAS = 540;
+
+// Quantos pixels da tela física cabem em 1 pixel da página (telas de
+// celular e notebooks modernos têm 2 ou mais). Usado para o desenho ficar nítido.
+var ESCALA_TELA = 1;
+
+// Limites do lado do tabuleiro na página, em pixels.
+var LADO_MINIMO = 280;
+var LADO_MAXIMO = 900;
+
+// Espaço reservado acima e abaixo do tabuleiro (textos e botões).
+var ESPACO_TEXTOS = 280;
 
 // O jogo atual (criado em iniciar()).
 var jogo = null;
@@ -46,7 +58,7 @@ function desenhar() {
 
     // Linhas do tabuleiro.
     contexto.strokeStyle = "#3b2a10";
-    contexto.lineWidth = 1;
+    contexto.lineWidth = ESCALA_TELA;
     for (var i = 0; i < jogo.tamanho; i++) {
         var p = posicaoEmPixels(i);
         contexto.beginPath();
@@ -126,14 +138,14 @@ function desenharX(linha, coluna) {
     var y = posicaoEmPixels(linha);
     var meio = tamanhoDaCasa() * 0.25;
     contexto.strokeStyle = "#c62828";
-    contexto.lineWidth = 3;
+    contexto.lineWidth = 3 * ESCALA_TELA;
     contexto.beginPath();
     contexto.moveTo(x - meio, y - meio);
     contexto.lineTo(x + meio, y + meio);
     contexto.moveTo(x + meio, y - meio);
     contexto.lineTo(x - meio, y + meio);
     contexto.stroke();
-    contexto.lineWidth = 1;
+    contexto.lineWidth = ESCALA_TELA;
 }
 
 // Desenha um quadradinho da cor do dono em cada ponto de território.
@@ -188,14 +200,14 @@ function mostrarVez() {
 
         if (jogo.motivoFim === "desistencia") {
             textoVez.textContent = "Fim de jogo";
-            textoResultado.textContent = nomeDaCor(outraCor(jogo.vencedor)) + " desistiu. " + nomeDaCor(jogo.vencedor) + " venceu! Aperte F5 para um jogo novo.";
+            textoResultado.textContent = nomeDaCor(outraCor(jogo.vencedor)) + " desistiu. " + nomeDaCor(jogo.vencedor) + " venceu! Clique em Novo jogo para jogar de novo.";
             return;
         }
 
         var pontos = pontosParaMostrar();
         if (jogo.contagemConfirmada) {
             textoVez.textContent = "Fim de jogo";
-            textoResultado.textContent = textoDosPontos(pontos) + ". " + nomeDaCor(pontos.vencedor) + " venceu por " + formatarPontos(pontos.diferenca) + " pontos! Aperte F5 para um jogo novo.";
+            textoResultado.textContent = textoDosPontos(pontos) + ". " + nomeDaCor(pontos.vencedor) + " venceu por " + formatarPontos(pontos.diferenca) + " pontos! Clique em Novo jogo para jogar de novo.";
         } else {
             textoVez.textContent = "Contagem de pontos";
             textoResultado.textContent = "Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. Pontos agora: " + textoDosPontos(pontos) + " (o branco tem " + formatarPontos(KOMI) + " de komi). " + textoDoAcordo();
@@ -345,13 +357,83 @@ function iniciar() {
     botaoBrancoConcorda.addEventListener("click", function () { aoConcordar(BRANCO); });
     botaoContinuar.addEventListener("click", aoContinuar);
 
-    canvas.width = LADO_CANVAS;
-    canvas.height = LADO_CANVAS;
     canvas.addEventListener("click", aoClicar);
 
-    jogo = criarJogo(9);
+    // Tela "Novo jogo".
+    telaNovoJogo = document.getElementById("telaNovoJogo");
+    areaJogo = document.getElementById("areaJogo");
+    botaoCancelarNovoJogo = document.getElementById("botaoCancelarNovoJogo");
+    var botoesTamanho = telaNovoJogo.querySelectorAll("button[data-tamanho]");
+    for (var i = 0; i < botoesTamanho.length; i++) {
+        botoesTamanho[i].addEventListener("click", aoEscolherTamanho);
+    }
+    botaoCancelarNovoJogo.addEventListener("click", mostrarPartida);
+    document.getElementById("botaoNovoJogo").addEventListener("click", mostrarTelaNovoJogo);
+
+    // Quando a janela muda de tamanho, o tabuleiro acompanha.
+    window.addEventListener("resize", function () {
+        if (jogo !== null && !areaJogo.hidden) {
+            ajustarTamanho();
+            desenhar();
+        }
+    });
+
+    mostrarTelaNovoJogo();
+}
+
+// ---------------------------------------------------------------------
+// Tela "Novo jogo" e tamanho do tabuleiro na janela
+// ---------------------------------------------------------------------
+
+var telaNovoJogo = null;
+var areaJogo = null;
+var botaoCancelarNovoJogo = null;
+
+// Mostra a tela de escolha do tamanho. Se já existe uma partida,
+// aparece também o botão para voltar a ela sem perder nada.
+function mostrarTelaNovoJogo() {
+    telaNovoJogo.hidden = false;
+    areaJogo.hidden = true;
+    botaoCancelarNovoJogo.hidden = (jogo === null);
+}
+
+// Esconde a tela "Novo jogo" e mostra a partida atual.
+function mostrarPartida() {
+    telaNovoJogo.hidden = true;
+    areaJogo.hidden = false;
+    ajustarTamanho();
     desenhar();
     mostrarVez();
+}
+
+// Clique num dos botões de tamanho: começa uma partida nova.
+function aoEscolherTamanho(evento) {
+    var tamanho = Number(evento.currentTarget.getAttribute("data-tamanho"));
+    jogo = criarJogo(tamanho);
+    textoMensagem.textContent = "";
+    textoMensagem.className = "";
+    mostrarPartida();
+}
+
+// Calcula o lado do tabuleiro para caber na janela (largura e altura)
+// e ajusta o canvas. O desenho interno usa os pixels físicos da tela,
+// para ficar nítido também em celular.
+function ajustarTamanho() {
+    var lado = Math.min(window.innerWidth - 32, window.innerHeight - ESPACO_TEXTOS);
+    if (lado > LADO_MAXIMO) {
+        lado = LADO_MAXIMO;
+    }
+    if (lado < LADO_MINIMO) {
+        lado = LADO_MINIMO;
+    }
+    lado = Math.floor(lado);
+
+    ESCALA_TELA = window.devicePixelRatio || 1;
+    LADO_CANVAS = Math.floor(lado * ESCALA_TELA);
+    canvas.style.width = lado + "px";
+    canvas.style.height = lado + "px";
+    canvas.width = LADO_CANVAS;
+    canvas.height = LADO_CANVAS;
 }
 
 window.addEventListener("load", iniciar);

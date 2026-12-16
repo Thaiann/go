@@ -661,5 +661,15 @@ function pontosDeEstrela(tamanho) {
     if (tamanho === 9) {
         return [[2, 2], [2, 6], [4, 4], [6, 2], [6, 6]];
     }
+    if (tamanho === 13) {
+        return [[3, 3], [3, 9], [6, 6], [9, 3], [9, 9]];
+    }
+    if (tamanho === 19) {
+        return [
+            [3, 3], [3, 9], [3, 15],
+            [9, 3], [9, 9], [9, 15],
+            [15, 3], [15, 9], [15, 15]
+        ];
+    }
     return [];
 }

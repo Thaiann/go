@@ -61,9 +61,50 @@ h1 {
     opacity: 0.5;
 }
 
-/* O tabuleiro ocupa no máximo a largura da tela, sem passar de 540px */
+/* O tamanho do tabuleiro na tela é calculado em js/tela.js (ajustarTamanho),
+   para caber na janela. */
 #tabuleiro {
-    width: 100%;
-    max-width: 540px;
+    display: block;
+    margin: 0 auto;
+    cursor: pointer;
+}
+
+/* Botão "Novo jogo", separado dos botões da jogada */
+#botoesExtras {
+    margin-top: 10px;
+}
+
+#botoesExtras button {
+    font-size: 14px;
+    padding: 6px 14px;
+    cursor: pointer;
+}
+
+/* Tela "Novo jogo" */
+#telaNovoJogo h2 {
+    margin: 24px 0 8px 0;
+}
+
+.opcoesTamanho {
+    margin: 16px 0 24px 0;
+}
+
+.opcoesTamanho button {
+    font-size: 22px;
+    font-weight: bold;
+    width: 140px;
+    padding: 16px 0;
+    margin: 6px;
+    cursor: pointer;
+}
+
+.opcoesTamanho button small {
+    font-size: 13px;
+    font-weight: normal;
+}
+
+#botaoCancelarNovoJogo {
+    font-size: 14px;
+    padding: 6px 14px;
     cursor: pointer;
 }

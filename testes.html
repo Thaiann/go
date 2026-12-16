@@ -105,9 +105,13 @@
         // Ajuda para montar posições: cada texto é uma linha do tabuleiro,
         // "X" = preto, "O" = branco, "." = vazio. Linhas que faltarem
         // ficam vazias. "vez" diz quem joga em seguida.
+        // "tamanho" é opcional: sem ele, o tabuleiro é 9x9.
         // ---------------------------------------------------------------
-        function montarPosicao(linhas, vez) {
-            var jogo = criarJogo(9);
+        function montarPosicao(linhas, vez, tamanho) {
+            if (tamanho === undefined) {
+                tamanho = 9;
+            }
+            var jogo = criarJogo(tamanho);
             for (var l = 0; l < linhas.length; l++) {
                 for (var c = 0; c < linhas[l].length; c++) {
                     var letra = linhas[l].charAt(c);
@@ -682,6 +686,113 @@
             jogar(jogo, 4, 4);
             jogar(jogo, 4, 4);                      // proibida: já tem pedra
             igual(jogo.historico.length, 1, "só uma jogada guardada");
+        });
+
+        // ---------------------------------------------------------------
+        // Etapa 7: tabuleiros 13x13 e 19x19
+        // ---------------------------------------------------------------
+        teste("Tabuleiros 13x13 e 19x19 começam vazios e com o tamanho certo", function () {
+            var tamanhos = [13, 19];
+            for (var t = 0; t < tamanhos.length; t++) {
+                var n = tamanhos[t];
+                var jogo = criarJogo(n);
+                igual(jogo.tabuleiro.length, n, "linhas do " + n + "x" + n);
+                igual(jogo.tabuleiro[n - 1].length, n, "colunas do " + n + "x" + n);
+                igual(jogo.tabuleiro[n - 1][n - 1], VAZIO, "último ponto vazio no " + n + "x" + n);
+            }
+        });
+
+        teste("Pontos de estrela: 5 no 9x9 e no 13x13, 9 no 19x19, todos dentro do tabuleiro", function () {
+            var esperado = { 9: 5, 13: 5, 19: 9 };
+            var tamanhos = [9, 13, 19];
+            for (var t = 0; t < tamanhos.length; t++) {
+                var n = tamanhos[t];
+                var estrelas = pontosDeEstrela(n);
+                igual(estrelas.length, esperado[n], "quantidade no " + n + "x" + n);
+                for (var e = 0; e < estrelas.length; e++) {
+                    igual(estrelas[e][0] >= 0 && estrelas[e][0] < n && estrelas[e][1] >= 0 && estrelas[e][1] < n, true, "estrela dentro do " + n + "x" + n);
+                }
+                // O centro é sempre ponto de estrela.
+                var meio = (n - 1) / 2;
+                var temCentro = false;
+                for (var m = 0; m < estrelas.length; m++) {
+                    if (estrelas[m][0] === meio && estrelas[m][1] === meio) {
+                        temCentro = true;
+                    }
+                }
+                igual(temCentro, true, "centro no " + n + "x" + n);
+            }
+        });
+
+        teste("Não pode jogar fora do 19x19, mas pode no último ponto", function () {
+            var jogo = criarJogo(19);
+            igual(jogar(jogo, 19, 0) !== "", true, "linha 19 está fora");
+            igual(jogar(jogo, 18, 18), "", "ponto (18,18) está dentro");
+        });
+
+        teste("Captura no canto de baixo do 19x19", function () {
+            var linhas = [];
+            for (var i = 0; i < 18; i++) {
+                linhas.push("...................");
+            }
+            linhas.push(".................XO");
+            var jogo = montarPosicao(linhas, PRETO, 19);
+            jogar(jogo, 17, 18);
+            igual(jogo.tabuleiro[18][18], VAZIO, "a branca do canto saiu");
+            igual(jogo.capturas[PRETO], 1, "capturas do preto");
+        });
+
+        teste("Ko no 13x13 funciona igual", function () {
+            var jogo = montarPosicao([
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                "......XO.....",
+                ".....XO.O....",
+                "......XO....."
+            ], PRETO, 13);
+            igual(jogar(jogo, 6, 7), "", "preto captura no ko");
+            igual(jogar(jogo, 6, 6) !== "", true, "recaptura na hora recusada");
+        });
+
+        teste("Contagem no 13x13 e no 19x19: tabuleiro todo de um só jogador", function () {
+            var tamanhos = [13, 19];
+            for (var t = 0; t < tamanhos.length; t++) {
+                var n = tamanhos[t];
+                // Uma parede preta de cima a baixo no meio.
+                var linhas = [];
+                for (var i = 0; i < n; i++) {
+                    var linha = "";
+                    for (var c = 0; c < n; c++) {
+                        if (c === (n - 1) / 2) {
+                            linha = linha + "X";
+                        } else {
+                            linha = linha + ".";
+                        }
+                    }
+                    linhas.push(linha);
+                }
+                var jogo = encerrarComPasses(montarPosicao(linhas, PRETO, n));
+                var pontos = calcularPontos(jogo);
+                igual(pontos.total[PRETO], n * n, "preto fica com tudo no " + n + "x" + n);
+                igual(pontos.total[BRANCO], 7.5, "branco só com o komi no " + n + "x" + n);
+            }
+        });
+
+        teste("Vida garantida e desfazer no 19x19", function () {
+            var linhas = [];
+            for (var i = 0; i < 17; i++) {
+                linhas.push("...................");
+            }
+            linhas.push("...............XXXX");
+            linhas.push("...............X.X.");
+            var jogo = montarPosicao(linhas, BRANCO, 19);
+            igual(vidaGarantida(jogo, PRETO)["17,18"], true, "grupo com dois olhos no canto");
+            jogar(jogo, 0, 0);
+            igual(desfazer(jogo), "", "desfaz");
+            igual(jogo.tabuleiro[0][0], VAZIO, "a pedra saiu");
         });
 
         // Resumo no topo da página.

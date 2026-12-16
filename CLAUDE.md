@@ -24,7 +24,7 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 - [x] 4. Passar e fim de jogo
 - [x] 5. Contagem
 - [x] 6. Desfazer
-- [ ] 7. 13x13 e 19x19
+- [x] 7. 13x13 e 19x19
 - [ ] 8. Salvar
 - [ ] 9. Revisão
 - [ ] 10. Visual pixel art
