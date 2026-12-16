@@ -12,6 +12,7 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 - Toda regra nova ganha teste no `testes.html`.
 - Ao fim de cada etapa: rodar os testes, me resumir o que mudou, marcar a etapa como feita no plano e fazer commit com mensagem em português.
 - Uma etapa por vez. Ao terminar uma etapa, pare e espere eu testar antes de seguir.
+- No navegador do app, abra o jogo e os testes sempre pelo WAMP (http://localhost/go/ e http://localhost/go/testes.html), nunca como arquivo (file:///): assim os .js não carregam e os testes falham à toa.
 - Depois do commit de cada etapa, envie para o GitHub com `git push` (repositório privado https://github.com/Thaiann/go). Não mude a visibilidade do repositório nem ligue o GitHub Pages sem eu pedir.
 
 ## Plano
