@@ -22,7 +22,7 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 - [x] 2. Capturas
 - [x] 3. Suicídio e ko
 - [x] 4. Passar e fim de jogo
-- [ ] 5. Contagem
+- [x] 5. Contagem
 - [ ] 6. Desfazer
 - [ ] 7. 13x13 e 19x19
 - [ ] 8. Salvar
@@ -44,5 +44,5 @@ Marcar [x] só quando a regra estiver pronta e com teste verde no `testes.html`.
 - [x] Suicídio proibido (a menos que a jogada capture algo)
 - [x] Ko simples (não pode repetir a posição de antes da última jogada do adversário)
 - [x] Passar e fim com dois passes seguidos
-- [ ] Grupos mortos marcados no fim
-- [ ] Contagem chinesa (área) com komi 7,5
+- [x] Grupos mortos marcados no fim
+- [x] Contagem chinesa (área) com komi 7,5

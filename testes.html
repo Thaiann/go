@@ -388,6 +388,125 @@
             igual(jogar(jogo, 0, 0) !== "", true, "depois de desistir não dá para jogar");
         });
 
+        // ---------------------------------------------------------------
+        // Etapa 5: contagem de pontos (regra chinesa, komi 7,5)
+        // ---------------------------------------------------------------
+
+        // Encerra a partida com dois passes, para entrar na contagem.
+        function encerrarComPasses(jogo) {
+            passar(jogo);
+            passar(jogo);
+            return jogo;
+        }
+
+        // Duas paredes: preto na coluna 3, branco na coluna 5.
+        // A coluna 4 fica no meio e encosta nas duas cores (neutra).
+        function posicaoDuasParedes() {
+            var linhas = [];
+            for (var i = 0; i < 9; i++) {
+                linhas.push("...X.O...");
+            }
+            return montarPosicao(linhas, PRETO);
+        }
+
+        teste("Tabuleiro vazio: ninguém tem território e o branco vence pelo komi", function () {
+            var jogo = encerrarComPasses(criarJogo(9));
+            var pontos = calcularPontos(jogo);
+            igual(pontos.total[PRETO], 0, "pontos do preto");
+            igual(pontos.total[BRANCO], 7.5, "pontos do branco");
+            igual(pontos.vencedor, BRANCO, "vencedor");
+            igual(pontos.diferenca, 7.5, "diferença");
+        });
+
+        teste("Duas paredes: 36 a 36, mais o komi para o branco", function () {
+            var jogo = encerrarComPasses(posicaoDuasParedes());
+            var pontos = calcularPontos(jogo);
+            igual(pontos.pedras[PRETO], 9, "pedras do preto");
+            igual(pontos.territorio[PRETO], 27, "território do preto");
+            igual(pontos.total[PRETO], 36, "total do preto");
+            igual(pontos.total[BRANCO], 43.5, "total do branco");
+            igual(pontos.vencedor, BRANCO, "vencedor");
+            igual(pontos.diferenca, 7.5, "diferença");
+        });
+
+        teste("Espaço que encosta nas duas cores é neutro", function () {
+            var jogo = encerrarComPasses(posicaoDuasParedes());
+            var pontos = calcularPontos(jogo);
+            igual(pontos.donos[0][4], VAZIO, "a coluna do meio não é de ninguém");
+            igual(pontos.donos[0][0], PRETO, "a esquerda é do preto");
+            igual(pontos.donos[0][8], BRANCO, "a direita é do branco");
+        });
+
+        teste("Uma parede só: o tabuleiro todo é do preto", function () {
+            var linhas = [];
+            for (var i = 0; i < 9; i++) {
+                linhas.push("....X....");
+            }
+            var jogo = encerrarComPasses(montarPosicao(linhas, PRETO));
+            var pontos = calcularPontos(jogo);
+            igual(pontos.total[PRETO], 81, "total do preto");
+            igual(pontos.total[BRANCO], 7.5, "total do branco");
+            igual(pontos.vencedor, PRETO, "vencedor");
+            igual(pontos.diferenca, 73.5, "diferença");
+        });
+
+        teste("Pedra morta marcada vira território de quem cercou", function () {
+            var jogo = posicaoDuasParedes();
+            jogo.tabuleiro[0][1] = BRANCO;     // branca perdida no lado do preto
+            encerrarComPasses(jogo);
+
+            var antes = calcularPontos(jogo);
+            igual(antes.total[PRETO], 9, "sem marcar: o lado esquerdo fica neutro");
+            igual(antes.total[BRANCO], 44.5, "sem marcar: a branca conta para o branco");
+
+            igual(marcarGrupoMorto(jogo, 0, 1), "", "marca a branca como morta");
+            var depois = calcularPontos(jogo);
+            igual(depois.total[PRETO], 36, "depois de marcar: total do preto");
+            igual(depois.total[BRANCO], 43.5, "depois de marcar: total do branco");
+            igual(depois.donos[0][1], PRETO, "o lugar da pedra morta é do preto");
+        });
+
+        teste("Marcar uma pedra marca o grupo inteiro; clicar de novo desmarca", function () {
+            var jogo = posicaoDuasParedes();
+            jogo.tabuleiro[0][1] = BRANCO;
+            jogo.tabuleiro[0][2] = BRANCO;
+            encerrarComPasses(jogo);
+            marcarGrupoMorto(jogo, 0, 1);
+            igual(jogo.mortas["0,1"], true, "primeira pedra marcada");
+            igual(jogo.mortas["0,2"], true, "segunda pedra marcada junto");
+            marcarGrupoMorto(jogo, 0, 2);
+            igual(jogo.mortas["0,1"], undefined, "primeira pedra desmarcada");
+            igual(jogo.mortas["0,2"], undefined, "segunda pedra desmarcada");
+        });
+
+        teste("Só marca pedra, e só na contagem", function () {
+            var jogo = posicaoDuasParedes();
+            igual(marcarGrupoMorto(jogo, 0, 3) !== "", true, "antes do fim não marca");
+            encerrarComPasses(jogo);
+            igual(marcarGrupoMorto(jogo, 0, 0) !== "", true, "ponto vazio não marca");
+        });
+
+        teste("Desistência não tem contagem", function () {
+            var jogo = posicaoDuasParedes();
+            desistir(jogo, PRETO);
+            igual(marcarGrupoMorto(jogo, 0, 3) !== "", true, "não marca");
+            igual(confirmarContagem(jogo) !== "", true, "não confirma");
+        });
+
+        teste("Confirmar a contagem guarda o resultado e trava as marcações", function () {
+            var jogo = encerrarComPasses(posicaoDuasParedes());
+            igual(confirmarContagem(jogo), "", "confirma");
+            igual(jogo.contagemConfirmada, true, "contagem confirmada");
+            igual(jogo.vencedor, BRANCO, "vencedor guardado");
+            igual(jogo.resultado.total[BRANCO], 43.5, "resultado guardado");
+            igual(marcarGrupoMorto(jogo, 0, 3) !== "", true, "depois de confirmar não marca mais");
+        });
+
+        teste("Pontos aparecem com vírgula", function () {
+            igual(formatarPontos(43.5), "43,5", "meio ponto");
+            igual(formatarPontos(36), "36", "número inteiro");
+        });
+
         // Resumo no topo da página.
         var resumo = document.getElementById("resumo");
         resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

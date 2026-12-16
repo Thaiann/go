@@ -9,6 +9,9 @@ var VAZIO = 0;
 var PRETO = 1;
 var BRANCO = 2;
 
+// Pontos extras do branco por começar depois. O meio ponto evita empate.
+var KOMI = 7.5;
+
 // Cria um jogo novo, com o tabuleiro vazio e o preto começando.
 // "tamanho" é o número de linhas (9 para o tabuleiro 9x9).
 function criarJogo(tamanho) {
@@ -32,7 +35,10 @@ function criarJogo(tamanho) {
         ultimoPasse: VAZIO,     // cor de quem acabou de passar (VAZIO se a última ação foi uma jogada)
         fim: false,             // true quando a partida acabou
         motivoFim: "",          // "passes" (dois passes seguidos) ou "desistencia"
-        vencedor: VAZIO         // na desistência, a cor de quem ganhou
+        vencedor: VAZIO,        // a cor de quem ganhou (na desistência ou depois da contagem)
+        mortas: {},             // pedras marcadas como mortas na contagem, no formato "linha,coluna"
+        contagemConfirmada: false, // true depois de apertar "Confirmar contagem"
+        resultado: null         // os pontos finais, guardados ao confirmar a contagem
     };
     jogo.capturas[PRETO] = 0;
     jogo.capturas[BRANCO] = 0;
@@ -245,6 +251,172 @@ function desistir(jogo, cor) {
     jogo.motivoFim = "desistencia";
     jogo.vencedor = outraCor(cor);
     return "";
+}
+
+// ---------------------------------------------------------------------
+// Contagem de pontos (regra chinesa, por área)
+// ---------------------------------------------------------------------
+
+// Diz se a partida está na fase de contagem: acabou por dois passes
+// e a contagem ainda não foi confirmada.
+function emContagem(jogo) {
+    return jogo.fim && jogo.motivoFim === "passes" && !jogo.contagemConfirmada;
+}
+
+// Marca como morto o grupo inteiro da pedra clicada.
+// Se o grupo já estava marcado, desmarca.
+// Devolve "" quando deu certo, ou o motivo quando não pode.
+function marcarGrupoMorto(jogo, linha, coluna) {
+    if (!emContagem(jogo)) {
+        return "Só dá para marcar grupos mortos na contagem, depois de dois passes.";
+    }
+    if (!dentroDoTabuleiro(jogo, linha, coluna) || jogo.tabuleiro[linha][coluna] === VAZIO) {
+        return "Clique numa pedra para marcar o grupo dela.";
+    }
+
+    var grupo = grupoDe(jogo, linha, coluna);
+    // Se a pedra clicada já está marcada, o grupo todo é desmarcado; senão, marcado.
+    var jaMarcado = jogo.mortas[linha + "," + coluna] === true;
+    for (var i = 0; i < grupo.pedras.length; i++) {
+        var chave = grupo.pedras[i][0] + "," + grupo.pedras[i][1];
+        if (jaMarcado) {
+            delete jogo.mortas[chave];
+        } else {
+            jogo.mortas[chave] = true;
+        }
+    }
+    return "";
+}
+
+// Calcula os pontos de cada jogador pela regra chinesa (área):
+// pedras vivas no tabuleiro + pontos vazios cercados só por pedras suas.
+// As pedras marcadas como mortas saem antes da conta, e o lugar delas
+// vira território de quem as cercou. O branco ganha o komi.
+// Devolve um objeto com tudo o que a tela precisa mostrar:
+//   pedras[cor], territorio[cor], total[cor], vencedor, diferenca,
+//   donos[linha][coluna] = de quem é cada ponto vazio (VAZIO = de ninguém).
+function calcularPontos(jogo) {
+    // Tabuleiro sem as pedras mortas.
+    var tabuleiro = copiarTabuleiro(jogo.tabuleiro);
+    for (var chave in jogo.mortas) {
+        var partes = chave.split(",");
+        tabuleiro[Number(partes[0])][Number(partes[1])] = VAZIO;
+    }
+    var semMortas = { tamanho: jogo.tamanho, tabuleiro: tabuleiro };
+
+    var pedras = {};
+    var territorio = {};
+    pedras[PRETO] = 0;
+    pedras[BRANCO] = 0;
+    territorio[PRETO] = 0;
+    territorio[BRANCO] = 0;
+
+    // donos começa tudo VAZIO e vai sendo preenchido.
+    var donos = [];
+    var visitado = [];
+    for (var l = 0; l < jogo.tamanho; l++) {
+        var linhaDonos = [];
+        var linhaVisitado = [];
+        for (var c = 0; c < jogo.tamanho; c++) {
+            linhaDonos.push(VAZIO);
+            linhaVisitado.push(false);
+        }
+        donos.push(linhaDonos);
+        visitado.push(linhaVisitado);
+    }
+
+    for (var linha = 0; linha < jogo.tamanho; linha++) {
+        for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
+            var cor = tabuleiro[linha][coluna];
+
+            // Pedra viva: 1 ponto para a cor dela.
+            if (cor !== VAZIO) {
+                pedras[cor] = pedras[cor] + 1;
+                continue;
+            }
+            if (visitado[linha][coluna]) {
+                continue;
+            }
+
+            // Ponto vazio ainda não visto: acha a região vazia inteira
+            // (pontos vazios ligados) e as cores das pedras que encostam nela.
+            var regiao = [];
+            var tocaPreto = false;
+            var tocaBranco = false;
+            var aVisitar = [[linha, coluna]];
+            visitado[linha][coluna] = true;
+            while (aVisitar.length > 0) {
+                var atual = aVisitar.pop();
+                regiao.push(atual);
+                var lista = vizinhos(semMortas, atual[0], atual[1]);
+                for (var i = 0; i < lista.length; i++) {
+                    var vl = lista[i][0];
+                    var vc = lista[i][1];
+                    var corVizinho = tabuleiro[vl][vc];
+                    if (corVizinho === VAZIO) {
+                        if (!visitado[vl][vc]) {
+                            visitado[vl][vc] = true;
+                            aVisitar.push([vl, vc]);
+                        }
+                    } else if (corVizinho === PRETO) {
+                        tocaPreto = true;
+                    } else {
+                        tocaBranco = true;
+                    }
+                }
+            }
+
+            // A região é de alguém só se encosta numa cor só.
+            var dono = VAZIO;
+            if (tocaPreto && !tocaBranco) {
+                dono = PRETO;
+            } else if (tocaBranco && !tocaPreto) {
+                dono = BRANCO;
+            }
+            if (dono !== VAZIO) {
+                territorio[dono] = territorio[dono] + regiao.length;
+                for (var r = 0; r < regiao.length; r++) {
+                    donos[regiao[r][0]][regiao[r][1]] = dono;
+                }
+            }
+        }
+    }
+
+    var total = {};
+    total[PRETO] = pedras[PRETO] + territorio[PRETO];
+    total[BRANCO] = pedras[BRANCO] + territorio[BRANCO] + KOMI;
+
+    // Com o komi de meio ponto, nunca dá empate.
+    var vencedor = BRANCO;
+    if (total[PRETO] > total[BRANCO]) {
+        vencedor = PRETO;
+    }
+
+    return {
+        pedras: pedras,
+        territorio: territorio,
+        total: total,
+        vencedor: vencedor,
+        diferenca: Math.abs(total[PRETO] - total[BRANCO]),
+        donos: donos
+    };
+}
+
+// Confirma a contagem: guarda o resultado final e o vencedor.
+// Devolve "" quando deu certo, ou o motivo quando não pode.
+function confirmarContagem(jogo) {
+    if (!emContagem(jogo)) {
+        return "Não há contagem para confirmar.";
+    }
+    jogo.resultado = calcularPontos(jogo);
+    jogo.vencedor = jogo.resultado.vencedor;
+    jogo.contagemConfirmada = true;
+    return "";
+}
+
+// Mostra pontos com vírgula, do jeito brasileiro (7.5 vira "7,5").
+function formatarPontos(numero) {
+    return String(numero).replace(".", ",");
 }
 
 // Devolve o nome da cor para mostrar em textos.

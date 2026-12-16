@@ -18,6 +18,7 @@ var textoMensagem = null;
 var textoResultado = null;
 var botaoPassar = null;
 var botaoDesistir = null;
+var botaoConfirmar = null;
 
 // Distância entre duas linhas do tabuleiro, em pixels.
 function tamanhoDaCasa() {
@@ -64,14 +65,26 @@ function desenhar() {
         contexto.fill();
     }
 
-    // Pedras.
+    // Pedras. As marcadas como mortas na contagem ficam apagadas e com um X.
     for (var linha = 0; linha < jogo.tamanho; linha++) {
         for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
             var cor = jogo.tabuleiro[linha][coluna];
             if (cor !== VAZIO) {
-                desenharPedra(linha, coluna, cor);
+                if (jogo.mortas[linha + "," + coluna] === true) {
+                    contexto.globalAlpha = 0.35;
+                    desenharPedra(linha, coluna, cor);
+                    contexto.globalAlpha = 1;
+                    desenharX(linha, coluna);
+                } else {
+                    desenharPedra(linha, coluna, cor);
+                }
             }
         }
+    }
+
+    // Na contagem (e depois dela), mostra o território de cada um.
+    if (jogo.fim && jogo.motivoFim === "passes") {
+        desenharTerritorio(pontosParaMostrar().donos);
     }
 
     // Marca a última jogada com uma bolinha no centro da pedra.
@@ -104,20 +117,84 @@ function desenharPedra(linha, coluna, cor) {
     contexto.stroke();
 }
 
-// Atualiza o texto que diz de quem é a vez (ou o resultado, no fim),
-// o placar de capturas e os botões.
+// Desenha um X vermelho em cima de uma pedra marcada como morta.
+function desenharX(linha, coluna) {
+    var x = posicaoEmPixels(coluna);
+    var y = posicaoEmPixels(linha);
+    var meio = tamanhoDaCasa() * 0.25;
+    contexto.strokeStyle = "#c62828";
+    contexto.lineWidth = 3;
+    contexto.beginPath();
+    contexto.moveTo(x - meio, y - meio);
+    contexto.lineTo(x + meio, y + meio);
+    contexto.moveTo(x + meio, y - meio);
+    contexto.lineTo(x - meio, y + meio);
+    contexto.stroke();
+    contexto.lineWidth = 1;
+}
+
+// Desenha um quadradinho da cor do dono em cada ponto de território.
+function desenharTerritorio(donos) {
+    var lado = tamanhoDaCasa() * 0.3;
+    for (var linha = 0; linha < jogo.tamanho; linha++) {
+        for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
+            var dono = donos[linha][coluna];
+            if (dono === VAZIO) {
+                continue;
+            }
+            if (dono === PRETO) {
+                contexto.fillStyle = "#111111";
+            } else {
+                contexto.fillStyle = "#f4f4f4";
+            }
+            var x = posicaoEmPixels(coluna) - lado / 2;
+            var y = posicaoEmPixels(linha) - lado / 2;
+            contexto.fillRect(x, y, lado, lado);
+            contexto.strokeStyle = "#000000";
+            contexto.strokeRect(x, y, lado, lado);
+        }
+    }
+}
+
+// Pontos a mostrar: o resultado final, se a contagem já foi confirmada,
+// ou a conta de agora, enquanto os grupos mortos ainda estão sendo marcados.
+function pontosParaMostrar() {
+    if (jogo.contagemConfirmada) {
+        return jogo.resultado;
+    }
+    return calcularPontos(jogo);
+}
+
+// Texto do placar de pontos, por exemplo "Preto 45 x 36,5 Branco".
+function textoDosPontos(pontos) {
+    return "Preto " + formatarPontos(pontos.total[PRETO]) + " x " + formatarPontos(pontos.total[BRANCO]) + " Branco";
+}
+
+// Atualiza o texto que diz de quem é a vez (ou a contagem e o resultado,
+// no fim), o placar de capturas e os botões.
 function mostrarVez() {
     textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
+    botaoConfirmar.hidden = true;
 
     if (jogo.fim) {
-        textoVez.textContent = "Fim de jogo";
-        if (jogo.motivoFim === "desistencia") {
-            textoResultado.textContent = nomeDaCor(outraCor(jogo.vencedor)) + " desistiu. " + nomeDaCor(jogo.vencedor) + " venceu!";
-        } else {
-            textoResultado.textContent = "Os dois passaram seguidos. Resultado provisório: a contagem de pontos entra na próxima etapa. Aperte F5 para um jogo novo.";
-        }
         botaoPassar.disabled = true;
         botaoDesistir.disabled = true;
+
+        if (jogo.motivoFim === "desistencia") {
+            textoVez.textContent = "Fim de jogo";
+            textoResultado.textContent = nomeDaCor(outraCor(jogo.vencedor)) + " desistiu. " + nomeDaCor(jogo.vencedor) + " venceu! Aperte F5 para um jogo novo.";
+            return;
+        }
+
+        var pontos = pontosParaMostrar();
+        if (jogo.contagemConfirmada) {
+            textoVez.textContent = "Fim de jogo";
+            textoResultado.textContent = textoDosPontos(pontos) + ". " + nomeDaCor(pontos.vencedor) + " venceu por " + formatarPontos(pontos.diferenca) + " pontos! Aperte F5 para um jogo novo.";
+        } else {
+            textoVez.textContent = "Contagem de pontos";
+            textoResultado.textContent = "Cliquem nos grupos mortos para marcar (clique de novo desmarca). Pontos agora: " + textoDosPontos(pontos) + " (o branco tem " + formatarPontos(KOMI) + " de komi).";
+            botaoConfirmar.hidden = false;
+        }
         return;
     }
 
@@ -125,6 +202,14 @@ function mostrarVez() {
     textoResultado.textContent = "";
     botaoPassar.disabled = false;
     botaoDesistir.disabled = false;
+}
+
+// Botão "Confirmar contagem".
+function aoConfirmar() {
+    textoMensagem.textContent = confirmarContagem(jogo);
+    textoMensagem.className = "";
+    desenhar();
+    mostrarVez();
 }
 
 // Botão "Passar a vez".
@@ -173,7 +258,14 @@ function aoClicar(evento) {
         return;
     }
 
-    var motivo = jogar(jogo, linha, coluna);
+    // Na contagem, o clique marca ou desmarca grupos mortos.
+    // No resto do tempo, o clique é uma jogada.
+    var motivo = "";
+    if (emContagem(jogo)) {
+        motivo = marcarGrupoMorto(jogo, linha, coluna);
+    } else {
+        motivo = jogar(jogo, linha, coluna);
+    }
     textoMensagem.textContent = motivo;
     textoMensagem.className = "";
     desenhar();
@@ -192,6 +284,8 @@ function iniciar() {
     botaoDesistir = document.getElementById("botaoDesistir");
     botaoPassar.addEventListener("click", aoPassar);
     botaoDesistir.addEventListener("click", aoDesistir);
+    botaoConfirmar = document.getElementById("botaoConfirmar");
+    botaoConfirmar.addEventListener("click", aoConfirmar);
 
     canvas.width = LADO_CANVAS;
     canvas.height = LADO_CANVAS;
