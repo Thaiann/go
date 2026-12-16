@@ -103,6 +103,91 @@ h1 {
     font-weight: normal;
 }
 
+/* Link com cara de botão (usado para abrir a página de regras) */
+.botaoLink {
+    display: inline-block;
+    font-size: 14px;
+    padding: 6px 14px;
+    margin: 0 6px;
+    background: #efefef;
+    color: #111111;
+    border: 1px solid #767676;
+    border-radius: 2px;
+    text-decoration: none;
+}
+
+.botaoLink:hover {
+    background: #e0e0e0;
+}
+
+/* ---------------- Página de regras (regras.html) ---------------- */
+
+/* Texto longo fica alinhado à esquerda e com largura confortável de ler */
+.paginaRegras {
+    max-width: 760px;
+    margin: 0 auto;
+    text-align: left;
+    line-height: 1.55;
+}
+
+.paginaRegras h1 {
+    text-align: center;
+}
+
+.paginaRegras h2 {
+    margin-top: 32px;
+    border-bottom: 1px solid #555555;
+    padding-bottom: 4px;
+}
+
+.paginaRegras .subtitulo {
+    text-align: center;
+    color: #cccccc;
+}
+
+.paginaRegras a {
+    color: #90caf9;
+}
+
+.paginaRegras .indice {
+    background: #383838;
+    padding: 10px 14px;
+    border-radius: 4px;
+    line-height: 1.8;
+}
+
+/* Diagramas lado a lado, quebrando linha em telas estreitas */
+.diagramas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    margin: 12px 0;
+}
+
+.diagramas figure {
+    margin: 0;
+    width: 170px;
+    text-align: center;
+}
+
+.diagramas canvas {
+    display: block;
+    margin: 0 auto 6px auto;
+}
+
+.diagramas figcaption {
+    font-size: 13px;
+    color: #dddddd;
+    line-height: 1.35;
+}
+
+.paginaRegras .voltar {
+    text-align: center;
+    margin: 32px 0;
+    font-size: 18px;
+}
+
 #botaoCancelarNovoJogo {
     font-size: 14px;
     padding: 6px 14px;

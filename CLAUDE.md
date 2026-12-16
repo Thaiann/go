@@ -1,6 +1,8 @@
 # Jogo de Go
 
 Jogo de Go para jogar no navegador, duas pessoas no mesmo computador.
+
+**Público:** qualquer jogador que tiver acesso ao jogo. Escreva textos, regras e telas pensando em iniciantes em geral. As regras seguem o Go oficial (regra chinesa), sem simplificações.
 Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo clique no index.html).
 
 ## Regras de trabalho
@@ -25,6 +27,7 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 - [x] 5. Contagem
 - [x] 6. Desfazer
 - [x] 7. 13x13 e 19x19
+- [x] 7b. Página de regras (`regras.html`), com botão na tela inicial e na partida. Sempre que uma regra do jogo mudar, atualize também essa página.
 - [ ] 8. Salvar
 - [ ] 9. Revisão
 - [ ] 10. Visual pixel art

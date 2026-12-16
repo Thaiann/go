@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Regras do Go</title>
+    <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+    <div class="paginaRegras">
+        <h1>Regras do Go</h1>
+        <p class="subtitulo">Tudo o que você precisa para jogar, do zero. Este jogo segue as regras oficiais chinesas.</p>
+
+        <!-- Índice: links para cada parte da página -->
+        <nav class="indice">
+            <strong>Nesta página:</strong>
+            <a href="#objetivo">Objetivo</a> ·
+            <a href="#tabuleiro">Tabuleiro</a> ·
+            <a href="#turnos">Turnos</a> ·
+            <a href="#liberdades">Liberdades</a> ·
+            <a href="#grupos">Grupos</a> ·
+            <a href="#captura">Captura</a> ·
+            <a href="#suicidio">Suicídio</a> ·
+            <a href="#ko">Ko</a> ·
+            <a href="#olhos">Olhos</a> ·
+            <a href="#fim">Fim da partida</a> ·
+            <a href="#mortas">Pedras mortas</a> ·
+            <a href="#contagem">Contagem</a> ·
+            <a href="#desistir">Desistir e desfazer</a> ·
+            <a href="#resumo">Resumo</a>
+        </nav>
+
+        <!-- ============================================================ -->
+        <h2 id="objetivo">1. O objetivo</h2>
+        <p>Go é um jogo para duas pessoas: uma joga com as pedras <strong>pretas</strong> e a outra com as <strong>brancas</strong>. O objetivo é <strong>cercar mais área do tabuleiro</strong> do que o adversário.</p>
+        <p>No fim, cada jogador ganha pontos pelas pedras que tem no tabuleiro e pelos espaços vazios que cercou sozinho. Quem tiver mais pontos vence. Capturar pedras ajuda, porque abre espaço, mas o que decide é a área.</p>
+
+        <!-- ============================================================ -->
+        <h2 id="tabuleiro">2. O tabuleiro e as pedras</h2>
+        <ul>
+            <li>O tabuleiro é uma grade de linhas. As pedras são colocadas nos <strong>cruzamentos</strong> das linhas, não dentro dos quadrados.</li>
+            <li>Há três tamanhos: <strong>9x9</strong> (bom para começar, partidas rápidas), <strong>13x13</strong> (médio) e <strong>19x19</strong> (o tamanho oficial).</li>
+            <li>As bolinhas desenhadas no tabuleiro são os <strong>pontos de estrela</strong>. Elas só servem de referência para os olhos; não mudam nenhuma regra.</li>
+        </ul>
+
+        <!-- ============================================================ -->
+        <h2 id="turnos">3. Como se joga uma vez</h2>
+        <ul>
+            <li>O <strong>preto começa</strong>. Depois os jogadores se revezam, uma pedra por vez.</li>
+            <li>Na sua vez, você coloca <strong>uma pedra</strong> num cruzamento vazio. Não pode jogar onde já tem pedra.</li>
+            <li>Uma pedra colocada <strong>nunca se move</strong>. Ela só sai do tabuleiro se for capturada.</li>
+            <li>Em vez de jogar, você pode <strong>passar a vez</strong>. Isso é normal no fim da partida, quando não há mais jogadas úteis.</li>
+        </ul>
+
+        <!-- ============================================================ -->
+        <h2 id="liberdades">4. Liberdades</h2>
+        <p>As <strong>liberdades</strong> de uma pedra são os cruzamentos vazios logo ao lado dela: em cima, embaixo, à esquerda e à direita. <strong>Diagonal não conta.</strong> Liberdade é o "ar" da pedra: sem nenhuma, ela é capturada.</p>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama="...../..+../.+X+./..+../....."></canvas>
+                <figcaption>No meio: 4 liberdades (bolinhas verdes).</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama=".+X+./..+../...../...../....."></canvas>
+                <figcaption>Na borda: 3 liberdades.</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama="X+.../+..../...../...../....."></canvas>
+                <figcaption>No canto: só 2 liberdades.</figcaption>
+            </figure>
+        </div>
+        <p>Por isso pedras na borda e no canto são mais fáceis de capturar.</p>
+
+        <!-- ============================================================ -->
+        <h2 id="grupos">5. Grupos</h2>
+        <p>Pedras da <strong>mesma cor</strong> encostadas na horizontal ou na vertical formam um <strong>grupo</strong>. O grupo funciona como uma peça só: <strong>divide as liberdades</strong> e, se for capturado, sai inteiro.</p>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama="...../.++../+XX+./.++../....."></canvas>
+                <figcaption>Duas pedras ligadas: um grupo com 6 liberdades.</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama="...../.X.../..X../...../....."></canvas>
+                <figcaption>Na diagonal não ligam: são duas pedras separadas.</figcaption>
+            </figure>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="captura">6. Captura</h2>
+        <p>Quando uma jogada tira a <strong>última liberdade</strong> de uma pedra ou de um grupo do adversário, essas pedras são <strong>capturadas</strong>: saem do tabuleiro na hora. O placar de capturas mostra quantas cada um já tirou.</p>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama="...../..X../.XO!./..X../....."></canvas>
+                <figcaption>A branca tem só uma liberdade. O preto joga no círculo vermelho...</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama="...../..X../.X.X./..X../....."></canvas>
+                <figcaption>...e a branca é capturada.</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama="OO!../XX.../...../...../....."></canvas>
+                <figcaption>Grupo na borda: o preto joga no círculo e captura as duas brancas de uma vez.</figcaption>
+            </figure>
+        </div>
+        <p>Uma pedra ou grupo com <strong>uma liberdade só</strong> está em <strong>atari</strong>: se o adversário jogar ali, captura. Fique de olho nisso, tanto nas suas pedras quanto nas do outro.</p>
+
+        <!-- ============================================================ -->
+        <h2 id="suicidio">7. Suicídio é proibido</h2>
+        <p>Não pode jogar num ponto onde a sua própria pedra (ou o grupo dela) ficaria <strong>sem nenhuma liberdade</strong>. O jogo recusa essa jogada.</p>
+        <p><strong>Exceção:</strong> se a jogada <strong>captura</strong> pedras do adversário, ela vale. As pedras capturadas saem primeiro, e a sua pedra ganha liberdade no lugar delas.</p>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama="#X.../X..../...../...../....."></canvas>
+                <figcaption>O branco não pode jogar no X vermelho: a pedra ficaria sem ar e não captura nada.</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama="!OX../OX.../X..../...../....."></canvas>
+                <figcaption>Aqui o preto pode jogar no círculo: parece suicídio, mas captura as duas brancas.</figcaption>
+            </figure>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="ko">8. Ko: não pode repetir a posição</h2>
+        <p>Às vezes dá para capturar uma pedra e, logo em seguida, o adversário poderia recapturar do mesmo jeito, voltando o tabuleiro exatamente para como estava. Isso poderia se repetir para sempre. A regra do <strong>ko</strong> impede: <strong>não pode fazer uma jogada que deixe o tabuleiro igual ao de antes da última jogada do adversário.</strong></p>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama=".XO../XO!O./.XO../...../....."></canvas>
+                <figcaption>O preto joga no círculo e captura a branca do meio.</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama=".XO../X#XO./.XO../...../....."></canvas>
+                <figcaption>O branco não pode recapturar na hora no X vermelho: repetiria a posição.</figcaption>
+            </figure>
+        </div>
+        <p>O branco precisa <strong>jogar em outro lugar primeiro</strong>. Se o preto responder em outro lugar também, aí o branco pode recapturar. Por isso a disputa de ko vira uma troca de ameaças pelo tabuleiro. Se o preto preferir, pode usar a vez dele para <strong>fechar o ko</strong>, jogando no ponto vazio e encerrando a disputa.</p>
+
+        <!-- ============================================================ -->
+        <h2 id="olhos">9. Olhos: como um grupo fica vivo</h2>
+        <p>Isto não é uma regra a mais: é uma consequência das regras de captura e de suicídio, e é a ideia mais importante para entender o fim da partida.</p>
+        <p>Um <strong>olho</strong> é um espaço vazio cercado só pelas suas pedras. O adversário não consegue jogar dentro de um olho, porque seria suicídio, a não ser que essa jogada capture o grupo.</p>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama=".X.X./XXXX./...../...../....."></canvas>
+                <figcaption>Dois olhos separados: o grupo está <strong>vivo para sempre</strong>. O adversário nunca consegue tapar os dois ao mesmo tempo.</figcaption>
+            </figure>
+            <figure>
+                <canvas data-diagrama=".X.../XX.../...../...../....."></canvas>
+                <figcaption>Um olho só não basta: o adversário cerca por fora e, quando o olho for a última liberdade, joga nele e captura tudo.</figcaption>
+            </figure>
+        </div>
+        <p>Resumo: <strong>grupo com dois olhos de verdade vive</strong>. Grupo cercado que não consegue fazer dois olhos <strong>está morto</strong>, mesmo que ainda esteja no tabuleiro.</p>
+
+        <!-- ============================================================ -->
+        <h2 id="fim">10. Fim da partida</h2>
+        <ul>
+            <li>A partida acaba quando os dois <strong>passam a vez seguidos</strong>.</li>
+            <li>Passe só quando não houver mais jogadas úteis: as fronteiras entre as suas áreas e as do adversário estão fechadas, sem buracos ligando um lado ao outro.</li>
+            <li>Se você passar cedo demais, o adversário pode continuar jogando e invadir. Se um passa e o outro joga, a partida continua normalmente.</li>
+        </ul>
+
+        <!-- ============================================================ -->
+        <h2 id="mortas">11. Pedras mortas e o acordo</h2>
+        <p>Quando a partida acaba, às vezes sobram pedras presas dentro da área do adversário, sem como fazer dois olhos nem escapar. Elas estão <strong>mortas</strong>: não faz sentido gastar jogadas capturando uma por uma.</p>
+        <ol>
+            <li>Depois dos dois passes, o jogo entra na <strong>contagem</strong>. Cliquem numa pedra morta para marcar o grupo dela (clicar de novo desmarca). Pedras marcadas ficam apagadas, com um X.</li>
+            <li>Marquem <strong>só</strong> as pedras presas na área do outro, sem saída. Paredes e grupos que ainda têm espaço para respirar <strong>não estão mortos</strong>.</li>
+            <li>Grupos com vida garantida, como os de dois olhos, <strong>não podem</strong> ser marcados: o jogo recusa.</li>
+            <li><strong>Os dois precisam concordar</strong> (botões "Preto concorda" e "Branco concorda"). Se alguém mudar uma marcação, os acordos se apagam.</li>
+            <li>Se não chegarem a um acordo, cliquem em <strong>"Continuar jogando"</strong>: a partida volta, e a dúvida se resolve no tabuleiro, capturando de verdade. É assim que as regras oficiais resolvem discordâncias.</li>
+        </ol>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama="oX.Ow/bX.Ow/bX.Ow/bX.Ow/bX.Ow"></canvas>
+                <figcaption>A branca no canto de cima, presa no lado do preto, foi marcada como morta. Ela sai da conta, e o lugar dela vira área do preto.</figcaption>
+            </figure>
+        </div>
+
+        <!-- ============================================================ -->
+        <h2 id="contagem">12. Contagem de pontos</h2>
+        <p>Usamos a <strong>contagem chinesa (por área)</strong>, a oficial deste jogo:</p>
+        <ul>
+            <li><strong>1 ponto por pedra viva</strong> sua no tabuleiro;</li>
+            <li><strong>1 ponto por cruzamento vazio cercado só por pedras suas</strong> (o seu território, mostrado com quadradinhos da sua cor);</li>
+            <li>espaço vazio que encosta nas duas cores é <strong>neutro</strong>: não vale para ninguém;</li>
+            <li>o branco ganha <strong>7,5 pontos de komi</strong>, para compensar o preto ter começado. O meio ponto faz com que nunca dê empate;</li>
+            <li>as <strong>capturas não entram na conta</strong>: elas já ajudaram abrindo espaço no tabuleiro.</li>
+        </ul>
+        <div class="diagramas">
+            <figure>
+                <canvas data-diagrama="bX.Ow/bX.Ow/bX.Ow/bX.Ow/bX.Ow"></canvas>
+                <figcaption>Preto: 5 pedras + 5 de território = 10. Branco: 5 pedras + 5 de território + 7,5 = 17,5. A coluna do meio é neutra. O branco vence por 7,5.</figcaption>
+            </figure>
+        </div>
+        <p>Uma consequência boa da contagem por área: jogar dentro da sua própria área <strong>não custa ponto nenhum</strong>, porque a pedra vale o mesmo que o espaço vazio. Então, se tiver dúvida se uma pedra do adversário está morta, você pode capturá-la de verdade antes de passar, sem perder nada.</p>
+
+        <!-- ============================================================ -->
+        <h2 id="desistir">13. Desistir e desfazer</h2>
+        <ul>
+            <li><strong>Desistir:</strong> o jogador da vez pode desistir a qualquer momento. A partida acaba e o outro vence. Em partidas sérias, desistir quando a derrota é clara é considerado educado.</li>
+            <li><strong>Desfazer:</strong> volta a última jogada ou passe, quantas vezes quiser. Não faz parte das regras oficiais: é uma ajuda para aprender e para corrigir cliques errados. Combinem antes se vão permitir usar.</li>
+        </ul>
+
+        <!-- ============================================================ -->
+        <h2 id="resumo">14. Resumo rápido</h2>
+        <ol class="resumo">
+            <li>Preto começa; uma pedra por vez, nos cruzamentos; pedras não se movem.</li>
+            <li>Liberdades são os vizinhos vazios (sem diagonal). Pedras ligadas formam um grupo.</li>
+            <li>Grupo sem liberdade é capturado.</li>
+            <li>Não pode se suicidar, a não ser que a jogada capture.</li>
+            <li>Ko: não pode repetir a posição de antes da última jogada do adversário.</li>
+            <li>Dois olhos = vivo.</li>
+            <li>Dois passes seguidos acabam a partida.</li>
+            <li>Pedras mortas são marcadas por acordo; se discordarem, continuem jogando.</li>
+            <li>Pontos = pedras vivas + território. Branco ganha 7,5 de komi.</li>
+        </ol>
+
+        <p class="voltar"><a href="index.html">Voltar para o jogo</a></p>
+    </div>
+
+    <script src="js/diagramas.js"></script>
+</body>
+</html>
