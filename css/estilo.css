@@ -20,6 +20,11 @@ h1 {
     margin: 4px 0;
 }
 
+/* Placar de capturas */
+#placar {
+    margin: 4px 0;
+}
+
 /* Aviso de jogada proibida (fica vazio quando não há aviso) */
 #mensagem {
     color: #ff8a80;

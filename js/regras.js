@@ -21,12 +21,16 @@ function criarJogo(tamanho) {
         tabuleiro.push(linhaDoTabuleiro);
     }
 
-    return {
-        tamanho: tamanho,       // número de linhas e de colunas
+    var jogo = {
+        tamanho: tamanho,      // número de linhas e de colunas
         tabuleiro: tabuleiro,   // tabuleiro[linha][coluna] = VAZIO, PRETO ou BRANCO
         vez: PRETO,             // de quem é a vez: o preto sempre começa
-        ultimaJogada: null      // { linha, coluna } da última pedra colocada
+        ultimaJogada: null,     // { linha, coluna } da última pedra colocada
+        capturas: {}            // capturas[PRETO] e capturas[BRANCO]: pedras capturadas por cada um
     };
+    jogo.capturas[PRETO] = 0;
+    jogo.capturas[BRANCO] = 0;
+    return jogo;
 }
 
 // Devolve a cor do adversário.
@@ -54,8 +58,74 @@ function motivoJogadaProibida(jogo, linha, coluna) {
     return "";
 }
 
+// Devolve os vizinhos de um ponto: cima, baixo, esquerda e direita.
+// Diagonal não conta. Pontos fora do tabuleiro ficam de fora da lista.
+function vizinhos(jogo, linha, coluna) {
+    var candidatos = [
+        [linha - 1, coluna],
+        [linha + 1, coluna],
+        [linha, coluna - 1],
+        [linha, coluna + 1]
+    ];
+    var lista = [];
+    for (var i = 0; i < candidatos.length; i++) {
+        if (dentroDoTabuleiro(jogo, candidatos[i][0], candidatos[i][1])) {
+            lista.push(candidatos[i]);
+        }
+    }
+    return lista;
+}
+
+// Acha o grupo da pedra em (linha, coluna): todas as pedras da mesma cor
+// ligadas a ela na horizontal ou vertical, e as liberdades do grupo
+// (os pontos vazios vizinhos de qualquer pedra do grupo, sem repetir).
+// Devolve { pedras: [[linha, coluna], ...], liberdades: [[linha, coluna], ...] }.
+function grupoDe(jogo, linha, coluna) {
+    var cor = jogo.tabuleiro[linha][coluna];
+    var pedras = [];
+    var liberdades = [];
+    var visitado = {};          // pontos já olhados, no formato "linha,coluna"
+    var aVisitar = [[linha, coluna]];
+    visitado[linha + "," + coluna] = true;
+
+    // Vai "espalhando" a partir da primeira pedra, como tinta escorrendo.
+    while (aVisitar.length > 0) {
+        var atual = aVisitar.pop();
+        pedras.push(atual);
+
+        var lista = vizinhos(jogo, atual[0], atual[1]);
+        for (var i = 0; i < lista.length; i++) {
+            var l = lista[i][0];
+            var c = lista[i][1];
+            var chave = l + "," + c;
+            if (visitado[chave]) {
+                continue;
+            }
+            if (jogo.tabuleiro[l][c] === cor) {
+                // Mesma cor: faz parte do grupo.
+                visitado[chave] = true;
+                aVisitar.push([l, c]);
+            } else if (jogo.tabuleiro[l][c] === VAZIO) {
+                // Vazio: é uma liberdade do grupo.
+                visitado[chave] = true;
+                liberdades.push([l, c]);
+            }
+        }
+    }
+
+    return { pedras: pedras, liberdades: liberdades };
+}
+
+// Tira do tabuleiro todas as pedras de um grupo.
+function removerPedras(jogo, pedras) {
+    for (var i = 0; i < pedras.length; i++) {
+        jogo.tabuleiro[pedras[i][0]][pedras[i][1]] = VAZIO;
+    }
+}
+
 // Tenta colocar uma pedra da cor da vez no ponto (linha, coluna).
-// Se puder, coloca a pedra, passa a vez e devolve "".
+// Se puder, coloca a pedra, captura os grupos do adversário que ficaram
+// sem liberdades, passa a vez e devolve "".
 // Se não puder, não muda nada e devolve o motivo.
 // A pedra colocada nunca se move: só existe a ação de colocar.
 function jogar(jogo, linha, coluna) {
@@ -64,9 +134,29 @@ function jogar(jogo, linha, coluna) {
         return motivo;
     }
 
-    jogo.tabuleiro[linha][coluna] = jogo.vez;
+    var cor = jogo.vez;
+    var adversario = outraCor(cor);
+    jogo.tabuleiro[linha][coluna] = cor;
+
+    // Captura: olha cada grupo adversário encostado na pedra nova.
+    // Se ele ficou sem nenhuma liberdade, sai do tabuleiro.
+    var lista = vizinhos(jogo, linha, coluna);
+    for (var i = 0; i < lista.length; i++) {
+        var l = lista[i][0];
+        var c = lista[i][1];
+        // Confere a cor de novo: o grupo pode já ter sido removido
+        // por ser vizinho da pedra nova por dois lados.
+        if (jogo.tabuleiro[l][c] === adversario) {
+            var grupo = grupoDe(jogo, l, c);
+            if (grupo.liberdades.length === 0) {
+                removerPedras(jogo, grupo.pedras);
+                jogo.capturas[cor] = jogo.capturas[cor] + grupo.pedras.length;
+            }
+        }
+    }
+
     jogo.ultimaJogada = { linha: linha, coluna: coluna };
-    jogo.vez = outraCor(jogo.vez);
+    jogo.vez = adversario;
     return "";
 }
 

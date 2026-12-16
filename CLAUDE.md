@@ -19,7 +19,7 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 
 - [x] 0. Preparar o projeto (pasta, git, CLAUDE.md)
 - [x] 1. Tabuleiro 9x9
-- [ ] 2. Capturas
+- [x] 2. Capturas
 - [ ] 3. Suicídio e ko
 - [ ] 4. Passar e fim de jogo
 - [ ] 5. Contagem
@@ -39,8 +39,8 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 Marcar [x] só quando a regra estiver pronta e com teste verde no `testes.html`.
 
 - [x] Pedras alternando (preto começa; pedra nunca se move)
-- [ ] Liberdades e grupos (vizinhos na horizontal e vertical; diagonal não conta)
-- [ ] Captura (grupo sem liberdades sai do tabuleiro)
+- [x] Liberdades e grupos (vizinhos na horizontal e vertical; diagonal não conta)
+- [x] Captura (grupo sem liberdades sai do tabuleiro)
 - [ ] Suicídio proibido (a menos que a jogada capture algo)
 - [ ] Ko simples (não pode repetir a posição de antes da última jogada do adversário)
 - [ ] Passar e fim com dois passes seguidos

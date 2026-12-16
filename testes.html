@@ -101,6 +101,151 @@
             igual(jogo.ultimaJogada.coluna, 5, "coluna");
         });
 
+        // ---------------------------------------------------------------
+        // Ajuda para montar posições: cada texto é uma linha do tabuleiro,
+        // "X" = preto, "O" = branco, "." = vazio. Linhas que faltarem
+        // ficam vazias. "vez" diz quem joga em seguida.
+        // ---------------------------------------------------------------
+        function montarPosicao(linhas, vez) {
+            var jogo = criarJogo(9);
+            for (var l = 0; l < linhas.length; l++) {
+                for (var c = 0; c < linhas[l].length; c++) {
+                    var letra = linhas[l].charAt(c);
+                    if (letra === "X") {
+                        jogo.tabuleiro[l][c] = PRETO;
+                    } else if (letra === "O") {
+                        jogo.tabuleiro[l][c] = BRANCO;
+                    }
+                }
+            }
+            jogo.vez = vez;
+            return jogo;
+        }
+
+        // ---------------------------------------------------------------
+        // Etapa 2: liberdades, grupos e capturas
+        // ---------------------------------------------------------------
+        teste("Pedra no meio tem 4 liberdades, na borda 3, no canto 2", function () {
+            var jogo = montarPosicao([
+                "X...X....",
+                ".........",
+                ".........",
+                ".........",
+                "....X...."
+            ], BRANCO);
+            igual(grupoDe(jogo, 4, 4).liberdades.length, 4, "meio");
+            igual(grupoDe(jogo, 0, 4).liberdades.length, 3, "borda");
+            igual(grupoDe(jogo, 0, 0).liberdades.length, 2, "canto");
+        });
+
+        teste("Pedras encostadas formam um grupo e dividem as liberdades", function () {
+            var jogo = montarPosicao([
+                ".........",
+                ".........",
+                ".........",
+                ".........",
+                "...XX...."
+            ], BRANCO);
+            var grupo = grupoDe(jogo, 4, 3);
+            igual(grupo.pedras.length, 2, "pedras no grupo");
+            igual(grupo.liberdades.length, 6, "liberdades do grupo");
+        });
+
+        teste("Diagonal não liga pedras", function () {
+            var jogo = montarPosicao([
+                ".........",
+                ".........",
+                ".........",
+                "...X.....",
+                "....X...."
+            ], BRANCO);
+            igual(grupoDe(jogo, 3, 3).pedras.length, 1, "a pedra fica sozinha no grupo");
+        });
+
+        teste("Captura no meio do tabuleiro", function () {
+            var jogo = montarPosicao([
+                ".........",
+                ".........",
+                ".........",
+                "....X....",
+                "...XO....",
+                "....X...."
+            ], PRETO);
+            igual(jogar(jogo, 4, 5), "", "jogada que captura");
+            igual(jogo.tabuleiro[4][4], VAZIO, "a pedra branca saiu");
+            igual(jogo.capturas[PRETO], 1, "capturas do preto");
+            igual(jogo.capturas[BRANCO], 0, "capturas do branco");
+        });
+
+        teste("Captura na borda", function () {
+            var jogo = montarPosicao([
+                "...XOX..."
+            ], PRETO);
+            jogar(jogo, 1, 4);
+            igual(jogo.tabuleiro[0][4], VAZIO, "a pedra branca saiu");
+            igual(jogo.capturas[PRETO], 1, "capturas do preto");
+        });
+
+        teste("Captura no canto", function () {
+            var jogo = montarPosicao([
+                "OX......."
+            ], PRETO);
+            jogar(jogo, 1, 0);
+            igual(jogo.tabuleiro[0][0], VAZIO, "a pedra branca saiu");
+            igual(jogo.capturas[PRETO], 1, "capturas do preto");
+        });
+
+        teste("Captura de grupo com várias pedras", function () {
+            var jogo = montarPosicao([
+                "OOO......",
+                "XXX......"
+            ], PRETO);
+            igual(grupoDe(jogo, 0, 0).liberdades.length, 1, "antes: o grupo branco tem só uma liberdade");
+            jogar(jogo, 0, 3);
+            igual(jogo.tabuleiro[0][0], VAZIO, "primeira pedra saiu");
+            igual(jogo.tabuleiro[0][1], VAZIO, "segunda pedra saiu");
+            igual(jogo.tabuleiro[0][2], VAZIO, "terceira pedra saiu");
+            igual(jogo.capturas[PRETO], 3, "capturas do preto");
+        });
+
+        teste("Pedra com uma liberdade sobrando não é capturada", function () {
+            var jogo = montarPosicao([
+                ".........",
+                ".........",
+                ".........",
+                "....X....",
+                "....O....",
+                "....X...."
+            ], PRETO);
+            jogar(jogo, 4, 3);
+            igual(jogo.tabuleiro[4][4], BRANCO, "a pedra branca continua");
+            igual(grupoDe(jogo, 4, 4).liberdades.length, 1, "sobrou uma liberdade");
+            igual(jogo.capturas[PRETO], 0, "nenhuma captura");
+        });
+
+        teste("Branco também captura e o placar dele sobe", function () {
+            var jogo = montarPosicao([
+                "XO.......",
+                "........."
+            ], BRANCO);
+            jogar(jogo, 1, 0);
+            igual(jogo.tabuleiro[0][0], VAZIO, "a pedra preta saiu");
+            igual(jogo.capturas[BRANCO], 1, "capturas do branco");
+        });
+
+        teste("Uma jogada captura dois grupos separados", function () {
+            var jogo = montarPosicao([
+                ".OX......",
+                "OX.......",
+                "X........"
+            ], PRETO);
+            jogar(jogo, 0, 0);
+            igual(jogo.tabuleiro[0][1], VAZIO, "pedra branca de cima saiu");
+            igual(jogo.tabuleiro[1][0], VAZIO, "pedra branca da esquerda saiu");
+            igual(jogo.tabuleiro[0][0], PRETO, "a pedra preta nova ficou");
+            igual(jogo.capturas[PRETO], 2, "capturas do preto");
+        });
+
         // Resumo no topo da página.
         var resumo = document.getElementById("resumo");
         resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

@@ -13,6 +13,7 @@ var jogo = null;
 var canvas = null;
 var contexto = null;
 var textoVez = null;
+var textoPlacar = null;
 var textoMensagem = null;
 
 // Distância entre duas linhas do tabuleiro, em pixels.
@@ -100,13 +101,14 @@ function desenharPedra(linha, coluna, cor) {
     contexto.stroke();
 }
 
-// Atualiza o texto que diz de quem é a vez.
+// Atualiza o texto que diz de quem é a vez e o placar de capturas.
 function mostrarVez() {
     if (jogo.vez === PRETO) {
         textoVez.textContent = "Vez do Preto";
     } else {
         textoVez.textContent = "Vez do Branco";
     }
+    textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
 }
 
 // Trata o clique no tabuleiro: acha o cruzamento mais perto e tenta jogar.
@@ -138,6 +140,7 @@ function iniciar() {
     canvas = document.getElementById("tabuleiro");
     contexto = canvas.getContext("2d");
     textoVez = document.getElementById("vez");
+    textoPlacar = document.getElementById("placar");
     textoMensagem = document.getElementById("mensagem");
 
     canvas.width = LADO_CANVAS;
