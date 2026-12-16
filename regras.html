@@ -15,6 +15,7 @@
         <nav class="indice">
             <strong>Nesta página:</strong>
             <a href="#objetivo">Objetivo</a> ·
+            <a href="#resumo">Resumo rápido</a> ·
             <a href="#tabuleiro">Tabuleiro</a> ·
             <a href="#turnos">Turnos</a> ·
             <a href="#liberdades">Liberdades</a> ·
@@ -26,8 +27,7 @@
             <a href="#fim">Fim da partida</a> ·
             <a href="#mortas">Pedras mortas</a> ·
             <a href="#contagem">Contagem</a> ·
-            <a href="#desistir">Desistir e desfazer</a> ·
-            <a href="#resumo">Resumo</a>
+            <a href="#desistir">Desistir e desfazer</a>
         </nav>
 
         <!-- ============================================================ -->
@@ -36,7 +36,22 @@
         <p>No fim, cada jogador ganha pontos pelas pedras que tem no tabuleiro e pelos espaços vazios que cercou sozinho. Quem tiver mais pontos vence. Capturar pedras ajuda, porque abre espaço, mas o que decide é a área.</p>
 
         <!-- ============================================================ -->
-        <h2 id="tabuleiro">2. O tabuleiro e as pedras</h2>
+        <h2 id="resumo">2. Resumo rápido</h2>
+        <p>As regras em poucas linhas. Clique em cada uma para ver a explicação completa, com exemplos.</p>
+        <ol class="resumo">
+            <li><a href="#turnos">Preto começa; uma pedra por vez, nos cruzamentos; pedras não se movem.</a></li>
+            <li><a href="#liberdades">Liberdades são os vizinhos vazios (sem diagonal). Pedras ligadas formam um grupo.</a></li>
+            <li><a href="#captura">Grupo sem liberdade é capturado.</a></li>
+            <li><a href="#suicidio">Não pode se suicidar, a não ser que a jogada capture.</a></li>
+            <li><a href="#ko">Ko: não pode repetir a posição de antes da última jogada do adversário.</a></li>
+            <li><a href="#olhos">Dois olhos = vivo.</a></li>
+            <li><a href="#fim">Dois passes seguidos acabam a partida.</a></li>
+            <li><a href="#mortas">Pedras mortas são marcadas por acordo; se discordarem, continuem jogando.</a></li>
+            <li><a href="#contagem">Pontos = pedras vivas + território. Branco ganha 7,5 de komi.</a></li>
+        </ol>
+
+        <!-- ============================================================ -->
+        <h2 id="tabuleiro">3. O tabuleiro e as pedras</h2>
         <ul>
             <li>O tabuleiro é uma grade de linhas. As pedras são colocadas nos <strong>cruzamentos</strong> das linhas, não dentro dos quadrados.</li>
             <li>Há três tamanhos: <strong>9x9</strong> (bom para começar, partidas rápidas), <strong>13x13</strong> (médio) e <strong>19x19</strong> (o tamanho oficial).</li>
@@ -44,7 +59,7 @@
         </ul>
 
         <!-- ============================================================ -->
-        <h2 id="turnos">3. Como se joga uma vez</h2>
+        <h2 id="turnos">4. Como se joga uma vez</h2>
         <ul>
             <li>O <strong>preto começa</strong>. Depois os jogadores se revezam, uma pedra por vez.</li>
             <li>Na sua vez, você coloca <strong>uma pedra</strong> num cruzamento vazio. Não pode jogar onde já tem pedra.</li>
@@ -53,7 +68,7 @@
         </ul>
 
         <!-- ============================================================ -->
-        <h2 id="liberdades">4. Liberdades</h2>
+        <h2 id="liberdades">5. Liberdades</h2>
         <p>As <strong>liberdades</strong> de uma pedra são os cruzamentos vazios logo ao lado dela: em cima, embaixo, à esquerda e à direita. <strong>Diagonal não conta.</strong> Liberdade é o "ar" da pedra: sem nenhuma, ela é capturada.</p>
         <div class="diagramas">
             <figure>
@@ -72,7 +87,7 @@
         <p>Por isso pedras na borda e no canto são mais fáceis de capturar.</p>
 
         <!-- ============================================================ -->
-        <h2 id="grupos">5. Grupos</h2>
+        <h2 id="grupos">6. Grupos</h2>
         <p>Pedras da <strong>mesma cor</strong> encostadas na horizontal ou na vertical formam um <strong>grupo</strong>. O grupo funciona como uma peça só: <strong>divide as liberdades</strong> e, se for capturado, sai inteiro.</p>
         <div class="diagramas">
             <figure>
@@ -86,7 +101,7 @@
         </div>
 
         <!-- ============================================================ -->
-        <h2 id="captura">6. Captura</h2>
+        <h2 id="captura">7. Captura</h2>
         <p>Quando uma jogada tira a <strong>última liberdade</strong> de uma pedra ou de um grupo do adversário, essas pedras são <strong>capturadas</strong>: saem do tabuleiro na hora. O placar de capturas mostra quantas cada um já tirou.</p>
         <div class="diagramas">
             <figure>
@@ -105,7 +120,7 @@
         <p>Uma pedra ou grupo com <strong>uma liberdade só</strong> está em <strong>atari</strong>: se o adversário jogar ali, captura. Fique de olho nisso, tanto nas suas pedras quanto nas do outro.</p>
 
         <!-- ============================================================ -->
-        <h2 id="suicidio">7. Suicídio é proibido</h2>
+        <h2 id="suicidio">8. Suicídio é proibido</h2>
         <p>Não pode jogar num ponto onde a sua própria pedra (ou o grupo dela) ficaria <strong>sem nenhuma liberdade</strong>. O jogo recusa essa jogada.</p>
         <p><strong>Exceção:</strong> se a jogada <strong>captura</strong> pedras do adversário, ela vale. As pedras capturadas saem primeiro, e a sua pedra ganha liberdade no lugar delas.</p>
         <div class="diagramas">
@@ -120,7 +135,7 @@
         </div>
 
         <!-- ============================================================ -->
-        <h2 id="ko">8. Ko: não pode repetir a posição</h2>
+        <h2 id="ko">9. Ko: não pode repetir a posição</h2>
         <p>Às vezes dá para capturar uma pedra e, logo em seguida, o adversário poderia recapturar do mesmo jeito, voltando o tabuleiro exatamente para como estava. Isso poderia se repetir para sempre. A regra do <strong>ko</strong> impede: <strong>não pode fazer uma jogada que deixe o tabuleiro igual ao de antes da última jogada do adversário.</strong></p>
         <div class="diagramas">
             <figure>
@@ -135,7 +150,7 @@
         <p>O branco precisa <strong>jogar em outro lugar primeiro</strong>. Se o preto responder em outro lugar também, aí o branco pode recapturar. Por isso a disputa de ko vira uma troca de ameaças pelo tabuleiro. Se o preto preferir, pode usar a vez dele para <strong>fechar o ko</strong>, jogando no ponto vazio e encerrando a disputa.</p>
 
         <!-- ============================================================ -->
-        <h2 id="olhos">9. Olhos: como um grupo fica vivo</h2>
+        <h2 id="olhos">10. Olhos: como um grupo fica vivo</h2>
         <p>Isto não é uma regra a mais: é uma consequência das regras de captura e de suicídio, e é a ideia mais importante para entender o fim da partida.</p>
         <p>Um <strong>olho</strong> é um espaço vazio cercado só pelas suas pedras. O adversário não consegue jogar dentro de um olho, porque seria suicídio, a não ser que essa jogada capture o grupo.</p>
         <div class="diagramas">
@@ -151,7 +166,7 @@
         <p>Resumo: <strong>grupo com dois olhos de verdade vive</strong>. Grupo cercado que não consegue fazer dois olhos <strong>está morto</strong>, mesmo que ainda esteja no tabuleiro.</p>
 
         <!-- ============================================================ -->
-        <h2 id="fim">10. Fim da partida</h2>
+        <h2 id="fim">11. Fim da partida</h2>
         <ul>
             <li>A partida acaba quando os dois <strong>passam a vez seguidos</strong>.</li>
             <li>Passe só quando não houver mais jogadas úteis: as fronteiras entre as suas áreas e as do adversário estão fechadas, sem buracos ligando um lado ao outro.</li>
@@ -159,7 +174,7 @@
         </ul>
 
         <!-- ============================================================ -->
-        <h2 id="mortas">11. Pedras mortas e o acordo</h2>
+        <h2 id="mortas">12. Pedras mortas e o acordo</h2>
         <p>Quando a partida acaba, às vezes sobram pedras presas dentro da área do adversário, sem como fazer dois olhos nem escapar. Elas estão <strong>mortas</strong>: não faz sentido gastar jogadas capturando uma por uma.</p>
         <ol>
             <li>Depois dos dois passes, o jogo entra na <strong>contagem</strong>. Cliquem numa pedra morta para marcar o grupo dela (clicar de novo desmarca). Pedras marcadas ficam apagadas, com um X.</li>
@@ -176,7 +191,7 @@
         </div>
 
         <!-- ============================================================ -->
-        <h2 id="contagem">12. Contagem de pontos</h2>
+        <h2 id="contagem">13. Contagem de pontos</h2>
         <p>Usamos a <strong>contagem chinesa (por área)</strong>, a oficial deste jogo:</p>
         <ul>
             <li><strong>1 ponto por pedra viva</strong> sua no tabuleiro;</li>
@@ -194,25 +209,11 @@
         <p>Uma consequência boa da contagem por área: jogar dentro da sua própria área <strong>não custa ponto nenhum</strong>, porque a pedra vale o mesmo que o espaço vazio. Então, se tiver dúvida se uma pedra do adversário está morta, você pode capturá-la de verdade antes de passar, sem perder nada.</p>
 
         <!-- ============================================================ -->
-        <h2 id="desistir">13. Desistir e desfazer</h2>
+        <h2 id="desistir">14. Desistir e desfazer</h2>
         <ul>
             <li><strong>Desistir:</strong> o jogador da vez pode desistir a qualquer momento. A partida acaba e o outro vence. Em partidas sérias, desistir quando a derrota é clara é considerado educado.</li>
             <li><strong>Desfazer:</strong> volta a última jogada ou passe, quantas vezes quiser. Não faz parte das regras oficiais: é uma ajuda para aprender e para corrigir cliques errados. Combinem antes se vão permitir usar.</li>
         </ul>
-
-        <!-- ============================================================ -->
-        <h2 id="resumo">14. Resumo rápido</h2>
-        <ol class="resumo">
-            <li>Preto começa; uma pedra por vez, nos cruzamentos; pedras não se movem.</li>
-            <li>Liberdades são os vizinhos vazios (sem diagonal). Pedras ligadas formam um grupo.</li>
-            <li>Grupo sem liberdade é capturado.</li>
-            <li>Não pode se suicidar, a não ser que a jogada capture.</li>
-            <li>Ko: não pode repetir a posição de antes da última jogada do adversário.</li>
-            <li>Dois olhos = vivo.</li>
-            <li>Dois passes seguidos acabam a partida.</li>
-            <li>Pedras mortas são marcadas por acordo; se discordarem, continuem jogando.</li>
-            <li>Pontos = pedras vivas + território. Branco ganha 7,5 de komi.</li>
-        </ol>
 
         <p class="voltar"><a href="index.html">Voltar para o jogo</a></p>
     </div>
