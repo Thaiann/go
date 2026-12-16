@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <title>Testes do Jogo de Go</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #2b2b2b; color: #eeeeee; padding: 16px; }
+        .passou { color: #69f0ae; }
+        .falhou { color: #ff8a80; }
+        #resumo { font-size: 20px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Testes das regras</h1>
+    <p id="resumo"></p>
+    <ul id="lista"></ul>
+
+    <!-- Os testes usam só as regras, nunca a tela -->
+    <script src="js/regras.js"></script>
+    <script>
+        // ---------------------------------------------------------------
+        // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
+        // ---------------------------------------------------------------
+        var totalPassou = 0;
+        var totalFalhou = 0;
+
+        // Roda um teste. Se "funcao" der erro, o teste falhou.
+        function teste(nome, funcao) {
+            var item = document.createElement("li");
+            try {
+                funcao();
+                item.className = "passou";
+                item.textContent = "OK - " + nome;
+                totalPassou++;
+            } catch (erro) {
+                item.className = "falhou";
+                item.textContent = "FALHOU - " + nome + ": " + erro.message;
+                totalFalhou++;
+            }
+            document.getElementById("lista").appendChild(item);
+        }
+
+        // Confere se dois valores são iguais; se não forem, gera um erro.
+        function igual(obtido, esperado, descricao) {
+            if (obtido !== esperado) {
+                throw new Error(descricao + " (esperado " + esperado + ", veio " + obtido + ")");
+            }
+        }
+
+        // ---------------------------------------------------------------
+        // Etapa 1: tabuleiro e pedras alternando
+        // ---------------------------------------------------------------
+        teste("Tabuleiro 9x9 começa vazio", function () {
+            var jogo = criarJogo(9);
+            igual(jogo.tabuleiro.length, 9, "número de linhas");
+            for (var l = 0; l < 9; l++) {
+                igual(jogo.tabuleiro[l].length, 9, "número de colunas na linha " + l);
+                for (var c = 0; c < 9; c++) {
+                    igual(jogo.tabuleiro[l][c], VAZIO, "ponto " + l + "," + c);
+                }
+            }
+        });
+
+        teste("Preto começa", function () {
+            var jogo = criarJogo(9);
+            igual(jogo.vez, PRETO, "primeira vez");
+        });
+
+        teste("As cores alternam: preto, branco, preto", function () {
+            var jogo = criarJogo(9);
+            igual(jogar(jogo, 0, 0), "", "primeira jogada");
+            igual(jogo.tabuleiro[0][0], PRETO, "primeira pedra");
+            igual(jogar(jogo, 0, 1), "", "segunda jogada");
+            igual(jogo.tabuleiro[0][1], BRANCO, "segunda pedra");
+            igual(jogar(jogo, 0, 2), "", "terceira jogada");
+            igual(jogo.tabuleiro[0][2], PRETO, "terceira pedra");
+            igual(jogo.vez, BRANCO, "vez depois de três jogadas");
+        });
+
+        teste("Não pode jogar onde já tem pedra (e a vez não muda)", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            var motivo = jogar(jogo, 4, 4);
+            igual(motivo !== "", true, "a jogada deve ser recusada");
+            igual(jogo.tabuleiro[4][4], PRETO, "a pedra preta continua lá");
+            igual(jogo.vez, BRANCO, "continua a vez do branco");
+        });
+
+        teste("Não pode jogar fora do tabuleiro", function () {
+            var jogo = criarJogo(9);
+            igual(jogar(jogo, -1, 0) !== "", true, "linha -1");
+            igual(jogar(jogo, 0, 9) !== "", true, "coluna 9");
+            igual(jogo.vez, PRETO, "continua a vez do preto");
+        });
+
+        teste("A última jogada fica guardada", function () {
+            var jogo = criarJogo(9);
+            igual(jogo.ultimaJogada, null, "antes de jogar");
+            jogar(jogo, 3, 5);
+            igual(jogo.ultimaJogada.linha, 3, "linha");
+            igual(jogo.ultimaJogada.coluna, 5, "coluna");
+        });
+
+        // Resumo no topo da página.
+        var resumo = document.getElementById("resumo");
+        resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";
+        if (totalFalhou === 0) {
+            resumo.className = "passou";
+        } else {
+            resumo.className = "falhou";
+        }
+    </script>
+</body>
+</html>

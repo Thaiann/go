@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Jogo de Go</title>
+    <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+    <h1>Jogo de Go</h1>
+
+    <!-- De quem é a vez e avisos de jogada proibida -->
+    <p id="vez"></p>
+    <p id="mensagem"></p>
+
+    <!-- O tabuleiro é desenhado neste canvas por js/tela.js -->
+    <canvas id="tabuleiro"></canvas>
+
+    <!-- Ordem importa: primeiro as regras, depois a tela -->
+    <script src="js/regras.js"></script>
+    <script src="js/tela.js"></script>
+</body>
+</html>
