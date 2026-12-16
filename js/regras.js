@@ -22,11 +22,12 @@ function criarJogo(tamanho) {
     }
 
     var jogo = {
-        tamanho: tamanho,      // número de linhas e de colunas
+        tamanho: tamanho,       // número de linhas e de colunas
         tabuleiro: tabuleiro,   // tabuleiro[linha][coluna] = VAZIO, PRETO ou BRANCO
         vez: PRETO,             // de quem é a vez: o preto sempre começa
         ultimaJogada: null,     // { linha, coluna } da última pedra colocada
-        capturas: {}            // capturas[PRETO] e capturas[BRANCO]: pedras capturadas por cada um
+        capturas: {},           // capturas[PRETO] e capturas[BRANCO]: pedras capturadas por cada um
+        posicaoAnterior: null   // o tabuleiro (em texto) de antes da última jogada, para a regra do ko
     };
     jogo.capturas[PRETO] = 0;
     jogo.capturas[BRANCO] = 0;
@@ -123,6 +124,24 @@ function removerPedras(jogo, pedras) {
     }
 }
 
+// Faz uma cópia do tabuleiro, para testar uma jogada sem mexer no original.
+function copiarTabuleiro(tabuleiro) {
+    var copia = [];
+    for (var l = 0; l < tabuleiro.length; l++) {
+        copia.push(tabuleiro[l].slice());
+    }
+    return copia;
+}
+
+// Transforma o tabuleiro num texto, para comparar duas posições facilmente.
+function tabuleiroEmTexto(tabuleiro) {
+    var linhas = [];
+    for (var l = 0; l < tabuleiro.length; l++) {
+        linhas.push(tabuleiro[l].join(""));
+    }
+    return linhas.join("/");
+}
+
 // Tenta colocar uma pedra da cor da vez no ponto (linha, coluna).
 // Se puder, coloca a pedra, captura os grupos do adversário que ficaram
 // sem liberdades, passa a vez e devolve "".
@@ -136,25 +155,48 @@ function jogar(jogo, linha, coluna) {
 
     var cor = jogo.vez;
     var adversario = outraCor(cor);
-    jogo.tabuleiro[linha][coluna] = cor;
+
+    // A jogada é feita primeiro num rascunho (cópia do tabuleiro).
+    // Só passa para o jogo de verdade se não for suicídio nem ko.
+    var rascunho = { tamanho: jogo.tamanho, tabuleiro: copiarTabuleiro(jogo.tabuleiro) };
+    rascunho.tabuleiro[linha][coluna] = cor;
 
     // Captura: olha cada grupo adversário encostado na pedra nova.
     // Se ele ficou sem nenhuma liberdade, sai do tabuleiro.
-    var lista = vizinhos(jogo, linha, coluna);
+    var capturadas = 0;
+    var lista = vizinhos(rascunho, linha, coluna);
     for (var i = 0; i < lista.length; i++) {
         var l = lista[i][0];
         var c = lista[i][1];
         // Confere a cor de novo: o grupo pode já ter sido removido
         // por ser vizinho da pedra nova por dois lados.
-        if (jogo.tabuleiro[l][c] === adversario) {
-            var grupo = grupoDe(jogo, l, c);
+        if (rascunho.tabuleiro[l][c] === adversario) {
+            var grupo = grupoDe(rascunho, l, c);
             if (grupo.liberdades.length === 0) {
-                removerPedras(jogo, grupo.pedras);
-                jogo.capturas[cor] = jogo.capturas[cor] + grupo.pedras.length;
+                removerPedras(rascunho, grupo.pedras);
+                capturadas = capturadas + grupo.pedras.length;
             }
         }
     }
 
+    // Suicídio: depois das capturas, o grupo da pedra nova precisa ter
+    // pelo menos uma liberdade. (Se a jogada capturou algo, ela ganhou
+    // liberdade no lugar das pedras capturadas, então é permitida.)
+    if (grupoDe(rascunho, linha, coluna).liberdades.length === 0) {
+        return "Jogada suicida: sua pedra ficaria sem liberdades.";
+    }
+
+    // Ko: a jogada não pode deixar o tabuleiro igualzinho ao que era
+    // antes da última jogada do adversário.
+    var textoNovo = tabuleiroEmTexto(rascunho.tabuleiro);
+    if (jogo.posicaoAnterior !== null && textoNovo === jogo.posicaoAnterior) {
+        return "Ko: não pode recapturar agora. Jogue em outro lugar primeiro.";
+    }
+
+    // Jogada aceita: guarda a posição de agora (para o ko) e aplica o rascunho.
+    jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
+    jogo.tabuleiro = rascunho.tabuleiro;
+    jogo.capturas[cor] = jogo.capturas[cor] + capturadas;
     jogo.ultimaJogada = { linha: linha, coluna: coluna };
     jogo.vez = adversario;
     return "";

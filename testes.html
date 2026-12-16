@@ -246,6 +246,97 @@
             igual(jogo.capturas[PRETO], 2, "capturas do preto");
         });
 
+        // ---------------------------------------------------------------
+        // Etapa 3: suicídio proibido e ko
+        // ---------------------------------------------------------------
+        teste("Suicídio de uma pedra é recusado e nada muda", function () {
+            var jogo = montarPosicao([
+                ".X.......",
+                "X........"
+            ], BRANCO);
+            var antes = tabuleiroEmTexto(jogo.tabuleiro);
+            var motivo = jogar(jogo, 0, 0);
+            igual(motivo !== "", true, "a jogada deve ser recusada");
+            igual(tabuleiroEmTexto(jogo.tabuleiro), antes, "o tabuleiro não mudou");
+            igual(jogo.vez, BRANCO, "continua a vez do branco");
+            igual(jogo.ultimaJogada, null, "não conta como jogada");
+        });
+
+        teste("Suicídio de um grupo é recusado", function () {
+            var jogo = montarPosicao([
+                "OX.......",
+                ".X.......",
+                "X........"
+            ], BRANCO);
+            // Branco em (1,0) juntaria com (0,0) e o grupo ficaria sem liberdades.
+            igual(jogar(jogo, 1, 0) !== "", true, "a jogada deve ser recusada");
+            igual(jogo.tabuleiro[1][0], VAZIO, "a pedra não foi colocada");
+            igual(jogo.tabuleiro[0][0], BRANCO, "a pedra branca antiga continua");
+        });
+
+        teste("Parece suicídio mas captura: é permitido", function () {
+            var jogo = montarPosicao([
+                ".OX......",
+                "OX.......",
+                "X........"
+            ], PRETO);
+            // A pedra preta em (0,0) fica cercada, mas captura as duas brancas.
+            igual(jogar(jogo, 0, 0), "", "a jogada deve ser aceita");
+            igual(jogo.tabuleiro[0][0], PRETO, "a pedra preta ficou");
+            igual(jogo.capturas[PRETO], 2, "capturou as duas brancas");
+        });
+
+        // Posição de ko usada nos próximos testes:
+        //   . X O .
+        //   X O . O
+        //   . X O .
+        // O preto joga no meio (1,2) e captura a branca em (1,1).
+        function posicaoDeKo() {
+            return montarPosicao([
+                ".XO......",
+                "XO.O.....",
+                ".XO......"
+            ], PRETO);
+        }
+
+        teste("Ko: recapturar na hora é recusado", function () {
+            var jogo = posicaoDeKo();
+            igual(jogar(jogo, 1, 2), "", "preto captura");
+            igual(jogo.tabuleiro[1][1], VAZIO, "a branca saiu");
+            igual(jogo.capturas[PRETO], 1, "capturas do preto");
+            var antes = tabuleiroEmTexto(jogo.tabuleiro);
+            var motivo = jogar(jogo, 1, 1);
+            igual(motivo !== "", true, "a recaptura deve ser recusada");
+            igual(tabuleiroEmTexto(jogo.tabuleiro), antes, "o tabuleiro não mudou");
+            igual(jogo.vez, BRANCO, "continua a vez do branco");
+            igual(jogo.capturas[BRANCO], 0, "o branco não capturou");
+        });
+
+        teste("Ko: depois de jogar em outro lugar, a recaptura é permitida", function () {
+            var jogo = posicaoDeKo();
+            jogar(jogo, 1, 2);          // preto captura
+            jogar(jogo, 8, 8);          // branco joga em outro lugar
+            jogar(jogo, 8, 0);          // preto responde em outro lugar
+            igual(jogar(jogo, 1, 1), "", "agora o branco pode recapturar");
+            igual(jogo.tabuleiro[1][2], VAZIO, "a preta do meio saiu");
+            igual(jogo.capturas[BRANCO], 1, "capturas do branco");
+        });
+
+        teste("Recaptura que tira duas pedras não é ko (pode na hora)", function () {
+            // Preto em (1,2) captura uma branca, mas fica num grupo de duas
+            // pedras com uma liberdade só. O branco recaptura as duas na hora:
+            // a posição não se repete, então não é ko.
+            var jogo = montarPosicao([
+                ".XOO.....",
+                "XO.XO....",
+                ".XOO....."
+            ], PRETO);
+            igual(jogar(jogo, 1, 2), "", "preto joga no meio");
+            igual(jogo.capturas[PRETO], 1, "preto capturou uma pedra");
+            igual(jogar(jogo, 1, 1), "", "a recaptura do branco é aceita");
+            igual(jogo.capturas[BRANCO], 2, "branco capturou duas pedras");
+        });
+
         // Resumo no topo da página.
         var resumo = document.getElementById("resumo");
         resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";
