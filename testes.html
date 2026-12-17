@@ -976,6 +976,45 @@
             igual(r.jogo.lances.length, 1, "parou antes do lance proibido");
         });
 
+        // ---------------------------------------------------------------
+        // Sem jogadas permitidas: o jogador só pode passar
+        // ---------------------------------------------------------------
+        // Tabuleiro todo preto com dois olhos: o branco não pode jogar em
+        // nenhum (seria suicídio), mas o preto pode.
+        function posicaoSemJogadaParaBranco(vez) {
+            var linhas = [];
+            for (var l = 0; l < 9; l++) {
+                linhas.push("XXXXXXXXX");
+            }
+            linhas[0] = ".XXXXXXXX";
+            linhas[8] = "XXXXXXXX.";
+            return montarPosicao(linhas, vez);
+        }
+
+        teste("Tabuleiro vazio: o jogador da vez tem jogadas permitidas", function () {
+            igual(temJogadaPermitida(criarJogo(9)), true, "tabuleiro vazio");
+        });
+
+        teste("Todas as jogadas seriam suicídio: o branco não tem jogada permitida", function () {
+            var jogo = posicaoSemJogadaParaBranco(BRANCO);
+            igual(temJogadaPermitida(jogo), false, "branco sem jogadas");
+            igual(jogo.tabuleiro[0][0], VAZIO, "o jogo de verdade não mudou");
+            igual(jogo.historico.length, 0, "nada foi para o histórico");
+            igual(passar(jogo), "", "o branco ainda pode passar");
+            igual(jogo.fim, false, "um passe só não encerra a partida");
+        });
+
+        teste("Na mesma posição, o preto tem jogada permitida", function () {
+            igual(temJogadaPermitida(posicaoSemJogadaParaBranco(PRETO)), true, "preto tem jogadas");
+        });
+
+        teste("Com a partida encerrada, ninguém tem jogada permitida", function () {
+            var jogo = criarJogo(9);
+            passar(jogo);
+            passar(jogo);
+            igual(temJogadaPermitida(jogo), false, "partida encerrada");
+        });
+
         // Resumo no topo da página.
         var resumo = document.getElementById("resumo");
         resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

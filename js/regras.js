@@ -280,6 +280,34 @@ function jogar(jogo, linha, coluna) {
     return "";
 }
 
+// Diz se o jogador da vez tem pelo menos uma jogada permitida.
+// Testa cada ponto vazio numa cópia do jogo (o jogo de verdade não muda).
+// Quando devolve false, todas as jogadas seriam suicídio ou ko: a única
+// saída do jogador é passar a vez. (Isso não encerra a partida sozinho:
+// ela só acaba com dois passes seguidos.)
+function temJogadaPermitida(jogo) {
+    if (jogo.fim) {
+        return false;
+    }
+    for (var linha = 0; linha < jogo.tamanho; linha++) {
+        for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
+            if (jogo.tabuleiro[linha][coluna] !== VAZIO) {
+                continue;
+            }
+            // Cópia só com o que a jogada precisa (sem o histórico, que
+            // pode ser grande).
+            var copia = criarJogo(jogo.tamanho);
+            copia.tabuleiro = copiarTabuleiro(jogo.tabuleiro);
+            copia.vez = jogo.vez;
+            copia.posicaoAnterior = jogo.posicaoAnterior;
+            if (jogar(copia, linha, coluna) === "") {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // O jogador da vez passa (não coloca pedra).
 // Dois passes seguidos encerram a partida.
 // Devolve "" quando deu certo, ou o motivo quando não pode passar.

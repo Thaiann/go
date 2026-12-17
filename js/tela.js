@@ -239,6 +239,10 @@ function mostrarVez() {
 
     textoVez.textContent = "Vez do " + nomeDaCor(jogo.vez);
     textoResultado.textContent = "";
+    // Se todas as jogadas seriam suicídio (ou ko), avisa que o jeito é passar.
+    if (!temJogadaPermitida(jogo)) {
+        textoResultado.textContent = nomeDaCor(jogo.vez) + " não tem nenhuma jogada permitida (todas seriam suicídio ou ko). Clique em Passar a vez.";
+    }
     botaoPassar.disabled = false;
     botaoDesistir.disabled = false;
 }
