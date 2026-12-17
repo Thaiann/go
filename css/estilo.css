@@ -1006,3 +1006,17 @@ canvas.mestre {
 body.comAbertura > :not(#telaAbertura, #fundoPaisagem, #botaoMusica, script) {
     visibility: hidden;
 }
+
+/* Pergaminho com 围棋 na abertura: canvas pequeno ampliado sem borrar (js/abertura.js). */
+.aberturaHanzi {
+    display: block;
+    image-rendering: pixelated;
+    margin-bottom: 10px;
+    animation: tituloChegando 1.1s steps(8) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aberturaHanzi {
+        animation: none;
+    }
+}
