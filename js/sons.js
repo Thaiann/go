@@ -192,13 +192,60 @@ function tocarSom(nome) {
     if (mudo || !SONS[nome]) {
         return;
     }
+    // Antes do primeiro clique ou tecla na página, o navegador não deixa
+    // tocar nada (por exemplo, o balão do Mestre escrevendo sozinho ao
+    // abrir a página): fica em silêncio, sem guardar sons para depois.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+        return;
+    }
     try {
-        if (prepararAudio()) {
+        if (!prepararAudio()) {
+            return;
+        }
+        // Contexto ainda "acordando": toca assim que ele estiver rodando,
+        // em vez de agendar as notas num relógio que ainda está parado.
+        // Se demorar demais, o som já perdeu a hora e é deixado de lado.
+        if (contextoAudio.state === "running") {
             SONS[nome]();
+        } else {
+            const pedido = performance.now();
+            contextoAudio.resume()
+                .then(() => {
+                    if (performance.now() - pedido < 300) {
+                        SONS[nome]();
+                    }
+                })
+                .catch(() => {});
         }
     } catch {
         // Som é enfeite: se algo falhar, o jogo segue sem ele.
     }
+}
+
+// Deixa o áudio pronto logo no primeiro toque na página (mouse, dedo ou
+// tecla), antes do clique terminar. Sem isso, o primeiro som de cada
+// página saía com um atrasinho: o navegador só liga o áudio depois de
+// uma ação do jogador, e ligar leva um tempo. Um som mudo de 1 amostra
+// "destrava" a saída de áudio. No mudo não prepara nada.
+function aquecerAudio() {
+    // No mudo, ou com o áudio já rodando, não há o que preparar.
+    if (mudo || contextoAudio?.state === "running") {
+        return;
+    }
+    try {
+        if (prepararAudio()) {
+            const fonte = contextoAudio.createBufferSource();
+            fonte.buffer = contextoAudio.createBuffer(1, 1, contextoAudio.sampleRate);
+            fonte.connect(contextoAudio.destination);
+            fonte.start();
+        }
+    } catch {
+        // Sem áudio: nada a preparar.
+    }
+}
+
+for (const tipo of ["pointerdown", "keydown", "touchstart"]) {
+    window.addEventListener(tipo, aquecerAudio, { capture: true, passive: true });
 }
 
 // ---------------------------------------------------------------------
