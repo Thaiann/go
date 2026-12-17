@@ -13,13 +13,13 @@ const CHAVE_BOAS_VINDAS = "jogoDeGo.boasVindasVistas";
 function falasDeBoasVindas() {
     const temPartidaSalva = !document.getElementById("avisoPartidaSalva").hidden;
     return [
-        { texto: "Olá! Seja bem-vindo. Eu sou o Mestre, e vou acompanhar você no caminho do Go.", expressao: "feliz" },
-        { texto: "O Go tem poucas regras: cada jogador coloca uma pedra por vez e tenta cercar mais área do tabuleiro.", pose: "explicando" },
+        { texto: "Nǐ hǎo! Seja bem-vindo. Eu sou o Mestre (shīfu), e vou acompanhar você no caminho do Go.", expressao: "feliz" },
+        { texto: "O Go (wéiqí) tem poucas regras: cada jogador coloca uma pedra por vez e tenta cercar mais área do tabuleiro.", pose: "explicando" },
         { texto: "Se for sua primeira vez, comece pelo tabuleiro 9x9. É pequeno e a partida é rápida. Ficou com dúvida? É só abrir as \"Regras do Go\".", pose: "apontando" },
         ...(temPartidaSalva
             ? [{ texto: "Vejo que ficou uma partida guardada. Se quiser, dá para continuar de onde parou.", pose: "apontando" }]
             : []),
-        { texto: "Vamos para a partida? Escolha o tamanho do tabuleiro aqui embaixo.", expressao: "feliz" }
+        { texto: "Vamos para a partida? Escolha o tamanho do tabuleiro aqui embaixo. Boa sorte (zhù nǐ hǎoyùn)!", expressao: "feliz" }
     ];
 }
 

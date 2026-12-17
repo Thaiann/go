@@ -18,7 +18,8 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 - No navegador do app, abra o jogo e os testes sempre pelo WAMP (http://localhost/go/ e http://localhost/go/testes.html), nunca como arquivo (file:///): assim os .js não carregam e os testes falham à toa.
 - Depois do commit de cada etapa, envie para o GitHub com `git push`. Não mude a visibilidade do repositório nem ligue o GitHub Pages sem eu pedir.
 - A cada etapa com algo visível, atualize o README.md (vitrine pública do projeto).
-- Ao mudar qualquer .js ou .css, troque o `?v=` de todos os `<script>` e `<link>` do index.html, regras.html e testes.html por um valor novo (data + letra, ex.: `20261217c`). Sem isso o navegador usa os arquivos antigos do cache.
+- Falas do Mestre (em todas as etapas, inclusive dicas, comentários e lições): ele é chinês, então de vez em quando solta uma palavra em mandarim, em pinyin com os acentos de tom. "Nǐ hǎo!" vai sozinho, sem tradução. As outras vão com a palavra em português seguida do pinyin entre parênteses, ex.: "Parabéns (gōngxǐ)!", "Cuidado (xiǎoxīn)", "Paciência (nàixīn)". Só um toque por fala, sem exagerar.
+- Ao mudar qualquer .js ou .css, troque o `?v=` de todos os `<script>` e `<link>` do index.html, regras.html, testes.html e mestre.html por um valor novo (data + letra, ex.: `20261217c`). Sem isso o navegador usa os arquivos antigos do cache.
 - Use o JavaScript mais atual, robusto e de melhor desempenho (ternário `?:`, `const`/`let`, arrow functions, desestruturação, `?.`, `async/await` etc.). Não simplifique pensando em quem está aprendendo a linguagem: o objetivo é aprender a usar o Claude Code. (Os textos e telas do jogo continuam pensados para iniciantes no Go.)
 
 ## Plano
