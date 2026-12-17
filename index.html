@@ -26,9 +26,14 @@
         </div>
         <!-- Só aparece quando já existe uma partida, para voltar a ela -->
         <button id="botaoCancelarNovoJogo" type="button" hidden>Voltar para a partida</button>
-        <!-- Abre uma partida guardada num arquivo .sgf -->
-        <p><button class="botaoImportar" type="button">Abrir partida de um arquivo .sgf</button></p>
+        <!-- Abre uma partida guardada num arquivo .sgf para rever os lances -->
+        <p>
+            <button id="botaoRevisarArquivo" type="button">Revisar partida de um arquivo .sgf</button><br>
+            <small>Mostra os lances um por um; dá para continuar jogando de qualquer ponto.</small>
+        </p>
         <p id="mensagemNovoJogo"></p>
+        <!-- Escondido: é aberto pelo botão acima para escolher o arquivo -->
+        <input id="arquivoSgf" type="file" accept=".sgf" hidden>
         <!-- Página com todas as regras explicadas -->
         <p><a class="botaoLink" href="regras.html">Regras do Go</a></p>
     </div>
@@ -58,12 +63,29 @@
             <button id="botaoNovoJogo" type="button">Novo jogo</button>
             <!-- Mostra o resumo rápido das regras por cima da partida -->
             <button id="botaoRegras" type="button">Regras</button>
-            <!-- Arquivo .sgf: formato padrão de Go, abre em outros programas -->
+            <!-- Ver os lances da partida um por um -->
+            <button id="botaoRevisar" type="button">Revisar lances</button>
+            <!-- Arquivo .sgf: formato padrão de Go, abre em outros programas.
+                 Abrir um arquivo fica só na tela inicial, para não atrapalhar
+                 a partida em andamento. -->
             <button id="botaoExportar" type="button">Exportar .sgf</button>
-            <button class="botaoImportar" type="button">Importar .sgf</button>
         </div>
-        <!-- Escondido: é aberto pelos botões de importar para escolher o arquivo -->
-        <input id="arquivoSgf" type="file" accept=".sgf" hidden>
+
+        <!-- Barra da revisão de lances (só aparece no modo revisão) -->
+        <div id="barraRevisao" hidden>
+            <p id="textoRevisao"></p>
+            <div class="navegacaoRevisao">
+                <button id="botaoRevisaoInicio" type="button" title="Início (tecla Home)">⏮ Início</button>
+                <button id="botaoRevisaoVoltar" type="button" title="Voltar um lance (seta para a esquerda)">◀ Voltar</button>
+                <button id="botaoRevisaoAvancar" type="button" title="Avançar um lance (seta para a direita)">Avançar ▶</button>
+                <button id="botaoRevisaoFim" type="button" title="Último lance (tecla End)">Fim ⏭</button>
+            </div>
+            <p><small>Dica: use as setas do teclado para voltar e avançar.</small></p>
+            <div class="saidaRevisao">
+                <button id="botaoJogarDaqui" type="button">Jogar a partir daqui</button>
+                <button id="botaoSairRevisao" type="button">Sair da revisão</button>
+            </div>
+        </div>
     </div>
 
     <!-- Painel com o resumo rápido das regras. Abre por cima da partida,
@@ -87,10 +109,22 @@
         </div>
     </div>
 
+    <!-- Caixa de confirmação dentro da página (usada pela revisão) -->
+    <div id="painelConfirmar" hidden>
+        <div class="caixaResumo">
+            <p id="textoConfirmar"></p>
+            <div class="botoesConfirmar">
+                <button id="botaoConfirmarSim" type="button">Sim</button>
+                <button id="botaoConfirmarNao" type="button">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Ordem importa: primeiro as regras, depois a tela -->
     <script src="js/regras.js"></script>
     <script src="js/sgf.js"></script>
     <script src="js/tela.js"></script>
     <script src="js/salvar.js"></script>
+    <script src="js/revisao.js"></script>
 </body>
 </html>

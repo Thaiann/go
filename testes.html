@@ -914,6 +914,68 @@
             igual(voltou.tabuleiro[0][0], BRANCO, "a pedra capturada voltou");
         });
 
+        // ---------------------------------------------------------------
+        // Etapa 8b: revisão de lances (refazer a partida até um lance)
+        // ---------------------------------------------------------------
+
+        // Uma partida curta com captura no canto, para os testes abaixo.
+        function partidaComCaptura() {
+            var jogo = criarJogo(9);
+            jogar(jogo, 0, 1); // 1: preto
+            jogar(jogo, 0, 0); // 2: branco no canto
+            jogar(jogo, 1, 0); // 3: preto captura
+            passar(jogo);      // 4: branco passa
+            jogar(jogo, 4, 4); // 5: preto
+            return jogo;
+        }
+
+        teste("Revisão: lance 0 é o tabuleiro vazio e o último é a partida inteira", function () {
+            var original = partidaComCaptura();
+            var inicio = refazerLances(9, original.lances, 0).jogo;
+            igual(tabuleiroEmTexto(inicio.tabuleiro), tabuleiroEmTexto(criarJogo(9).tabuleiro), "tabuleiro vazio");
+            var fim = refazerLances(9, original.lances, original.lances.length).jogo;
+            igual(tabuleiroEmTexto(fim.tabuleiro), tabuleiroEmTexto(original.tabuleiro), "mesma posição final");
+            igual(fim.vez, original.vez, "mesma vez");
+        });
+
+        teste("Revisão: voltar para antes da captura mostra a pedra e o placar de antes", function () {
+            var original = partidaComCaptura();
+            var antes = refazerLances(9, original.lances, 2).jogo;
+            igual(antes.tabuleiro[0][0], BRANCO, "a branca ainda está no canto");
+            igual(antes.capturas[PRETO], 0, "ainda sem capturas");
+            igual(antes.vez, PRETO, "vez do preto");
+            var depois = refazerLances(9, original.lances, 3).jogo;
+            igual(depois.tabuleiro[0][0], VAZIO, "a branca foi capturada");
+            igual(depois.capturas[PRETO], 1, "uma captura");
+            igual(depois.ultimaJogada.linha, 1, "a última jogada é a da captura");
+        });
+
+        teste("Revisão: o passe aparece certo e números fora da lista são ajustados", function () {
+            var original = partidaComCaptura();
+            var depoisDoPasse = refazerLances(9, original.lances, 4).jogo;
+            igual(depoisDoPasse.ultimaJogada, null, "passe não tem pedra");
+            igual(depoisDoPasse.vez, PRETO, "depois do passe do branco, vez do preto");
+            igual(refazerLances(9, original.lances, 99).jogo.lances.length, 5, "além do fim vira o fim");
+        });
+
+        teste("Jogar a partir de um lance: os lances seguintes saem e o Desfazer funciona", function () {
+            var original = partidaComCaptura();
+            var novo = refazerLances(9, original.lances, 3).jogo;
+            igual(novo.lances.length, 3, "só os 3 primeiros lances");
+            igual(novo.vez, BRANCO, "vez do branco");
+            igual(jogar(novo, 8, 8), "", "dá para jogar dali");
+            igual(desfazer(novo), "", "desfaz a jogada nova");
+            igual(desfazer(novo), "", "desfaz a captura");
+            igual(novo.tabuleiro[0][0], BRANCO, "a branca voltou");
+        });
+
+        teste("Revisão de lista com lance proibido para antes dele e explica", function () {
+            var lances = [{ cor: PRETO, linha: 4, coluna: 4 }, { cor: BRANCO, linha: 4, coluna: 4 }];
+            var r = refazerLances(9, lances, 2);
+            igual(r.motivo.indexOf("lance 2") >= 0, true, "motivo cita o lance");
+            igual(r.jogo.lances.length, 1, "parou antes do lance proibido");
+        });
+
         // Resumo no topo da página.
         var resumo = document.getElementById("resumo");
         resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

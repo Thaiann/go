@@ -319,6 +319,31 @@ function desistir(jogo, cor) {
     return "";
 }
 
+// Refaz uma partida do zero, aplicando só os "quantos" primeiros lances
+// da lista, um por um, com as regras de verdade (capturas, ko e o
+// histórico do "Desfazer" ficam certos). Usado pela revisão de lances.
+// Devolve { jogo, motivo }: motivo é "" quando deu certo, ou explica
+// qual lance não pôde ser feito (nesse caso o jogo para antes dele).
+function refazerLances(tamanho, lances, quantos) {
+    var jogo = criarJogo(tamanho);
+    for (var i = 0; i < quantos && i < lances.length; i++) {
+        var lance = lances[i];
+        // Normalmente as cores alternam; se a lista tiver dois lances
+        // seguidos da mesma cor, vale a cor da lista.
+        jogo.vez = lance.cor;
+        var motivo = "";
+        if (lance.passe) {
+            motivo = passar(jogo);
+        } else {
+            motivo = jogar(jogo, lance.linha, lance.coluna);
+        }
+        if (motivo !== "") {
+            return { jogo: jogo, motivo: "O lance " + (i + 1) + " não é permitido pelas regras: " + motivo };
+        }
+    }
+    return { jogo: jogo, motivo: "" };
+}
+
 // ---------------------------------------------------------------------
 // Contagem de pontos (regra chinesa, por área)
 // ---------------------------------------------------------------------

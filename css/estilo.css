@@ -160,6 +160,50 @@ h1 {
     display: none;
 }
 
+/* Caixa de confirmação: mesmo jeito do painel de resumo */
+#painelConfirmar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+#painelConfirmar[hidden] {
+    display: none;
+}
+
+#painelConfirmar .caixaResumo {
+    max-width: 420px;
+    text-align: center;
+}
+
+#painelConfirmar .botoesConfirmar button {
+    display: inline-block;
+    margin: 8px 6px 0 6px;
+}
+
+/* Barra da revisão de lances, embaixo do tabuleiro */
+#barraRevisao {
+    margin-top: 12px;
+}
+
+#textoRevisao {
+    margin: 4px 0 8px 0;
+}
+
+.navegacaoRevisao button,
+.saidaRevisao button {
+    font-size: 15px;
+    padding: 6px 12px;
+    margin: 0 3px 6px 3px;
+}
+
 .caixaResumo {
     background: #383838;
     border: 1px solid #777777;

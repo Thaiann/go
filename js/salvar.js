@@ -4,7 +4,8 @@
 //    localStorage (uma memória do navegador que sobrevive a F5, a fechar
 //    o navegador e a desligar o computador). Ao abrir o jogo, a tela
 //    "Novo jogo" pergunta se quer continuar a partida salva.
-// 2. Exportar e importar arquivos .sgf (veja js/sgf.js).
+// 2. Exportar a partida para um arquivo .sgf e abrir um .sgf para
+//    revisão (veja js/sgf.js e js/revisao.js).
 // Precisa de regras.js, sgf.js e tela.js carregados antes.
 // =====================================================================
 
@@ -115,8 +116,9 @@ function aoExportar() {
     textoMensagem.className = "info";
 }
 
-// Botões "Importar": abre a janela para escolher o arquivo.
-function aoClicarImportar() {
+// Botão "Revisar partida de um arquivo .sgf" (tela inicial): abre a
+// janela para escolher o arquivo.
+function aoClicarRevisarArquivo() {
     var entrada = document.getElementById("arquivoSgf");
     entrada.value = ""; // permite escolher o mesmo arquivo de novo
     entrada.click();
@@ -135,29 +137,8 @@ function mostrarMensagemSalvar(texto, classe) {
     }
 }
 
-// Abre o texto de um .sgf como a partida atual. Devolve "" quando deu
-// certo, ou o motivo quando o arquivo não pôde ser aberto (nesse caso a
-// partida atual continua como estava).
-function abrirTextoSgf(texto) {
-    var lido = null;
-    try {
-        lido = importarSgf(texto);
-    } catch (erro) {
-        return String(erro);
-    }
-    jogo = lido.jogo;
-    var mensagem = "Partida importada: " + jogo.lances.length + " lances.";
-    if (lido.aviso !== "") {
-        mensagem = mensagem + " " + lido.aviso;
-    }
-    document.getElementById("mensagemNovoJogo").textContent = "";
-    mostrarPartida();
-    textoMensagem.textContent = mensagem;
-    textoMensagem.className = "info";
-    return "";
-}
-
-// Depois de escolher o arquivo: lê o texto e abre a partida.
+// Depois de escolher o arquivo: lê o texto e abre a revisão dos lances
+// (abrirRevisaoDeTexto fica em js/revisao.js).
 function aoEscolherArquivoSgf(evento) {
     var arquivo = evento.target.files[0];
     if (!arquivo) {
@@ -165,7 +146,7 @@ function aoEscolherArquivoSgf(evento) {
     }
     var leitor = new FileReader();
     leitor.onload = function () {
-        var motivo = abrirTextoSgf(String(leitor.result));
+        var motivo = abrirRevisaoDeTexto(String(leitor.result));
         if (motivo !== "") {
             mostrarMensagemSalvar("Não deu para abrir o arquivo: " + motivo, "");
         }
@@ -181,9 +162,6 @@ function aoEscolherArquivoSgf(evento) {
 window.addEventListener("load", function () {
     document.getElementById("botaoContinuarSalva").addEventListener("click", aoContinuarPartidaSalva);
     document.getElementById("botaoExportar").addEventListener("click", aoExportar);
-    var botoesImportar = document.querySelectorAll(".botaoImportar");
-    for (var i = 0; i < botoesImportar.length; i++) {
-        botoesImportar[i].addEventListener("click", aoClicarImportar);
-    }
+    document.getElementById("botaoRevisarArquivo").addEventListener("click", aoClicarRevisarArquivo);
     document.getElementById("arquivoSgf").addEventListener("change", aoEscolherArquivoSgf);
 });

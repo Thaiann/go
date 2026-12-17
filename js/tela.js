@@ -1,7 +1,8 @@
 // =====================================================================
 // tela.js - Desenho do tabuleiro e cliques do mouse.
 // Usa as funções de regras.js, que precisa ser carregado antes,
-// e as de salvar.js (salvar a partida), carregado logo depois.
+// e as de salvar.js (salvar a partida) e revisao.js (revisão de lances),
+// carregados logo depois.
 // =====================================================================
 
 // Tamanho do desenho do tabuleiro, em pixels. Muda com o tamanho da
@@ -189,6 +190,14 @@ function textoDosPontos(pontos) {
 // Atualiza o texto que diz de quem é a vez (ou a contagem e o resultado,
 // no fim), o placar de capturas e os botões.
 function mostrarVez() {
+    // Na revisão de lances, os textos e botões são outros (revisao.js),
+    // e a posição revisada não é salva por cima da partida.
+    if (revisao !== null) {
+        textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
+        mostrarBarraRevisao();
+        return;
+    }
+
     // Toda mudança na partida passa por aqui, então é a hora de salvar
     // (salvarPartida fica em js/salvar.js).
     salvarPartida();
@@ -311,6 +320,11 @@ function aoDesistir() {
 
 // Trata o clique no tabuleiro: acha o cruzamento mais perto e tenta jogar.
 function aoClicar(evento) {
+    // Na revisão de lances o tabuleiro é só para olhar (veja revisao.js).
+    if (revisao !== null) {
+        return;
+    }
+
     // O canvas pode aparecer maior ou menor na tela do que LADO_CANVAS,
     // então convertemos o clique para a escala do desenho.
     var retangulo = canvas.getBoundingClientRect();
@@ -447,7 +461,12 @@ function aoEscolherTamanho(evento) {
 // e ajusta o canvas. O desenho interno usa os pixels físicos da tela,
 // para ficar nítido também em celular.
 function ajustarTamanho() {
-    var lado = Math.min(window.innerWidth - 32, window.innerHeight - ESPACO_TEXTOS);
+    // Na revisão de lances a barra de botões é mais alta: sobra menos espaço.
+    var espaco = ESPACO_TEXTOS;
+    if (revisao !== null) {
+        espaco = espaco + 110;
+    }
+    var lado = Math.min(window.innerWidth - 32, window.innerHeight - espaco);
     if (lado > LADO_MAXIMO) {
         lado = LADO_MAXIMO;
     }
