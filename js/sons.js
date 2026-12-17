@@ -277,7 +277,9 @@ function definirMudo(valor) {
 function mostrarBotaoSom() {
     const botao = document.getElementById("botaoSom");
     if (botao) {
-        botao.textContent = mudo ? "Som: desligado" : "Som: ligado";
+        // "Efeitos" para não confundir com a música de fundo (js/musica.js),
+        // que tem o próprio botão no canto da tela.
+        botao.textContent = mudo ? "Efeitos: desligados" : "Efeitos: ligados";
     }
 }
 

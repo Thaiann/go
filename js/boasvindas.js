@@ -63,7 +63,9 @@ window.addEventListener("load", () => {
     if (boasVindasJaVistas()) {
         botaoFalar.hidden = false;
     } else {
-        abrirConversa();
+        // Espera a tela de abertura (js/abertura.js) fechar: assim a
+        // conversa começa com o som já liberado pelo clique do jogador.
+        aberturaFechada.then(abrirConversa);
     }
 
     // Quando a tela inicial some (começou ou voltou a partida), o Mestre

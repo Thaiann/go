@@ -7,10 +7,20 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261218h">
-    <link rel="stylesheet" href="css/estilo.css?v=20261218h">
+    <link rel="stylesheet" href="css/fontes.css?v=20261218k">
+    <link rel="stylesheet" href="css/estilo.css?v=20261218k">
 </head>
 <body>
+    <!-- Tela de abertura (js/abertura.js): título sobre a paisagem e
+         "Clique ou toque para começar". O clique libera o som e a música.
+         Aparece uma vez por visita. -->
+    <div id="telaAbertura" tabindex="-1" hidden>
+        <p class="aberturaAntes">wéiqí · o jogo do cerco</p>
+        <h1 class="aberturaTitulo">Jogo de Go</h1>
+        <p class="aberturaConvite">Clique ou toque para começar</p>
+        <p class="aberturaNota">Com música de fundo: o botão do canto liga e desliga.</p>
+    </div>
+
     <h1>Jogo de Go</h1>
 
     <!-- Tela "Novo jogo": escolha do tamanho do tabuleiro -->
@@ -146,7 +156,7 @@
                  a partida em andamento. -->
             <button id="botaoExportar" type="button">Exportar .sgf</button>
             <!-- Liga e desliga os sons (a escolha fica salva) -->
-            <button id="botaoSom" type="button">Som: ligado</button>
+            <button id="botaoSom" type="button">Efeitos: ligados</button>
         </div>
 
         <!-- O Mestre no canto da tela: dá a dica e comenta os lances na
@@ -222,25 +232,28 @@
     </div>
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->
-    <script src="js/regras.js?v=20261218h"></script>
-    <script src="js/sgf.js?v=20261218h"></script>
-    <script src="js/pixelart.js?v=20261218h"></script>
+    <script src="js/regras.js?v=20261218k"></script>
+    <script src="js/sgf.js?v=20261218k"></script>
+    <script src="js/pixelart.js?v=20261218k"></script>
     <!-- Fundo: paisagem chinesa animada, desenhada por código -->
-    <script src="js/fundo.js?v=20261218h"></script>
-    <script src="js/sons.js?v=20261218h"></script>
-    <script src="js/tela.js?v=20261218h"></script>
-    <script src="js/salvar.js?v=20261218h"></script>
-    <script src="js/revisao.js?v=20261218h"></script>
-    <script src="js/mestre.js?v=20261218h"></script>
-    <script src="js/boasvindas.js?v=20261218h"></script>
-    <script src="js/analise.js?v=20261218h"></script>
-    <script src="js/dica.js?v=20261218h"></script>
+    <script src="js/fundo.js?v=20261218k"></script>
+    <script src="js/sons.js?v=20261218k"></script>
+    <!-- Música de fundo e o botão do canto para ligar/desligar -->
+    <script src="js/musica.js?v=20261218k"></script>
+    <script src="js/tela.js?v=20261218k"></script>
+    <script src="js/salvar.js?v=20261218k"></script>
+    <script src="js/revisao.js?v=20261218k"></script>
+    <script src="js/mestre.js?v=20261218k"></script>
+    <script src="js/abertura.js?v=20261218k"></script>
+    <script src="js/boasvindas.js?v=20261218k"></script>
+    <script src="js/analise.js?v=20261218k"></script>
+    <script src="js/dica.js?v=20261218k"></script>
     <!-- Personagens dos jogadores: desenhos e lógica, depois a tela -->
-    <script src="js/personagens.js?v=20261218h"></script>
-    <script src="js/jogadores.js?v=20261218h"></script>
+    <script src="js/personagens.js?v=20261218k"></script>
+    <script src="js/jogadores.js?v=20261218k"></script>
     <!-- Lições do Mestre: dados (editáveis), lógica e tela -->
-    <script src="js/licoes.js?v=20261218h"></script>
-    <script src="js/tutorial.js?v=20261218h"></script>
-    <script src="js/telalicoes.js?v=20261218h"></script>
+    <script src="js/licoes.js?v=20261218k"></script>
+    <script src="js/tutorial.js?v=20261218k"></script>
+    <script src="js/telalicoes.js?v=20261218k"></script>
 </body>
 </html>

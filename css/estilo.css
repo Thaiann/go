@@ -906,3 +906,109 @@ canvas.mestre {
 #areaJogo button {
     text-shadow: none;
 }
+
+/* ---------------------------------------------------------------------
+   Música de fundo (js/musica.js): botão quadradinho fixo no canto de
+   cima à direita, com o alto-falante em pixels. Desligado fica apagado.
+   --------------------------------------------------------------------- */
+#botaoMusica {
+    position: fixed;
+    top: 8px;
+    right: 10px;
+    z-index: 40;
+    margin: 0;
+    padding: 7px 9px 15px 9px;
+    line-height: 0;
+}
+
+#botaoMusica:active:not(:disabled) {
+    padding-bottom: 11px;
+}
+
+#botaoMusica.desligada {
+    filter: grayscale(0.7) brightness(0.8);
+}
+
+#botaoMusica svg {
+    display: block;
+}
+
+/* ---------------------------------------------------------------------
+   Tela de abertura (js/abertura.js): cobre a página com a paisagem
+   aparecendo atrás, título grande e o convite piscando, como o
+   "PRESS START" dos jogos antigos.
+   --------------------------------------------------------------------- */
+#telaAbertura {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 20px;
+    background: linear-gradient(rgba(10, 14, 20, 0.15), rgba(10, 14, 20, 0.7));
+    cursor: pointer;
+    outline: none;
+    transition: opacity 0.45s;
+}
+
+#telaAbertura.saindo {
+    opacity: 0;
+    pointer-events: none;
+}
+
+#telaAbertura p {
+    margin: 0;
+    text-shadow: 2px 2px 0 var(--contorno);
+}
+
+.aberturaAntes {
+    font-size: 26px;
+    color: var(--veio-claro);
+    letter-spacing: 2px;
+}
+
+#telaAbertura .aberturaTitulo {
+    font-size: clamp(30px, 7vw, 64px);
+    margin: 8px 0 34px 0;
+    text-shadow: 5px 5px 0 var(--contorno), 0 0 22px rgba(255, 210, 63, 0.35);
+    animation: tituloChegando 1.1s steps(8) both;
+}
+
+.aberturaConvite {
+    font-family: "Press Start 2P", monospace;
+    font-size: clamp(11px, 2.2vw, 16px);
+    color: var(--texto);
+    animation: piscarConvite 1.2s steps(1) infinite;
+}
+
+#telaAbertura .aberturaNota {
+    margin-top: 26px;
+    font-size: 20px;
+    color: var(--sombra-branca);
+}
+
+/* O título desce em degraus (cara de 8 bits) até o lugar. */
+@keyframes tituloChegando {
+    from { transform: translateY(-40px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes piscarConvite {
+    50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #telaAbertura .aberturaTitulo,
+    .aberturaConvite {
+        animation: none;
+    }
+}
+
+/* Com a abertura na tela, o resto da página fica invisível (só a
+   paisagem e o botão da música aparecem atrás dela). */
+body.comAbertura > :not(#telaAbertura, #fundoPaisagem, #botaoMusica, script) {
+    visibility: hidden;
+}

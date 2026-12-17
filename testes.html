@@ -10,27 +10,29 @@
         #resumo { font-size: 20px; font-weight: bold; }
     </style>
 </head>
-<body data-sem-fundo>
+<body data-sem-fundo data-sem-musica>
     <h1>Testes das regras</h1>
     <p id="resumo"></p>
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261218h"></script>
-    <script src="js/sgf.js?v=20261218h"></script>
-    <script src="js/sons.js?v=20261218h"></script>
+    <script src="js/regras.js?v=20261218k"></script>
+    <script src="js/sgf.js?v=20261218k"></script>
+    <script src="js/sons.js?v=20261218k"></script>
     <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
-    <script src="js/pixelart.js?v=20261218h"></script>
-    <script src="js/mestre.js?v=20261218h"></script>
+    <script src="js/pixelart.js?v=20261218k"></script>
+    <script src="js/mestre.js?v=20261218k"></script>
     <!-- O que o Mestre consegue provar: dica e comentários -->
-    <script src="js/analise.js?v=20261218h"></script>
+    <script src="js/analise.js?v=20261218k"></script>
     <!-- Lições do Mestre (dados e lógica) e o Mestre como adversário -->
-    <script src="js/licoes.js?v=20261218h"></script>
-    <script src="js/tutorial.js?v=20261218h"></script>
+    <script src="js/licoes.js?v=20261218k"></script>
+    <script src="js/tutorial.js?v=20261218k"></script>
     <!-- Personagens dos jogadores (desenhos e lógica) -->
-    <script src="js/personagens.js?v=20261218h"></script>
+    <script src="js/personagens.js?v=20261218k"></script>
     <!-- Fundo: só a lógica pura é testada (a página não tem fundo) -->
-    <script src="js/fundo.js?v=20261218h"></script>
+    <script src="js/fundo.js?v=20261218k"></script>
+    <!-- Música de fundo: só a parte que inventa as frases é testada -->
+    <script src="js/musica.js?v=20261218k"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1664,6 +1666,45 @@
             igual(petala.x < x && petala.y > y, true, "com vento forte: para a esquerda e para baixo");
             const caindo = { ...petala, y: 103 };
             igual(moverPetala(caindo, 1, 0, 200, 100), false, "saiu por baixo: vira uma pétala nova");
+        });
+
+        // ---------------------------------------------------------------
+        // Música de fundo (js/musica.js): só a parte que inventa as frases
+        // ---------------------------------------------------------------
+
+        teste("Música: graus da escala pentatônica viram as frequências certas", () => {
+            const perto = (a, b) => Math.abs(a - b) < 0.01;
+            igual(frequenciaDoGrau(0), 440, "grau 0 = lá 440 Hz");
+            igual(frequenciaDoGrau(5), 880, "5 graus acima = uma oitava (o dobro)");
+            igual(perto(frequenciaDoGrau(3), 659.26), true, "grau 3 = mi");
+            igual(perto(frequenciaDoGrau(1), 523.25), true, "grau 1 = dó");
+            igual(frequenciaDoGrau(-5), 220, "graus negativos descem oitavas (cítara)");
+            igual(perto(frequenciaDoGrau(-2), 329.63), true, "grau -2 = o mi logo abaixo");
+        });
+
+        teste("Música: as frases andam em passos curtos e terminam em repouso", () => {
+            for (let semente = 1; semente <= 300; semente++) {
+                const sortear = sorteador(semente);
+                const frase = criarFrase(sortear, semente % 11);
+                const graus = frase.map(nota => nota.grau);
+                const pulos = graus.slice(1).map((g, i) => Math.abs(g - graus[i]));
+                const ultima = frase.at(-1);
+                const problema =
+                    frase.length < 4 ? "frase curta demais" :
+                    graus.some(g => g < 0 || g > GRAU_MAIS_AGUDO) ? "nota fora da flauta" :
+                    pulos.some(p => p > 2) ? "pulo maior que 2 graus" :
+                    !GRAUS_DE_REPOUSO.includes(ultima.grau) ? "não termina em repouso" :
+                    ultima.batidas < 3 ? "última nota curta" :
+                    frase.some((nota, i) => nota.deslizar && (i === 0 || pulos[i - 1] !== 1)) ? "deslizar sem nota vizinha" :
+                    "";
+                if (problema) {
+                    igual(problema, "", "semente " + semente + ": " + JSON.stringify(graus));
+                    return;
+                }
+            }
+            igual(true, true, "300 frases conferidas");
+            igual(JSON.stringify(criarFrase(sorteador(9), 5)), JSON.stringify(criarFrase(sorteador(9), 5)), "mesma semente, mesma frase");
+            igual(duracaoDaFrase([{ batidas: 1 }, { batidas: 0.5 }, { batidas: 3 }]), 4.5, "duração soma as batidas");
         });
 
         // Resumo no topo da página.
