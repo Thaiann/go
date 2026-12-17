@@ -22,7 +22,7 @@ Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as 
 - Fundo animado: uma paisagem chinesa em pixel art ao anoitecer, no estilo das pinturas a tinta (lua, montanhas na névoa, lago com barquinho, pinheiro, ameixeira em flor e chorão), com pétalas caindo ao vento, névoa andando, galhos balançando e garças passando de vez em quando. Tudo desenhado por código.
 - Sons curtos estilo 8 bits, gerados por código (sem arquivos de áudio): início da partida, pedra colocada, captura, jogada proibida, passe, fim de jogo e resultado. Botão "Efeitos" para desligar esses sons, e a escolha fica salva. Na revisão de lances, cada lance toca o seu som.
 - Música de fundo em todas as telas: uma flauta chinesa tocando frases calmas na escala pentatônica, com notas de cítara (guzheng) e eco, inventadas na hora por código (sem arquivos de áudio, as frases nunca se repetem). Um botão com o alto-falante no canto de cima à direita liga e desliga, e a escolha fica salva.
-- Tela de abertura com o título sobre a paisagem e "Clique ou toque para começar", como nos jogos antigos: esse clique libera o som no navegador, e a música começa junto.
+- Tela de abertura com 围棋 (Go em chinês) em caligrafia de pincel num pergaminho que se desenrola, o título sobre a paisagem e "Clique ou toque para começar", como nos jogos antigos: esse clique libera o som no navegador, e a música começa junto.
 
 ## Como rodar
 
@@ -37,7 +37,7 @@ Os testes automáticos das regras ficam em `testes.html`: abra no navegador e ve
 
 ## Fontes
 
-As fontes pixel [Press Start 2P](https://github.com/google/fonts/tree/main/ofl/pressstart2p) e [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) têm licença livre (SIL Open Font License). Os arquivos e as licenças estão na pasta `fontes/`.
+As fontes pixel [Press Start 2P](https://github.com/google/fonts/tree/main/ofl/pressstart2p) e [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) e a fonte de pincel [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) (reduzida aos caracteres 围棋 do pergaminho da abertura) têm licença livre (SIL Open Font License). Os arquivos e as licenças estão na pasta `fontes/`.
 
 ## Em desenvolvimento
 
