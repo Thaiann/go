@@ -858,3 +858,51 @@ canvas.mestre {
     left: 52px;
     z-index: 1;
 }
+
+/* ---------------------------------------------------------------------
+   Fundo das páginas: paisagem chinesa animada (js/fundo.js), num canvas
+   fixo atrás de tudo. A cor do body continua como reserva.
+   --------------------------------------------------------------------- */
+#fundoPaisagem {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    pointer-events: none;
+    image-rendering: pixelated;
+}
+
+/* Textos soltos por cima da paisagem ganham uma sombra dura, para ler bem
+   mesmo em cima da lua, da névoa ou das flores. */
+#telaNovoJogo > p,
+#telaNovoJogo > h2,
+#telaJogadores > p,
+#telaJogadores > h2,
+#telaLicoes > p,
+#telaLicoes > h2,
+#listaLicoes,
+#areaJogo > p,
+#textoRevisao {
+    text-shadow: 2px 2px 0 var(--contorno);
+}
+
+/* Na página de regras, o texto longo fica num painel escuro por cima da
+   paisagem. */
+.paginaRegras {
+    padding: 8px 22px 22px 22px;
+    background: rgba(18, 26, 38, 0.9);
+    box-shadow:
+        4px 0 0 var(--contorno),
+        -4px 0 0 var(--contorno),
+        0 4px 0 var(--contorno),
+        0 -4px 0 var(--contorno);
+}
+
+/* Os botões dentro desses textos ficam sem a sombra */
+#telaNovoJogo button,
+#telaNovoJogo .botaoLink,
+#telaJogadores button,
+#telaLicoes button,
+#areaJogo button {
+    text-shadow: none;
+}

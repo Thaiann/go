@@ -10,25 +10,27 @@
         #resumo { font-size: 20px; font-weight: bold; }
     </style>
 </head>
-<body>
+<body data-sem-fundo>
     <h1>Testes das regras</h1>
     <p id="resumo"></p>
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261218f"></script>
-    <script src="js/sgf.js?v=20261218f"></script>
-    <script src="js/sons.js?v=20261218f"></script>
+    <script src="js/regras.js?v=20261218h"></script>
+    <script src="js/sgf.js?v=20261218h"></script>
+    <script src="js/sons.js?v=20261218h"></script>
     <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
-    <script src="js/pixelart.js?v=20261218f"></script>
-    <script src="js/mestre.js?v=20261218f"></script>
+    <script src="js/pixelart.js?v=20261218h"></script>
+    <script src="js/mestre.js?v=20261218h"></script>
     <!-- O que o Mestre consegue provar: dica e comentários -->
-    <script src="js/analise.js?v=20261218f"></script>
+    <script src="js/analise.js?v=20261218h"></script>
     <!-- Lições do Mestre (dados e lógica) e o Mestre como adversário -->
-    <script src="js/licoes.js?v=20261218f"></script>
-    <script src="js/tutorial.js?v=20261218f"></script>
+    <script src="js/licoes.js?v=20261218h"></script>
+    <script src="js/tutorial.js?v=20261218h"></script>
     <!-- Personagens dos jogadores (desenhos e lógica) -->
-    <script src="js/personagens.js?v=20261218f"></script>
+    <script src="js/personagens.js?v=20261218h"></script>
+    <!-- Fundo: só a lógica pura é testada (a página não tem fundo) -->
+    <script src="js/fundo.js?v=20261218h"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1629,6 +1631,39 @@
             const vitoria = reacoesDoLance(antesDoAcordo, resumoParaPersonagens(contagem));
             igual(vitoria[PRETO], "vitoria", "a contagem aceita dá a vitória ao Preto (81 x 7,5)");
             igual(vitoria[BRANCO], "derrota", "e a derrota ao Branco");
+        });
+
+        // ---------------------------------------------------------------
+        // Fundo: paisagem animada (js/fundo.js), só a lógica pura
+        // ---------------------------------------------------------------
+
+        teste("Fundo: o sorteio com semente repete a mesma paisagem", () => {
+            const a = sorteador(42);
+            const b = sorteador(42);
+            const sequenciaA = Array.from({ length: 5 }, a);
+            igual(JSON.stringify(sequenciaA), JSON.stringify(Array.from({ length: 5 }, b)), "mesma semente, mesmos números");
+            igual(sequenciaA.every(n => n >= 0 && n < 1), true, "entre 0 e 1");
+            igual(sorteador(43)() !== sequenciaA[0], true, "outra semente, outros números");
+        });
+
+        teste("Fundo: montanhas ficam entre o pé e o alto da tela", () => {
+            const perfil = perfilDasMontanhas(300, sorteador(7), { base: 120, altura: 80, picos: 6 });
+            igual(perfil.length, 300, "um cume por coluna");
+            igual(perfil.every(y => Number.isInteger(y) && y >= 0 && y <= 120), true, "dentro dos limites");
+            igual(Math.min(...perfil) < 80, true, "tem picos altos");
+            igual(JSON.stringify(perfil), JSON.stringify(perfilDasMontanhas(300, sorteador(7), { base: 120, altura: 80, picos: 6 })), "sempre igual");
+        });
+
+        teste("Fundo: o vento fica entre 0 e 1 e as pétalas caem para a esquerda", () => {
+            const ventos = Array.from({ length: 600 }, (_, i) => ventoNoTempo(i * 0.5));
+            igual(ventos.every(v => v >= 0 && v <= 1), true, "vento entre 0 e 1");
+            igual(Math.max(...ventos) - Math.min(...ventos) > 0.3, true, "o vento muda com o tempo");
+            const petala = novaPetala(sorteador(1), 200, 100, [[150, 10]]);
+            const { x, y } = petala;
+            moverPetala(petala, 1, 1, 200, 100);
+            igual(petala.x < x && petala.y > y, true, "com vento forte: para a esquerda e para baixo");
+            const caindo = { ...petala, y: 103 };
+            igual(moverPetala(caindo, 1, 0, 200, 100), false, "saiu por baixo: vira uma pétala nova");
         });
 
         // Resumo no topo da página.
