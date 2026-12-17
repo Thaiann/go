@@ -763,6 +763,7 @@ canvas.mestre {
 
 /* Cartão de um jogador: o desenho à esquerda e o nome e a cor ao lado */
 .cartaoJogador {
+    position: relative;
     display: grid;
     grid-template-columns: auto 1fr;
     grid-template-rows: 1fr auto auto 1fr;
@@ -846,4 +847,14 @@ canvas.mestre {
     .cartaoJogador {
         width: 160px;
     }
+}
+
+/* Balão de pensamento do jogador da vez, em cima da cabeça do
+   personagem (desenhado por js/personagens.js) */
+.cartaoJogador .bolhaPensamento {
+    position: absolute;
+    grid-area: auto;
+    top: -14px;
+    left: 52px;
+    z-index: 1;
 }

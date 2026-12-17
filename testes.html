@@ -16,19 +16,19 @@
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261218e"></script>
-    <script src="js/sgf.js?v=20261218e"></script>
-    <script src="js/sons.js?v=20261218e"></script>
+    <script src="js/regras.js?v=20261218f"></script>
+    <script src="js/sgf.js?v=20261218f"></script>
+    <script src="js/sons.js?v=20261218f"></script>
     <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
-    <script src="js/pixelart.js?v=20261218e"></script>
-    <script src="js/mestre.js?v=20261218e"></script>
+    <script src="js/pixelart.js?v=20261218f"></script>
+    <script src="js/mestre.js?v=20261218f"></script>
     <!-- O que o Mestre consegue provar: dica e comentários -->
-    <script src="js/analise.js?v=20261218e"></script>
+    <script src="js/analise.js?v=20261218f"></script>
     <!-- Lições do Mestre (dados e lógica) e o Mestre como adversário -->
-    <script src="js/licoes.js?v=20261218e"></script>
-    <script src="js/tutorial.js?v=20261218e"></script>
+    <script src="js/licoes.js?v=20261218f"></script>
+    <script src="js/tutorial.js?v=20261218f"></script>
     <!-- Personagens dos jogadores (desenhos e lógica) -->
-    <script src="js/personagens.js?v=20261218e"></script>
+    <script src="js/personagens.js?v=20261218f"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1539,9 +1539,25 @@
         teste("Personagens: expressões e piscada mudam o desenho", () => {
             const emTexto = opcoes => gradeDoPersonagem("monge", opcoes).map(linha => linha.join("")).join("\n");
             const neutro = emTexto({});
-            for (const opcoes of [{ expressao: "feliz" }, { expressao: "susto" }, { expressao: "triste" }, { piscando: true }]) {
+            for (const opcoes of [{ expressao: "feliz" }, { expressao: "susto" }, { expressao: "triste" }, { expressao: "pensando" }, { piscando: true }]) {
                 igual(emTexto(opcoes) !== neutro, true, JSON.stringify(opcoes));
             }
+        });
+
+        teste("Personagens: pensando leva a mão ao queixo, e a piscada não tira a mão", () => {
+            const x = coluna => coluna + MARGEM_PERSONAGEM;
+            for (const id of IDS_DOS_PERSONAGENS) {
+                const normal = gradeDoPersonagem(id);
+                const pensando = gradeDoPersonagem(id, { expressao: "pensando" });
+                const piscando = gradeDoPersonagem(id, { expressao: "pensando", piscando: true });
+                igual(normal[28][x(28)], "p", `${id}: mão caída no normal`);
+                igual(pensando[28][x(28)], ".", `${id}: a mão saiu de baixo`);
+                igual(pensando[17][x(19)], "p", `${id}: a mão está no queixo`);
+                igual(piscando[17][x(19)], "p", `${id}: piscando, a mão continua no queixo`);
+                igual(pensando[11][x(11)] + pensando[12][x(11)], "kp", `${id}: olhos para cima`);
+            }
+            igual(gradeDaBolha(0)[3], ".kwwwwwwwwwwwk.", "balão sem pontinhos");
+            igual(gradeDaBolha(3)[3], ".kwwkwwkwwkwwk.", "balão com as três reticências");
         });
 
         teste("Personagens: detalhes atrás do corpo não cobrem o corpo", () => {
@@ -1592,7 +1608,8 @@
 
             const jogo = criarJogo(9);
             const inicio = resumoParaPersonagens(jogo);
-            igual(expressaoDoJogador(inicio, PRETO), "neutro", "durante a partida: neutro");
+            igual(expressaoDoJogador(inicio, PRETO), "pensando", "durante a partida: o da vez pensa");
+            igual(expressaoDoJogador(inicio, BRANCO), "neutro", "e o outro espera");
             desistir(jogo, PRETO);
             const fim = resumoParaPersonagens(jogo);
             const desistencia = reacoesDoLance(inicio, fim);

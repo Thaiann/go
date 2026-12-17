@@ -173,7 +173,12 @@ function atualizarJogadoresNaPartida() {
         const cartao = cartaoNaPartida(cor);
         const { personagem: id, nome } = jogadores[cor];
         const expressao = expressaoDoJogador(resumo, cor);
-        personagensNaPartida[cor] ??= new Personagem(cartao.querySelector("canvas"), id, { escala: ESCALA_NA_PARTIDA, expressao });
+        // O da vez fica pensando, com o balão de reticências em cima.
+        personagensNaPartida[cor] ??= new Personagem(cartao.querySelector(".desenhoJogador"), id, {
+            escala: ESCALA_NA_PARTIDA,
+            expressao,
+            bolha: cartao.querySelector(".bolhaPensamento")
+        });
         personagensNaPartida[cor].mudar({ id, expressao });
         personagensNaPartida[cor].continuar();
         cartao.querySelector(".nomeNoCartao").textContent = nome || PERSONAGENS[id].nome;

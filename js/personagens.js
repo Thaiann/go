@@ -250,7 +250,9 @@ const OLHOS_DO_PERSONAGEM = {
     felizes: [
         [10, 12, "k"], [11, 11, "k"], [12, 12, "k"],
         [19, 12, "k"], [20, 11, "k"], [21, 12, "k"]
-    ]
+    ],
+    // Pensando: só a linha de cima, como quem olha para cima.
+    paraCima: [[11, 11, "k"], [12, 11, "k"], [19, 11, "k"], [20, 11, "k"]]
 };
 
 const BOCAS_DO_PERSONAGEM = {
@@ -260,18 +262,70 @@ const BOCAS_DO_PERSONAGEM = {
     // Susto: boca aberta em "O".
     aberta: [[14, 15, "f"], [17, 15, "f"], [15, 15, "k"], [16, 15, "k"], [15, 16, "m"], [16, 16, "m"]],
     // Triste: cantos para baixo.
-    triste: [[14, 15, "f"], [17, 15, "f"], [14, 16, "m"], [17, 16, "m"]]
+    triste: [[14, 15, "f"], [17, 15, "f"], [14, 16, "m"], [17, 16, "m"]],
+    // Pensando: boca pequena, de lado.
+    deLado: [[14, 15, "f"], [15, 15, "f"]]
 };
 
 // Sobrancelhas levantadas no meio (susto e tristeza).
 const SOBRANCELHAS_ERGUIDAS = [[13, 9, "n"], [13, 10, "p"], [18, 9, "n"], [18, 10, "p"]];
 
+// Só a sobrancelha esquerda erguida inteira (pensando).
+const SOBRANCELHA_DESCONFIADA = [
+    [11, 9, "n"], [12, 9, "n"], [13, 9, "n"],
+    [11, 10, "p"], [12, 10, "p"], [13, 10, "p"]
+];
+
+// Pose da mão no queixo: linhas que substituem o lado direito do corpo
+// (colunas 16 a 31) a partir da linha 17. "." deixa o pixel como está e
+// "_" apaga. O antebraço sobe do cotovelo, que fica junto da manga, e a
+// mão caída daquele lado some.
+const POSE_MAO_NO_QUEIXO = {
+    linha: 17,
+    linhas: [
+        "..kppk..........", // 17 mão fechada no queixo
+        "..kppqk.........",
+        "..kkkkk.........",
+        "...keEk.........", // 20 antebraço
+        "....keEk........",
+        "....kseEk.......",
+        ".....kseEk......",
+        "......kseEk.....",
+        ".......kseeE....", // 25 cotovelo, junto da manga
+        "........kseee...",
+        "................",
+        "..........k___..", // 28 sem a mão caída
+        "..........k___.."
+    ]
+};
+
+// Cada expressão: olhos, boca e, se tiver, sobrancelhas e pose do braço.
 const EXPRESSOES_DO_PERSONAGEM = {
     neutro: { olhos: "abertos", boca: "neutra" },
     feliz: { olhos: "felizes", boca: "sorriso" },
     susto: { olhos: "abertos", boca: "aberta", sobrancelhas: SOBRANCELHAS_ERGUIDAS },
-    triste: { olhos: "abertos", boca: "triste", sobrancelhas: SOBRANCELHAS_ERGUIDAS }
+    triste: { olhos: "abertos", boca: "triste", sobrancelhas: SOBRANCELHAS_ERGUIDAS },
+    pensando: { olhos: "paraCima", boca: "deLado", sobrancelhas: SOBRANCELHA_DESCONFIADA, pose: POSE_MAO_NO_QUEIXO }
 };
+
+// Balão de pensamento (desenhado num canvas à parte, em cima da cabeça):
+// nuvem com 0 a 3 reticências e bolinhas descendo até a cabeça.
+function gradeDaBolha(pontos) {
+    const ponto = n => pontos >= n ? "k" : "w";
+    return [
+        "...kkkkkkkkk...",
+        "..kwwwwwwwwwk..",
+        ".kwwwwwwwwwwwk.",
+        `.kww${ponto(1)}ww${ponto(2)}ww${ponto(3)}wwk.`,
+        ".kwwwwwwwwwwwk.",
+        "..kwwwwwwwwwk..",
+        "...kkkkkkkkk...",
+        "..kk...........",
+        ".kwk...........",
+        ".kk............",
+        "k.............."
+    ];
+}
 
 // ---------------------------------------------------------------------
 // 2. Montar a grade e desenhar
@@ -308,7 +362,14 @@ function gradeDoPersonagem(id, { expressao = "neutro", piscando = false } = {}) 
         pintar(coluna, linha, letra, true);
     }
 
-    const { olhos, boca, sobrancelhas = [] } = EXPRESSOES_DO_PERSONAGEM[expressao] ?? EXPRESSOES_DO_PERSONAGEM.neutro;
+    const { olhos, boca, sobrancelhas = [], pose } = EXPRESSOES_DO_PERSONAGEM[expressao] ?? EXPRESSOES_DO_PERSONAGEM.neutro;
+    pose?.linhas.forEach((texto, i) => {
+        [...texto].forEach((letra, j) => {
+            if (letra !== ".") {
+                pintar(16 + j, pose.linha + i, letra === "_" ? "." : letra);
+            }
+        });
+    });
     for (const camada of [sobrancelhas, OLHOS_DO_PERSONAGEM[piscando ? "fechados" : olhos], BOCAS_DO_PERSONAGEM[boca]]) {
         for (const [coluna, linha, letra] of camada) {
             pintar(coluna, linha, letra);
@@ -367,6 +428,25 @@ function desenharPersonagem(canvas, id, opcoes = {}, escala = 3, { x = 0, y = 0 
         PERSONAGEM_LARGURA * ampliacao, PERSONAGEM_ALTURA * ampliacao);
 }
 
+// Desenha o balão de pensamento com "pontos" reticências (0 a 3).
+function desenharBolha(canvas, pontos, escala = 3) {
+    const escalaTela = window.devicePixelRatio || 1;
+    const ampliacao = Math.max(1, Math.round(escala * escalaTela));
+    const grade = gradeDaBolha(pontos);
+    canvas.width = grade[0].length * ampliacao;
+    canvas.height = grade.length * ampliacao;
+    canvas.style.width = `${canvas.width / escalaTela}px`;
+    canvas.style.height = `${canvas.height / escalaTela}px`;
+    const pintar = pincel(canvas.getContext("2d"));
+    grade.forEach((linha, y) => {
+        [...linha].forEach((letra, x) => {
+            if (letra !== ".") {
+                pintar(x * ampliacao, y * ampliacao, ampliacao, ampliacao, CORES_COMUNS[letra]);
+            }
+        });
+    });
+}
+
 // ---------------------------------------------------------------------
 // 3. Animação
 // ---------------------------------------------------------------------
@@ -376,6 +456,7 @@ const PERSONAGEM_PISCADA = 140;
 const PERSONAGEM_PISCADA_MINIMO = 1800;
 const PERSONAGEM_PISCADA_MAXIMO = 4800;
 const PERSONAGEM_QUADRO = 90; // cada quadro do pulo ou do tremor
+const PERSONAGEM_RETICENCIAS = 450; // cada pontinho do balão de pensamento
 
 // Sequências de deslocamento (em pixels de arte) de cada reação.
 const PULOS = [1, 2, 3, 2, 1, 0];
@@ -395,21 +476,26 @@ const REACOES = {
 };
 
 // Um personagem animado num canvas.
-// Uso: const p = new Personagem(canvas, "monge", { escala: 2 });
+// Uso: const p = new Personagem(canvas, "monge", { escala: 2, bolha });
 //      p.mudar({ expressao: "feliz" });  // expressão de base
 //      p.reagir("comemorar");            // reação curta, depois volta
+// "bolha" (opcional) é o canvas do balão de pensamento: aparece, com as
+// reticências animadas, enquanto a expressão for "pensando".
 class Personagem {
     #canvas;
+    #bolha;
     #id;
     #escala;
     #expressao;
     #reacao = null; // { expressao, quadros, indice }
     #piscando = false;
+    #pontos = 0;
     #relogios = {};
     #ligado = false;
 
-    constructor(canvas, id, { escala = 3, expressao = "neutro" } = {}) {
+    constructor(canvas, id, { escala = 3, expressao = "neutro", bolha = null } = {}) {
         this.#canvas = canvas;
+        this.#bolha = bolha;
         this.#id = id;
         this.#escala = escala;
         this.#expressao = expressao;
@@ -456,6 +542,7 @@ class Personagem {
     parar() {
         clearTimeout(this.#relogios.piscada);
         clearInterval(this.#relogios.reacao);
+        clearInterval(this.#relogios.bolha);
         this.#relogios = {};
         this.#reacao = null;
         this.#piscando = false;
@@ -470,6 +557,7 @@ class Personagem {
         }
         this.#ligado = true;
         this.#agendarPiscada();
+        this.#atualizarBolha();
     }
 
     #desenhar() {
@@ -478,6 +566,30 @@ class Personagem {
             expressao: reacao?.expressao ?? this.#expressao,
             piscando: this.#piscando
         }, this.#escala, reacao?.quadros[reacao.indice] ?? {});
+        this.#atualizarBolha();
+    }
+
+    // Mostra o balão de pensamento enquanto pensa (e não está no meio de
+    // uma reação); as reticências aparecem uma a uma.
+    #atualizarBolha() {
+        if (!this.#bolha) {
+            return;
+        }
+        const pensando = this.#ligado && this.#reacao === null && this.#expressao === "pensando";
+        this.#bolha.hidden = !pensando;
+        if (!pensando) {
+            clearInterval(this.#relogios.bolha);
+            delete this.#relogios.bolha;
+            return;
+        }
+        if (this.#relogios.bolha === undefined) {
+            this.#pontos = 0;
+            desenharBolha(this.#bolha, this.#pontos, this.#escala);
+            this.#relogios.bolha = setInterval(() => {
+                this.#pontos = (this.#pontos + 1) % 4;
+                desenharBolha(this.#bolha, this.#pontos, this.#escala);
+            }, PERSONAGEM_RETICENCIAS);
+        }
     }
 
     #agendarPiscada() {
@@ -557,7 +669,9 @@ function resumoParaPersonagens(jogo) {
     return {
         capturas: { [PRETO]: jogo.capturas[PRETO], [BRANCO]: jogo.capturas[BRANCO] },
         acabou: jogo.contagemConfirmada === true || jogo.motivoFim === "desistencia",
-        vencedor: jogo.vencedor === PRETO || jogo.vencedor === BRANCO ? jogo.vencedor : null
+        vencedor: jogo.vencedor === PRETO || jogo.vencedor === BRANCO ? jogo.vencedor : null,
+        // De quem é a vez, ou null quando ninguém joga (contagem e fim).
+        vez: jogo.fim ? null : jogo.vez
     };
 }
 
@@ -582,10 +696,11 @@ function reacoesDoLance(antes, depois) {
 }
 
 // Expressão de base de cada cor: no fim, quem venceu fica feliz e quem
-// perdeu fica triste; durante a partida, neutro.
+// perdeu fica triste; durante a partida, o da vez fica pensando e o
+// outro, neutro (na contagem, os dois ficam neutros).
 function expressaoDoJogador(resumo, cor) {
-    if (!resumo.acabou || resumo.vencedor === null) {
-        return "neutro";
+    if (resumo.acabou && resumo.vencedor !== null) {
+        return resumo.vencedor === cor ? "feliz" : "triste";
     }
-    return resumo.vencedor === cor ? "feliz" : "triste";
+    return resumo.vez === cor ? "pensando" : "neutro";
 }
