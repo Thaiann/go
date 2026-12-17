@@ -120,6 +120,10 @@ function desenhar() {
         pintar(x - 1, y - 1, 3, 3, COR.destaque);
     }
 
+    // Região e ponto da dica, ou o ponto do comentário na revisão
+    // (marcasDoMestre fica em js/dica.js).
+    desenharMarcasDoMestre(marcasDoMestre());
+
     desenharPontoMouse();
 
     // Amplia o desenho na página, sem suavizar (pixels nítidos).
@@ -204,6 +208,53 @@ function desenharPontoMouse() {
             pintar(Math.min(cx, cx - sx * 2), cy, 3, 1, COR.destaque);
             pintar(cx, Math.min(cy, cy - sy * 2), 1, 3, COR.destaque);
         }
+    }
+}
+
+// Marcas do Mestre (dica e comentários da revisão, veja js/dica.js):
+// cantoneiras douradas nos cantos da região e um quadrado dourado em
+// volta do ponto. Na dica, o ponto vazio ganha também a pedra "fantasma"
+// da cor de quem joga.
+function desenharMarcasDoMestre({ regiao, ponto, cor }) {
+    // Barras douradas com contorno escuro: primeiro todos os contornos,
+    // depois o dourado, para um contorno não cobrir o dourado do outro.
+    const barras = [];
+    const meia = Math.floor(CASA / 2);
+
+    if (regiao) {
+        const x1 = posicaoEmPixels(regiao.colunaMin) - meia;
+        const x2 = posicaoEmPixels(regiao.colunaMax) + meia;
+        const y1 = posicaoEmPixels(regiao.linhaMin) - meia;
+        const y2 = posicaoEmPixels(regiao.linhaMax) + meia;
+        const braco = Math.max(5, Math.floor(CASA * 0.7));
+        barras.push(
+            [x1, y1, braco, 2], [x1, y1, 2, braco],                                 // cima, esquerda
+            [x2 - braco + 1, y1, braco, 2], [x2 - 1, y1, 2, braco],                 // cima, direita
+            [x1, y2 - 1, braco, 2], [x1, y2 - braco + 1, 2, braco],                 // baixo, esquerda
+            [x2 - braco + 1, y2 - 1, braco, 2], [x2 - 1, y2 - braco + 1, 2, braco]  // baixo, direita
+        );
+    }
+
+    if (ponto) {
+        const [linha, coluna] = ponto;
+        if (cor !== VAZIO && jogo.tabuleiro[linha][coluna] === VAZIO) {
+            desenharPedra(linha, coluna, cor, true);
+        }
+        const r = raioDaPedra() + 2;
+        const x = posicaoEmPixels(coluna);
+        const y = posicaoEmPixels(linha);
+        const lado = 2 * r + 1;
+        barras.push(
+            [x - r, y - r, lado, 2], [x - r, y + r - 1, lado, 2],
+            [x - r, y - r, 2, lado], [x + r - 1, y - r, 2, lado]
+        );
+    }
+
+    for (const [x, y, largura, altura] of barras) {
+        pintar(x - 1, y - 1, largura + 2, altura + 2, COR.contorno);
+    }
+    for (const [x, y, largura, altura] of barras) {
+        pintar(x, y, largura, altura, COR.destaque);
     }
 }
 
@@ -306,6 +357,8 @@ function atualizarTextos() {
     botaoDesfazer.disabled = !podeDesfazer(jogo);
     botaoPassar.disabled = jogo.fim;
     botaoDesistir.disabled = jogo.fim;
+    // Botão "Dica" (js/dica.js): apaga a dica se a posição mudou.
+    atualizarBotaoDica();
 
     if (jogo.motivoFim === "desistencia") {
         textoVez.textContent = "Fim de jogo";

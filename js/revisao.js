@@ -54,6 +54,8 @@ function irParaLance(numero, tocar = true) {
     if (tocar) {
         tocarSom(somDaAcao(antes, resumoParaSom(jogo), ""));
     }
+    // O Mestre comenta o lance, se os comentários estão ligados (js/dica.js).
+    comentarNaRevisao();
     atualizarTudo(); // na revisão, mostrarVez chama mostrarBarraRevisao
 }
 
@@ -85,6 +87,9 @@ function mostrarBarraRevisao() {
 // Sai do modo revisão e volta os botões normais da partida.
 function fecharRevisao() {
     revisao = null;
+    // O comentário do Mestre era sobre um lance da revisão: some junto.
+    pontoDoComentario = null;
+    esconderMestreDoCanto();
     mostrarControlesDaRevisao(false);
     mostrarMensagem("");
 }

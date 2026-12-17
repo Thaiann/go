@@ -16,12 +16,14 @@
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261217n"></script>
-    <script src="js/sgf.js?v=20261217n"></script>
-    <script src="js/sons.js?v=20261217n"></script>
+    <script src="js/regras.js?v=20261217q"></script>
+    <script src="js/sgf.js?v=20261217q"></script>
+    <script src="js/sons.js?v=20261217q"></script>
     <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
-    <script src="js/pixelart.js?v=20261217n"></script>
-    <script src="js/mestre.js?v=20261217n"></script>
+    <script src="js/pixelart.js?v=20261217q"></script>
+    <script src="js/mestre.js?v=20261217q"></script>
+    <!-- O que o Mestre consegue provar: dica e comentários -->
+    <script src="js/analise.js?v=20261217q"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1209,6 +1211,153 @@
             igual(piscando[11][11], "p", "olho fechado mostra a pele");
             igual(parado[16][15], "w", "boca fechada (barba)");
             igual(falando[16][15], "m", "boca aberta");
+        });
+
+        // ---------------------------------------------------------------
+        // Etapa 12b: dica e comentários do Mestre (js/analise.js)
+        // ---------------------------------------------------------------
+
+        // Monta um jogo 9x9 a partir de um desenho: "X" preto, "O" branco,
+        // "." vazio. As linhas que faltarem ficam vazias.
+        const posicao = (desenho, vez = PRETO) => {
+            const jogo = criarJogo(9);
+            desenho.forEach((texto, linha) => {
+                [...texto].forEach((letra, coluna) => {
+                    jogo.tabuleiro[linha][coluna] = { X: PRETO, O: BRANCO }[letra] ?? VAZIO;
+                });
+            });
+            jogo.vez = vez;
+            return jogo;
+        };
+
+        // Faz o lance numa cópia e devolve os comentários do Mestre sobre ele.
+        const comentar = (antes, lance) => {
+            const depois = JSON.parse(JSON.stringify(antes));
+            igual(fazerLance(depois, lance), "", "lance do teste permitido");
+            return comentarLance(antes, depois, lance);
+        };
+
+        const mesmoPonto = (obtido, esperado, descricao) =>
+            igual(JSON.stringify(obtido), JSON.stringify(esperado), descricao);
+
+        teste("Análise: acha os grupos em atari de cada cor", () => {
+            const jogo = posicao(["XOX", "X"]);
+            igual(gruposEmAtari(jogo, BRANCO).length, 1, "branco em atari");
+            igual(gruposEmAtari(jogo, PRETO).length, 0, "preto com 2 liberdades");
+        });
+
+        teste("Dica: captura um grupo em atari, mostrando a região e depois o ponto", () => {
+            const dica = dicaPara(posicao(["OX"]));
+            igual(dica.tipo, "capturar", "tipo");
+            mesmoPonto(dica.ponto, [1, 0], "ponto da captura");
+            igual(dica.regiao.linhaMin, 0, "região começa no canto");
+            igual(dica.regiao.linhaMax - dica.regiao.linhaMin + 1 >= 4, true, "região com pelo menos 4 linhas");
+            igual(dica.falaRegiao.texto.length > 0 && dica.falaPonto.texto.length > 0, true, "duas falas");
+        });
+
+        teste("Dica: salva o próprio grupo em atari estendendo para ter 2 liberdades", () => {
+            const dica = dicaPara(posicao(["XO"]));
+            igual(dica.tipo, "salvar", "tipo");
+            mesmoPonto(dica.ponto, [1, 0], "ponto da fuga");
+        });
+
+        teste("Dica: salvar um grupo maior vem antes de capturar uma pedra", () => {
+            // Preto de 3 pedras em atari no canto; uma pedra branca em atari longe.
+            const jogo = posicao(["XXX", "OOO", "", "", "", "....X", "....OX", "....X"]);
+            igual(capturasPossiveis(jogo, PRETO).length, 1, "a captura existe");
+            const dica = dicaPara(jogo);
+            igual(dica.tipo, "salvar", "salvar o grupo de 3");
+            mesmoPonto(dica.ponto, [0, 3], "ponto da fuga");
+        });
+
+        teste("Dica: não manda fugir quando a fuga não dá 2 liberdades", () => {
+            const jogo = posicao(["XO", ".", "O"]);
+            igual(salvamentosPossiveis(jogo, PRETO, gruposEmAtari(jogo, PRETO)[0]).length, 0, "nenhuma fuga provada");
+            igual(dicaPara(jogo).tipo !== "salvar", true, "a dica não é salvar");
+        });
+
+        teste("Dica: dá atari num grupo com 2 liberdades", () => {
+            const dica = dicaPara(posicao(["", "", "", "....X", "....O", "....X"]));
+            igual(dica.tipo, "atari", "tipo");
+            igual(JSON.stringify([[4, 3], [4, 5]]).includes(JSON.stringify(dica.ponto)), true, "uma das duas liberdades");
+        });
+
+        teste("Dica: no tabuleiro vazio, aponta um ponto de estrela de canto", () => {
+            const dica = dicaPara(criarJogo(9));
+            igual(dica.tipo, "canto", "tipo");
+            mesmoPonto(dica.ponto, [2, 2], "estrela do canto");
+            mesmoPonto(dica.regiao, { linhaMin: 0, linhaMax: 4, colunaMin: 0, colunaMax: 4 }, "região do canto");
+            igual(dicaPara(criarJogo(19)).ponto[0], 3, "no 19x19, a estrela fica na 4ª linha");
+        });
+
+        teste("Dica: sem nada para provar, o Mestre diz que não há nada urgente", () => {
+            const jogo = posicao(["", "", "..X...O", "", "", "", "..O...X"]);
+            const dica = dicaPara(jogo);
+            igual(dica.tipo, "nada", "tipo");
+            igual(dica.ponto, null, "sem ponto");
+            igual(dica.falaRegiao, null, "só uma fala");
+            igual(dicaPara({ ...jogo, fim: true }), null, "partida acabada não tem dica");
+        });
+
+        teste("Dica: respeita o ko e não manda recapturar na hora", () => {
+            const jogo = posicao([".XO", "XO.O", ".XO"]);
+            igual(jogar(jogo, 1, 2), "", "preto toma o ko");
+            igual(dicaPara(jogo).tipo !== "capturar", true, "branco não pode retomar agora");
+        });
+
+        teste("Comentário: captura", () => {
+            const [comentario] = comentar(posicao(["OX"]), { cor: PRETO, linha: 1, coluna: 0 });
+            igual(comentario.texto.includes("tirou 1 pedra"), true, comentario.texto);
+        });
+
+        teste("Comentário: ko explicado, marcando o ponto que não pode ser retomado", () => {
+            const comentarios = comentar(posicao([".XO", "XO.O", ".XO"]), { cor: PRETO, linha: 1, coluna: 2 });
+            igual(comentarios[0].texto.includes("ko"), true, comentarios[0].texto);
+            mesmoPonto(comentarios[0].ponto, [1, 1], "ponto do ko");
+            igual(comentarios.some(c => c.texto.includes("Xiǎoxīn")), false, "ko não é auto-atari");
+        });
+
+        teste("Comentário: auto-atari", () => {
+            // A pedra preta entra entre duas brancas e fica com 1 liberdade.
+            const [comentario] = comentar(posicao(["O.O"]), { cor: PRETO, linha: 0, coluna: 1 });
+            igual(comentario.texto.includes("em atari"), true, comentario.texto);
+        });
+
+        teste("Comentário: captura perdida, com o ponto onde dava para capturar", () => {
+            const comentarios = comentar(posicao(["OX"]), { cor: PRETO, linha: 8, coluna: 8 });
+            const perdida = comentarios.find(c => c.texto.startsWith("Dava para capturar"));
+            igual(perdida !== undefined, true, "comentou a captura perdida");
+            mesmoPonto(perdida.ponto, [1, 0], "ponto marcado");
+        });
+
+        teste("Comentário: grupo abandonado em atari", () => {
+            const comentarios = comentar(posicao(["XO"]), { cor: PRETO, linha: 8, coluna: 8 });
+            igual(comentarios.some(c => c.texto.includes("continuou assim")), true, "grupo abandonado");
+        });
+
+        teste("Comentário: atari dado e defesa", () => {
+            const atari = comentar(posicao(["", "", "", "....X", "....O", "....X"]), { cor: PRETO, linha: 4, coluna: 3 });
+            igual(atari.some(c => c.texto.startsWith("Atari!")), true, "deu atari");
+            const defesa = comentar(posicao(["XO"]), { cor: PRETO, linha: 1, coluna: 0 });
+            igual(defesa.some(c => c.texto.startsWith("Boa defesa")), true, "saiu do atari");
+            igual(defesa.some(c => c.texto.startsWith("Dava para capturar")), false, "defesa não conta como captura perdida");
+        });
+
+        teste("Comentário: passe e fim da partida; lance comum não tem comentário", () => {
+            const jogo = criarJogo(9);
+            const [passe] = comentar(jogo, { cor: PRETO, passe: true });
+            igual(passe.texto.includes("passou"), true, "passe");
+            passar(jogo);
+            const [fim] = comentar(jogo, { cor: BRANCO, passe: true });
+            igual(fim.texto.includes("dois passes"), true, "fim");
+            igual(comentar(criarJogo(9), { cor: PRETO, linha: 4, coluna: 4 }).length, 0, "nada a dizer");
+        });
+
+        teste("Análise: a região da dica fica dentro do tabuleiro e tem pelo menos 4 casas de lado", () => {
+            const regiao = regiaoEmVolta(9, [[8, 8]]);
+            mesmoPonto(regiao, { linhaMin: 5, linhaMax: 8, colunaMin: 5, colunaMax: 8 }, "canto de baixo");
+            const meio = regiaoEmVolta(9, [[4, 4]]);
+            igual(meio.linhaMax - meio.linhaMin + 1, 4, "4 linhas no meio");
         });
 
         // Resumo no topo da página.

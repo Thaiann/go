@@ -14,6 +14,8 @@ Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as 
 - A partida é salva sozinha no navegador e pode ser continuada depois.
 - Exportar a partida em .sgf (formato padrão de Go) e revisar partidas lance por lance.
 - O Mestre, um velhinho sábio em pixel art (desenhado e animado por código), dá as boas-vindas na tela inicial num balão de fala com o texto aparecendo letra por letra, e comenta os exemplos da página de regras com poses e expressões diferentes. A página `mestre.html` mostra todas as poses.
+- Botão "Dica": o Mestre aparece num canto e mostra primeiro a região do tabuleiro e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio). Ele só afirma o que as regras provam, sem palpites de IA.
+- Comentários do Mestre na revisão de lances (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), com o ponto marcado no tabuleiro e um botão para ligar e desligar. No fim da partida, ele dá os parabéns a quem venceu.
 - Sons curtos estilo 8 bits, gerados por código (sem arquivos de áudio): início da partida, pedra colocada, captura, jogada proibida, passe, fim de jogo e resultado. Botão para desligar o som, e a escolha fica salva. Na revisão de lances, cada lance toca o seu som.
 
 ## Como rodar
@@ -33,4 +35,4 @@ As fontes pixel [Press Start 2P](https://github.com/google/fonts/tree/main/ofl/p
 
 ## Em desenvolvimento
 
-Ainda vêm por aí: dicas do Mestre durante a partida e comentários dele na revisão de lances, lições guiadas e personagens para cada jogador.
+Ainda vêm por aí: lições guiadas com o Mestre e personagens para cada jogador.

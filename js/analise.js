@@ -1,0 +1,367 @@
+// =====================================================================
+// analise.js - O que o Mestre consegue PROVAR numa posição.
+// Só lógica, sem desenho: a dica para o jogador da vez (dicaPara) e os
+// comentários de um lance na revisão (comentarLance).
+// O Mestre não "adivinha" a melhor jogada (isso pediria uma IA de rede
+// neural). Ele só afirma o que as regras mostram com certeza: grupos em
+// atari, capturas possíveis, capturas perdidas, auto-atari e ko.
+// Precisa de regras.js carregado antes.
+// =====================================================================
+
+// ---------------------------------------------------------------------
+// 1. Ajudantes: grupos, simulação de lances e regiões
+// ---------------------------------------------------------------------
+
+// Lista todos os grupos de uma cor, sem repetir:
+// [{ pedras: [[l, c], ...], liberdades: [[l, c], ...] }, ...].
+function gruposDaCor(jogo, cor) {
+    const vistos = new Set();
+    const grupos = [];
+    jogo.tabuleiro.forEach((linhaDoTabuleiro, linha) => {
+        linhaDoTabuleiro.forEach((valor, coluna) => {
+            if (valor !== cor || vistos.has(chaveDe(linha, coluna))) {
+                return;
+            }
+            const grupo = grupoDe(jogo, linha, coluna);
+            for (const [l, c] of grupo.pedras) {
+                vistos.add(chaveDe(l, c));
+            }
+            grupos.push(grupo);
+        });
+    });
+    return grupos;
+}
+
+// Grupos da cor que estão em atari (com uma liberdade só).
+const gruposEmAtari = (jogo, cor) => gruposDaCor(jogo, cor).filter(grupo => grupo.liberdades.length === 1);
+
+// Testa o lance da cor em (linha, coluna) numa cópia leve do jogo
+// (sem histórico), com as regras de verdade (suicídio e ko incluídos).
+// Devolve { jogo, capturadas } se o lance é permitido, ou null se não é.
+function simularLance(jogo, cor, linha, coluna) {
+    const copia = {
+        ...criarJogo(jogo.tamanho),
+        tabuleiro: copiarTabuleiro(jogo.tabuleiro),
+        vez: cor,
+        posicaoAnterior: jogo.posicaoAnterior
+    };
+    return jogar(copia, linha, coluna) === ""
+        ? { jogo: copia, capturadas: copia.capturas[cor] }
+        : null;
+}
+
+// Liberdades do grupo que contém a pedra (linha, coluna); 0 se o ponto
+// estiver vazio (por exemplo, o grupo foi capturado).
+const liberdadesEm = (jogo, linha, coluna) =>
+    jogo.tabuleiro[linha][coluna] === VAZIO ? 0 : grupoDe(jogo, linha, coluna).liberdades.length;
+
+// Retângulo { linhaMin, linhaMax, colunaMin, colunaMax } que cobre todos
+// os pontos, com uma "folga" de casas em volta e pelo menos "minimo"
+// casas de lado (assim a região não entrega o ponto exato da dica).
+// Nunca passa da borda do tabuleiro.
+function regiaoEmVolta(tamanho, pontos, folga = 1, minimo = 4) {
+    const linhas = pontos.map(([l]) => l);
+    const colunas = pontos.map(([, c]) => c);
+    const ajustar = (menor, maior) => {
+        let inicio = Math.max(0, menor - folga);
+        let fim = Math.min(tamanho - 1, maior + folga);
+        // Cresce para os dois lados até ter o lado mínimo.
+        while (fim - inicio + 1 < Math.min(minimo, tamanho)) {
+            if (inicio > 0) {
+                inicio--;
+            }
+            if (fim - inicio + 1 < minimo && fim < tamanho - 1) {
+                fim++;
+            }
+        }
+        return [inicio, fim];
+    };
+    const [linhaMin, linhaMax] = ajustar(Math.min(...linhas), Math.max(...linhas));
+    const [colunaMin, colunaMax] = ajustar(Math.min(...colunas), Math.max(...colunas));
+    return { linhaMin, linhaMax, colunaMin, colunaMax };
+}
+
+// "1 pedra", "3 pedras".
+const pedrasEmTexto = quantas => `${quantas} ${quantas === 1 ? "pedra" : "pedras"}`;
+
+// ---------------------------------------------------------------------
+// 2. Os lances que dá para provar
+// ---------------------------------------------------------------------
+
+// Capturas que a cor pode fazer agora: para cada grupo adversário em
+// atari, o ponto da última liberdade, se o lance ali é permitido.
+// Devolve [{ ponto, capturadas, grupo }], da maior captura para a menor.
+function capturasPossiveis(jogo, cor) {
+    return gruposEmAtari(jogo, outraCor(cor))
+        .map(grupo => {
+            const [linha, coluna] = grupo.liberdades[0];
+            const lance = simularLance(jogo, cor, linha, coluna);
+            return lance && { ponto: [linha, coluna], capturadas: lance.capturadas, grupo };
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.capturadas - a.capturadas);
+}
+
+// Jeitos de tirar do atari um grupo da cor: estender na última liberdade
+// ou capturar um grupo adversário encostado nele (que também esteja em
+// atari). Só valem lances que deixam o grupo com 2 ou mais liberdades.
+// Devolve [{ ponto, liberdades, capturadas }], do melhor para o pior
+// (mais liberdades primeiro; no empate, o que captura).
+function salvamentosPossiveis(jogo, cor, grupo) {
+    const [pedraL, pedraC] = grupo.pedras[0];
+    const doGrupo = new Set(grupo.pedras.map(([l, c]) => chaveDe(l, c)));
+
+    // Candidatos: a última liberdade e a última liberdade de cada grupo
+    // adversário em atari que encosta no grupo.
+    const candidatos = new Map([[chaveDe(...grupo.liberdades[0]), grupo.liberdades[0]]]);
+    for (const vizinho of gruposEmAtari(jogo, outraCor(cor))) {
+        const encosta = vizinho.pedras.some(([l, c]) =>
+            vizinhos(jogo, l, c).some(([vl, vc]) => doGrupo.has(chaveDe(vl, vc))));
+        if (encosta) {
+            candidatos.set(chaveDe(...vizinho.liberdades[0]), vizinho.liberdades[0]);
+        }
+    }
+
+    return [...candidatos.values()]
+        .map(([linha, coluna]) => {
+            const lance = simularLance(jogo, cor, linha, coluna);
+            return lance && { ponto: [linha, coluna], liberdades: liberdadesEm(lance.jogo, pedraL, pedraC), capturadas: lance.capturadas };
+        })
+        .filter(opcao => opcao && opcao.liberdades >= 2)
+        .sort((a, b) => b.liberdades - a.liberdades || b.capturadas - a.capturadas);
+}
+
+// Ataris que a cor pode dar: lances que deixam um grupo adversário (que
+// hoje tem 2 liberdades) com uma só, sem deixar a pedra nova em atari.
+// Devolve [{ ponto, grupo }], do maior grupo para o menor.
+function atarisPossiveis(jogo, cor) {
+    const adversario = outraCor(cor);
+    const opcoes = [];
+    for (const grupo of gruposDaCor(jogo, adversario)) {
+        if (grupo.liberdades.length !== 2) {
+            continue;
+        }
+        const [pedraL, pedraC] = grupo.pedras[0];
+        for (const [linha, coluna] of grupo.liberdades) {
+            const lance = simularLance(jogo, cor, linha, coluna);
+            if (lance && liberdadesEm(lance.jogo, pedraL, pedraC) === 1 && liberdadesEm(lance.jogo, linha, coluna) >= 2) {
+                opcoes.push({ ponto: [linha, coluna], grupo });
+            }
+        }
+    }
+    return opcoes.sort((a, b) => b.grupo.pedras.length - a.grupo.pedras.length);
+}
+
+// Pontos de estrela dos cantos com o canto ainda todo vazio (todas as
+// casas até 2 de distância da estrela). Conselho clássico de abertura.
+function cantosVazios(jogo) {
+    const meio = (jogo.tamanho - 1) / 2;
+    return pontosDeEstrela(jogo.tamanho)
+        // Só as estrelas de canto (as da linha ou coluna do meio são do
+        // lado ou do centro).
+        .filter(([l, c]) => l !== meio && c !== meio)
+        .filter(([l, c]) => {
+            for (let dl = -2; dl <= 2; dl++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                    if (jogo.tabuleiro[l + dl]?.[c + dc] !== VAZIO) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        });
+}
+
+// Região do canto de um ponto de estrela: da borda até 2 casas depois dele.
+function regiaoDoCanto(tamanho, [linha, coluna]) {
+    const ultima = tamanho - 1;
+    const lado = (indice) => indice < tamanho / 2 ? [0, indice + 2] : [indice - 2, ultima];
+    const [linhaMin, linhaMax] = lado(linha);
+    const [colunaMin, colunaMax] = lado(coluna);
+    return { linhaMin, linhaMax, colunaMin, colunaMax };
+}
+
+// ---------------------------------------------------------------------
+// 3. Dica para o jogador da vez
+// ---------------------------------------------------------------------
+
+// Escolhe a dica para quem joga agora. Devolve
+// {
+//   tipo: "capturar", "salvar", "atari", "canto" ou "nada",
+//   ponto: [linha, coluna] ou null (no "nada"),
+//   regiao: { linhaMin, linhaMax, colunaMin, colunaMax } ou null,
+//   falaRegiao: fala do 1º clique (só a região) ou null (no "nada"),
+//   falaPonto: fala do 2º clique (o ponto, com o porquê)
+// }
+// As falas têm o formato do balão: { texto, pose, expressao }.
+// Prioridade: o que vale mais pedras entre capturar e salvar (no empate,
+// capturar, que muitas vezes também salva); depois dar atari; depois,
+// com algum canto vazio, o conselho de abertura.
+function dicaPara(jogo) {
+    if (jogo.fim) {
+        return null;
+    }
+    const cor = jogo.vez;
+    const { tamanho } = jogo;
+
+    const captura = capturasPossiveis(jogo, cor)[0];
+    const salvamento = gruposEmAtari(jogo, cor)
+        .map(grupo => ({ grupo, opcao: salvamentosPossiveis(jogo, cor, grupo)[0] }))
+        .filter(({ opcao }) => opcao)
+        .sort((a, b) => b.grupo.pedras.length - a.grupo.pedras.length)[0];
+
+    if (captura && (!salvamento || captura.capturadas >= salvamento.grupo.pedras.length)) {
+        const { ponto, capturadas, grupo } = captura;
+        return {
+            tipo: "capturar",
+            ponto,
+            regiao: regiaoEmVolta(tamanho, [...grupo.pedras, ponto]),
+            falaRegiao: { texto: `Olhe com atenção esta região: tem ${capturadas === 1 ? "uma pedra" : "pedras"} do ${nomeDaCor(outraCor(cor))} com uma liberdade só.`, pose: "apontando" },
+            falaPonto: { texto: `Tízi, captura! Jogando no ponto marcado, ${capturadas === 1 ? "a pedra sai" : `as ${capturadas} pedras saem`} do tabuleiro.`, pose: "apontando", expressao: "feliz" }
+        };
+    }
+
+    if (salvamento) {
+        const { grupo, opcao } = salvamento;
+        const comoSalva = opcao.capturadas > 0
+            ? `Capturando no ponto marcado, ${pedrasEmTexto(opcao.capturadas)} do adversário saem e o seu grupo fica com ${opcao.liberdades} liberdades.`
+            : `Jogue no ponto marcado: o grupo fica com ${opcao.liberdades} liberdades e sai do atari.`;
+        return {
+            tipo: "salvar",
+            ponto: opcao.ponto,
+            regiao: regiaoEmVolta(tamanho, [...grupo.pedras, opcao.ponto]),
+            falaRegiao: { texto: `Xiǎoxīn, cuidado! ${grupo.pedras.length === 1 ? "Uma pedra sua" : "Um grupo seu"} nesta região está em atari, com uma liberdade só.`, pose: "explicando", expressao: "preocupado" },
+            falaPonto: { texto: comoSalva, pose: "apontando" }
+        };
+    }
+
+    const atari = atarisPossiveis(jogo, cor)[0];
+    if (atari) {
+        const { ponto, grupo } = atari;
+        return {
+            tipo: "atari",
+            ponto,
+            regiao: regiaoEmVolta(tamanho, [...grupo.pedras, ponto]),
+            falaRegiao: { texto: `Nesta região, ${grupo.pedras.length === 1 ? "uma pedra" : "um grupo"} do ${nomeDaCor(outraCor(cor))} tem só duas liberdades.`, pose: "explicando" },
+            falaPonto: { texto: `Jogando no ponto marcado você dá atari: ${grupo.pedras.length === 1 ? "a pedra fica" : "o grupo fica"} com uma liberdade só e o adversário vai ter que se defender.`, pose: "apontando" }
+        };
+    }
+
+    const canto = cantosVazios(jogo)[0];
+    if (canto) {
+        return {
+            tipo: "canto",
+            ponto: canto,
+            regiao: regiaoDoCanto(tamanho, canto),
+            falaRegiao: { texto: "Nenhum grupo está em perigo. No começo, os cantos valem mais: ali as bordas ajudam a cercar área. Este canto ainda está vazio.", pose: "explicando" },
+            falaPonto: { texto: "Jīn jiǎo yín biān, canto de ouro, lado de prata! O ponto de estrela marcado é um bom jeito de começar a ocupar o canto.", pose: "apontando", expressao: "feliz" }
+        };
+    }
+
+    return {
+        tipo: "nada",
+        ponto: null,
+        regiao: null,
+        falaRegiao: null,
+        falaPonto: { texto: "Não vejo nada urgente: nenhum grupo em atari e nenhuma captura. Nàixīn, paciência: procure uma área grande que ainda está vazia ou reforce um grupo fraco.", pose: "maos" }
+    };
+}
+
+// ---------------------------------------------------------------------
+// 4. Comentários de um lance (revisão)
+// ---------------------------------------------------------------------
+
+// Comenta o lance que levou do jogo "antes" ao jogo "depois".
+// "lance" é { cor, linha, coluna } ou { cor, passe: true }.
+// Devolve no máximo 2 comentários, do mais importante para o menos:
+// [{ texto, pose, expressao, ponto? }] ("ponto" é marcado no tabuleiro).
+// Lista vazia = nada que valha comentar.
+function comentarLance(antes, depois, lance) {
+    const { cor } = lance;
+    const nome = nomeDaCor(cor);
+    const adversario = outraCor(cor);
+    const nomeAdversario = nomeDaCor(adversario);
+    const comentarios = [];
+
+    if (lance.passe) {
+        comentarios.push(depois.fim
+            ? { texto: `${nome} também passou: dois passes seguidos e a partida acaba. Hora de marcar as pedras mortas e contar os pontos.`, pose: "explicando" }
+            : { texto: `${nome} passou a vez. Passar é dizer "para mim, não há mais nada a ganhar". Se o outro passar também, a partida acaba.`, pose: "explicando" });
+        return comentarios;
+    }
+
+    const { linha, coluna } = lance;
+    const capturadas = depois.capturas[cor] - antes.capturas[cor];
+    const liberdadesDaNova = liberdadesEm(depois, linha, coluna);
+    const tamanhoDaNova = depois.tabuleiro[linha][coluna] === VAZIO ? 0 : grupoDe(depois, linha, coluna).pedras.length;
+
+    // Grupos da cor que estavam em atari antes do lance e o que aconteceu
+    // com cada um depois (pela primeira pedra, que não se move).
+    const ameacados = gruposEmAtari(antes, cor).map(grupo => {
+        const [l, c] = grupo.pedras[0];
+        return { grupo, liberdadesDepois: liberdadesEm(depois, l, c) };
+    });
+    const salvou = ameacados.some(({ liberdadesDepois }) => liberdadesDepois >= 2);
+
+    // Ko: capturou exatamente 1 pedra, a pedra nova está sozinha e com uma
+    // liberdade só, e essa liberdade é onde estava a pedra capturada. O
+    // adversário não pode retomar na hora.
+    const [liberdadeUnica] = liberdadesDaNova === 1 ? grupoDe(depois, linha, coluna).liberdades : [];
+    const tomouKo = capturadas === 1 && tamanhoDaNova === 1 && liberdadeUnica !== undefined &&
+        antes.tabuleiro[liberdadeUnica[0]][liberdadeUnica[1]] === adversario &&
+        simularLance(depois, adversario, ...liberdadeUnica) === null;
+
+    if (tomouKo) {
+        comentarios.push({ texto: `Isso é um ko! ${nome} capturou uma pedra, mas a pedra nova também ficou em atari. O ${nomeAdversario} não pode recapturar agora: precisa jogar em outro lugar primeiro.`, pose: "explicando", expressao: "feliz", ponto: liberdadeUnica });
+    } else if (capturadas > 0) {
+        comentarios.push({ texto: `Tízi, captura! ${nome} tirou ${pedrasEmTexto(capturadas)} do tabuleiro.`, pose: "apontando", expressao: "feliz" });
+    }
+
+    // Auto-atari: o próprio grupo ficou com uma liberdade só, e o
+    // adversário pode mesmo capturar ali (fora o caso do ko, já comentado).
+    if (!tomouKo && liberdadesDaNova === 1) {
+        const [ponto] = grupoDe(depois, linha, coluna).liberdades;
+        if (simularLance(depois, adversario, ...ponto)) {
+            comentarios.push({ texto: `Xiǎoxīn, cuidado! Com esse lance, ${tamanhoDaNova === 1 ? "a pedra do " + nome + " ficou" : "o grupo do " + nome + " ficou"} em atari: o ${nomeAdversario} pode capturar no ponto marcado.`, pose: "apontando", expressao: "preocupado", ponto });
+        }
+    }
+
+    // Grupo abandonado: estava em atari, continua em atari (não é o grupo
+    // da pedra nova) e o adversário pode capturar.
+    const abandonado = ameacados
+        .filter(({ grupo, liberdadesDepois }) => liberdadesDepois === 1 &&
+            !grupoDe(depois, ...grupo.pedras[0]).pedras.some(([l, c]) => l === linha && c === coluna))
+        .sort((a, b) => b.grupo.pedras.length - a.grupo.pedras.length)[0];
+    if (abandonado) {
+        const [l, c] = abandonado.grupo.pedras[0];
+        const [ponto] = grupoDe(depois, l, c).liberdades;
+        if (simularLance(depois, adversario, ...ponto)) {
+            const quantas = abandonado.grupo.pedras.length;
+            comentarios.push({ texto: `${quantas === 1 ? "Uma pedra do " + nome + " estava" : "Um grupo de " + quantas + " pedras do " + nome + " estava"} em atari e continuou assim: o ${nomeAdversario} pode capturar no ponto marcado.`, pose: "apontando", expressao: "preocupado", ponto });
+        }
+    }
+
+    // Captura perdida: dava para capturar e o lance não capturou nada
+    // (nem tirou um grupo próprio do atari, o que poderia ser mais urgente).
+    if (capturadas === 0 && !salvou) {
+        const perdida = capturasPossiveis(antes, cor)[0];
+        if (perdida) {
+            comentarios.push({ texto: `Dava para capturar ${pedrasEmTexto(perdida.capturadas)} do ${nomeAdversario} no ponto marcado. Fique de olho nos grupos com uma liberdade só!`, pose: "apontando", expressao: "preocupado", ponto: perdida.ponto });
+        }
+    }
+
+    // Deu atari: algum grupo adversário encostado na pedra nova ficou com
+    // uma liberdade só.
+    const deuAtari = vizinhos(depois, linha, coluna)
+        .some(([l, c]) => depois.tabuleiro[l][c] === adversario && liberdadesEm(depois, l, c) === 1);
+    if (deuAtari && !tomouKo) {
+        comentarios.push({ texto: `Atari! ${nome} deixou pedras do ${nomeAdversario} com uma liberdade só. Agora o ${nomeAdversario} precisa se defender.`, pose: "apontando" });
+    }
+
+    // Tirou um grupo próprio do atari.
+    if (salvou) {
+        comentarios.push({ texto: `Boa defesa! ${nome} tirou o grupo do atari: agora ele tem mais de uma liberdade.`, expressao: "feliz" });
+    }
+
+    return comentarios.slice(0, 2);
+}

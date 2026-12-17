@@ -7,8 +7,8 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261217n">
-    <link rel="stylesheet" href="css/estilo.css?v=20261217n">
+    <link rel="stylesheet" href="css/fontes.css?v=20261217q">
+    <link rel="stylesheet" href="css/estilo.css?v=20261217q">
 </head>
 <body>
     <h1>Jogo de Go</h1>
@@ -63,6 +63,9 @@
         <!-- Botões de ação do jogador da vez -->
         <div id="botoes">
             <button id="botaoDesfazer" type="button">Desfazer</button>
+            <!-- O Mestre ajuda o jogador da vez (js/dica.js): 1º clique mostra a
+                 região, 2º o ponto -->
+            <button id="botaoDica" class="botaoDourado" type="button">Dica</button>
             <button id="botaoPassar" type="button">Passar a vez</button>
             <button id="botaoDesistir" class="botaoPerigo" type="button">Desistir</button>
             <!-- Só aparecem na contagem de pontos, depois de dois passes -->
@@ -84,6 +87,13 @@
             <button id="botaoSom" type="button">Som: ligado</button>
         </div>
 
+        <!-- O Mestre no canto da tela: dá a dica e comenta os lances na
+             revisão (js/dica.js). Só aparece quando tem algo a dizer. -->
+        <div id="mestreCanto" class="cenaMestre" hidden>
+            <canvas id="mestreCantoDesenho" aria-hidden="true"></canvas>
+            <div id="balaoCanto"></div>
+        </div>
+
         <!-- Barra da revisão de lances (só aparece no modo revisão) -->
         <div id="barraRevisao" hidden>
             <p id="textoRevisao"></p>
@@ -95,6 +105,8 @@
             </div>
             <p><small>Dica: use as setas do teclado para voltar e avançar.</small></p>
             <div class="saidaRevisao">
+                <!-- Liga e desliga os comentários do Mestre (a escolha fica salva) -->
+                <button id="botaoComentarios" type="button">Comentários do Mestre: ligados</button>
                 <button id="botaoJogarDaqui" type="button">Jogar a partir daqui</button>
                 <button id="botaoSairRevisao" type="button">Sair da revisão</button>
             </div>
@@ -134,14 +146,16 @@
     </div>
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->
-    <script src="js/regras.js?v=20261217n"></script>
-    <script src="js/sgf.js?v=20261217n"></script>
-    <script src="js/pixelart.js?v=20261217n"></script>
-    <script src="js/sons.js?v=20261217n"></script>
-    <script src="js/tela.js?v=20261217n"></script>
-    <script src="js/salvar.js?v=20261217n"></script>
-    <script src="js/revisao.js?v=20261217n"></script>
-    <script src="js/mestre.js?v=20261217n"></script>
-    <script src="js/boasvindas.js?v=20261217n"></script>
+    <script src="js/regras.js?v=20261217q"></script>
+    <script src="js/sgf.js?v=20261217q"></script>
+    <script src="js/pixelart.js?v=20261217q"></script>
+    <script src="js/sons.js?v=20261217q"></script>
+    <script src="js/tela.js?v=20261217q"></script>
+    <script src="js/salvar.js?v=20261217q"></script>
+    <script src="js/revisao.js?v=20261217q"></script>
+    <script src="js/mestre.js?v=20261217q"></script>
+    <script src="js/boasvindas.js?v=20261217q"></script>
+    <script src="js/analise.js?v=20261217q"></script>
+    <script src="js/dica.js?v=20261217q"></script>
 </body>
 </html>

@@ -545,3 +545,33 @@ canvas.mestre {
 #cenaBoasVindas {
     margin-top: 0;
 }
+
+/* Mestre no canto da partida (js/dica.js): fica por cima de tudo, no
+   canto de cima à direita (ao lado do título, onde não há botões), sem
+   empurrar o tabuleiro. O balão é estreito para caber ao lado do
+   tabuleiro em janelas de notebook. */
+#mestreCanto {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    z-index: 5;
+    margin: 0;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+#balaoCanto {
+    width: 250px;
+    min-width: 0;
+    max-width: calc(100vw - 130px);
+    padding: 8px 12px 2px 12px;
+}
+
+#balaoCanto .textoBalao {
+    font-size: 21px;
+}
+
+/* Rabicho na altura do rosto do Mestre */
+#balaoCanto::before {
+    top: 22px;
+}
