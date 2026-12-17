@@ -142,6 +142,13 @@ function tocPedra(atraso = 0) {
 // Cada som do jogo. As notas usam frequências da escala de dó
 // (523 Hz = dó, 659 = mi, 784 = sol, 1047 = dó agudo).
 const SONS = {
+    // Início de partida (nova ou continuada): escadinha suave subindo
+    // e um "plim" no fim, como a abertura de um jogo antigo.
+    inicio: () => {
+        [392, 523, 659].forEach((freq, i) => nota({ freq, atraso: i * 0.08, duracao: 0.08, tipo: "triangle", volume: 0.4 }));
+        nota({ freq: 784, atraso: 0.24, duracao: 0.3, tipo: "triangle", volume: 0.4 });
+        nota({ freq: 1568, atraso: 0.24, duracao: 0.15, volume: 0.08 });
+    },
     // Pedra colocada.
     pedra: () => tocPedra(),
     // Captura: o toc da pedra e uma escadinha subindo.

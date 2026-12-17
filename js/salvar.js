@@ -79,6 +79,7 @@ function aoContinuarPartidaSalva() {
     jogo = salvo;
     mostrarMensagem("Partida salva carregada.", "info");
     mostrarPartida();
+    tocarSom("inicio");
 }
 
 // ---------------------------------------------------------------------

@@ -507,11 +507,13 @@ function mostrarPartida() {
     atualizarTudo();
 }
 
-// Clique num dos botões de tamanho: começa uma partida nova.
+// Clique num dos botões de tamanho: começa uma partida nova (com o som
+// de início, de js/sons.js).
 function aoEscolherTamanho(evento) {
     jogo = criarJogo(Number(evento.currentTarget.dataset.tamanho));
     mostrarMensagem("");
     mostrarPartida();
+    tocarSom("inicio");
 }
 
 // Espaço que sobra para o tabuleiro na janela, em pixels da página.
