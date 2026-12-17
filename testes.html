@@ -18,6 +18,7 @@
     <!-- Os testes usam só as regras, nunca a tela -->
     <script src="js/regras.js"></script>
     <script src="js/sgf.js"></script>
+    <script src="js/sons.js"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1013,6 +1014,95 @@
             passar(jogo);
             passar(jogo);
             igual(temJogadaPermitida(jogo), false, "partida encerrada");
+        });
+
+        // ---------------------------------------------------------------
+        // Etapa 11: qual som toca em cada ação (js/sons.js) e o mudo salvo
+        // ---------------------------------------------------------------
+
+        // Faz a ação e devolve o nome do som que tocaria, como tela.js faz.
+        const somDe = (jogo, acao) => {
+            const antes = resumoParaSom(jogo);
+            const motivo = acao();
+            return somDaAcao(antes, resumoParaSom(jogo), motivo);
+        };
+
+        teste("Som: pedra colocada", () => {
+            const jogo = criarJogo(9);
+            igual(somDe(jogo, () => jogar(jogo, 4, 4)), "pedra", "jogada comum");
+        });
+
+        teste("Som: captura", () => {
+            const jogo = criarJogo(9);
+            jogar(jogo, 0, 1);   // preto
+            jogar(jogo, 0, 0);   // branco no canto
+            igual(somDe(jogo, () => jogar(jogo, 1, 0)), "captura", "preto fecha o canto");
+        });
+
+        teste("Som: jogada proibida (pedra em cima de pedra, suicídio, ko)", () => {
+            const jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            igual(somDe(jogo, () => jogar(jogo, 4, 4)), "proibida", "em cima de outra pedra");
+            const suicidio = montarPosicao([
+                ".X.......",
+                "X........",
+                ".........",
+                ".........",
+                ".........",
+                ".........",
+                ".........",
+                ".........",
+                "........."
+            ], BRANCO);
+            igual(somDe(suicidio, () => jogar(suicidio, 0, 0)), "proibida", "suicídio no canto");
+        });
+
+        teste("Som: passe e fim de jogo com dois passes", () => {
+            const jogo = criarJogo(9);
+            igual(somDe(jogo, () => passar(jogo)), "passe", "primeiro passe");
+            igual(somDe(jogo, () => passar(jogo)), "fim", "segundo passe encerra");
+        });
+
+        teste("Som: resultado final na contagem aceita e na desistência", () => {
+            const jogo = criarJogo(9);
+            passar(jogo);
+            passar(jogo);
+            igual(somDe(jogo, () => concordar(jogo, PRETO)), "marcar", "só um concordou");
+            igual(somDe(jogo, () => concordar(jogo, BRANCO)), "vitoria", "os dois concordaram");
+            const outro = criarJogo(9);
+            igual(somDe(outro, () => desistir(outro, PRETO)), "vitoria", "desistência");
+        });
+
+        teste("Som: desfazer e marcar grupo morto", () => {
+            const jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            igual(somDe(jogo, () => desfazer(jogo)), "desfazer", "desfazer a jogada");
+            jogar(jogo, 4, 4);
+            passar(jogo);
+            passar(jogo);
+            igual(somDe(jogo, () => marcarGrupoMorto(jogo, 4, 4)), "marcar", "marcar grupo morto");
+        });
+
+        teste("Mudo: a escolha fica salva e nenhum som toca", () => {
+            // Guarda o que estava salvo para devolver no fim do teste.
+            const salvoAntes = localStorage.getItem(CHAVE_MUDO);
+            const mudoAntes = mudo;
+            try {
+                definirMudo(true);
+                igual(lerMudo(), true, "mudo ligado salvo");
+                const contextoAntes = contextoAudio;
+                tocarSom("pedra");
+                igual(contextoAudio, contextoAntes, "no mudo, o áudio nem é preparado");
+                definirMudo(false);
+                igual(lerMudo(), false, "mudo desligado salvo");
+            } finally {
+                mudo = mudoAntes;
+                if (salvoAntes === null) {
+                    localStorage.removeItem(CHAVE_MUDO);
+                } else {
+                    localStorage.setItem(CHAVE_MUDO, salvoAntes);
+                }
+            }
         });
 
         // Resumo no topo da página.

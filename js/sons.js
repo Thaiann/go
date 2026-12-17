@@ -1,0 +1,236 @@
+// =====================================================================
+// sons.js - Sons curtos estilo 8 bits, gerados por código com a Web
+// Audio API (sem arquivos de áudio), e o botão de mudo.
+// Não sabe nada das regras: tela.js diz qual som tocar. A escolha do som
+// a partir do que mudou no jogo (somDaAcao) fica aqui, sem depender da
+// página, para os testes poderem usá-la.
+// =====================================================================
+
+// Gaveta do localStorage onde fica a escolha do mudo.
+const CHAVE_MUDO = "jogoDeGo.mudo";
+
+// Volume geral (0 a 1). Ondas quadradas são fortes: fica baixo.
+const VOLUME_GERAL = 0.25;
+
+// Contexto de áudio, criado só no primeiro som: os navegadores só deixam
+// tocar depois de um clique do jogador. null se o navegador não tiver Web Audio.
+let contextoAudio = null;
+let saidaAudio = null;
+
+// Liga ou desliga todos os sons (lido do localStorage ao carregar).
+let mudo = lerMudo();
+
+// ---------------------------------------------------------------------
+// Qual som tocar
+// ---------------------------------------------------------------------
+
+// Resumo do jogo com só o que importa para escolher o som. tela.js tira
+// um resumo antes e outro depois de cada ação e compara os dois.
+function resumoParaSom(jogo) {
+    return {
+        lances: jogo.lances.length,
+        ultimoFoiPasse: jogo.lances.at(-1)?.passe === true,
+        capturas: jogo.capturas[PRETO] + jogo.capturas[BRANCO],
+        fim: jogo.fim,
+        motivoFim: jogo.motivoFim,
+        contagemConfirmada: jogo.contagemConfirmada
+    };
+}
+
+// Escolhe o som de uma ação comparando o jogo antes e depois dela.
+// "motivo" é o que a ação devolveu: "" quando deu certo, ou o motivo de
+// ela ser proibida. Devolve o nome do som (uma chave de SONS).
+function somDaAcao(antes, depois, motivo) {
+    if (motivo !== "") {
+        return "proibida";
+    }
+    const venceu = (depois.contagemConfirmada && !antes.contagemConfirmada) ||
+        (depois.motivoFim === "desistencia" && antes.motivoFim !== "desistencia");
+    if (venceu) {
+        return "vitoria";
+    }
+    if (depois.fim && !antes.fim) {
+        return "fim"; // dois passes seguidos: hora de contar
+    }
+    if (depois.lances < antes.lances) {
+        return "desfazer";
+    }
+    if (depois.lances > antes.lances) {
+        if (depois.capturas > antes.capturas) {
+            return "captura";
+        }
+        return depois.ultimoFoiPasse ? "passe" : "pedra";
+    }
+    // Marcar ou desmarcar grupos mortos, concordar, continuar jogando.
+    return "marcar";
+}
+
+// ---------------------------------------------------------------------
+// Síntese dos sons
+// ---------------------------------------------------------------------
+
+// Cria o contexto de áudio na primeira vez. Devolve false se o
+// navegador não tiver Web Audio.
+function prepararAudio() {
+    if (contextoAudio === null) {
+        const Contexto = window.AudioContext ?? window.webkitAudioContext;
+        if (!Contexto) {
+            return false;
+        }
+        contextoAudio = new Contexto();
+        saidaAudio = contextoAudio.createGain();
+        saidaAudio.gain.value = VOLUME_GERAL;
+        saidaAudio.connect(contextoAudio.destination);
+    }
+    // Alguns navegadores começam o contexto "suspenso" até um clique.
+    if (contextoAudio.state === "suspended") {
+        contextoAudio.resume();
+    }
+    return true;
+}
+
+// Envelope de volume: começa em "volume" e some até quase zero em
+// "duracao" segundos (o "plim" curto dos jogos antigos).
+function envelope(inicio, duracao, volume) {
+    const ganho = contextoAudio.createGain();
+    ganho.gain.setValueAtTime(volume, inicio);
+    ganho.gain.exponentialRampToValueAtTime(0.001, inicio + duracao);
+    ganho.connect(saidaAudio);
+    return ganho;
+}
+
+// Uma nota: onda "tipo" (square = quadrada, a cara do 8 bits; triangle =
+// mais suave) na frequência "freq" (Hz), começando "atraso" segundos
+// depois de agora. Com "freqFinal", a nota escorrega até essa frequência.
+function nota({ freq, atraso = 0, duracao = 0.08, tipo = "square", volume = 0.3, freqFinal }) {
+    const inicio = contextoAudio.currentTime + atraso;
+    const oscilador = contextoAudio.createOscillator();
+    oscilador.type = tipo;
+    oscilador.frequency.setValueAtTime(freq, inicio);
+    if (freqFinal) {
+        oscilador.frequency.exponentialRampToValueAtTime(freqFinal, inicio + duracao);
+    }
+    oscilador.connect(envelope(inicio, duracao, volume));
+    oscilador.start(inicio);
+    oscilador.stop(inicio + duracao + 0.02);
+}
+
+// Um chiado curto (ruído filtrado): o "toc" da pedra batendo na madeira.
+function ruido({ atraso = 0, duracao = 0.03, volume = 0.5, freq = 1800 }) {
+    const inicio = contextoAudio.currentTime + atraso;
+    const amostras = Math.ceil(contextoAudio.sampleRate * duracao);
+    const buffer = contextoAudio.createBuffer(1, amostras, contextoAudio.sampleRate);
+    const dados = buffer.getChannelData(0);
+    for (let i = 0; i < amostras; i++) {
+        dados[i] = Math.random() * 2 - 1;
+    }
+    const fonte = contextoAudio.createBufferSource();
+    fonte.buffer = buffer;
+    const filtro = contextoAudio.createBiquadFilter();
+    filtro.type = "bandpass";
+    filtro.frequency.value = freq;
+    fonte.connect(filtro).connect(envelope(inicio, duracao, volume));
+    fonte.start(inicio);
+}
+
+// O "toc" da pedra: chiado curto mais uma nota grave que cai.
+function tocPedra(atraso = 0) {
+    ruido({ atraso });
+    nota({ freq: 320, freqFinal: 140, atraso, duracao: 0.06, volume: 0.25 });
+}
+
+// Cada som do jogo. As notas usam frequências da escala de dó
+// (523 Hz = dó, 659 = mi, 784 = sol, 1047 = dó agudo).
+const SONS = {
+    // Pedra colocada.
+    pedra: () => tocPedra(),
+    // Captura: o toc da pedra e uma escadinha subindo.
+    captura: () => {
+        tocPedra();
+        [659, 880, 1319].forEach((freq, i) => nota({ freq, atraso: 0.05 + i * 0.06, duracao: 0.07, volume: 0.2 }));
+    },
+    // Jogada proibida: dois "buh" graves.
+    proibida: () => {
+        nota({ freq: 196, duracao: 0.1, volume: 0.3 });
+        nota({ freq: 147, atraso: 0.12, duracao: 0.18, volume: 0.3 });
+    },
+    // Passar a vez: duas notas suaves descendo.
+    passe: () => {
+        nota({ freq: 523, duracao: 0.08, tipo: "triangle", volume: 0.4 });
+        nota({ freq: 392, atraso: 0.09, duracao: 0.12, tipo: "triangle", volume: 0.4 });
+    },
+    // Fim dos lances (dois passes): "dim-dom" para começar a contagem.
+    fim: () => {
+        nota({ freq: 784, duracao: 0.2, tipo: "triangle", volume: 0.45 });
+        nota({ freq: 523, atraso: 0.2, duracao: 0.4, tipo: "triangle", volume: 0.45 });
+    },
+    // Resultado final (contagem aceita ou desistência): fanfarra.
+    vitoria: () => {
+        [523, 659, 784].forEach((freq, i) => nota({ freq, atraso: i * 0.1, duracao: 0.09, volume: 0.22 }));
+        nota({ freq: 1047, atraso: 0.3, duracao: 0.45, volume: 0.22 });
+        nota({ freq: 262, atraso: 0.3, duracao: 0.45, tipo: "triangle", volume: 0.45 });
+    },
+    // Desfazer: uma nota escorregando para baixo, como "voltar a fita".
+    desfazer: () => nota({ freq: 660, freqFinal: 220, duracao: 0.1, volume: 0.18 }),
+    // Marcar grupo morto, concordar, continuar: um tique curtinho.
+    marcar: () => nota({ freq: 1047, duracao: 0.04, volume: 0.15 })
+};
+
+// Toca o som "nome" (uma chave de SONS), a não ser que esteja no mudo.
+// Se o navegador não tiver Web Audio, fica em silêncio sem dar erro.
+function tocarSom(nome) {
+    if (mudo || !SONS[nome]) {
+        return;
+    }
+    try {
+        if (prepararAudio()) {
+            SONS[nome]();
+        }
+    } catch {
+        // Som é enfeite: se algo falhar, o jogo segue sem ele.
+    }
+}
+
+// ---------------------------------------------------------------------
+// Mudo
+// ---------------------------------------------------------------------
+
+// Lê a escolha do mudo salva (false se não houver ou se o localStorage
+// estiver bloqueado).
+function lerMudo() {
+    try {
+        return localStorage.getItem(CHAVE_MUDO) === "sim";
+    } catch {
+        return false;
+    }
+}
+
+// Liga ou desliga o mudo e guarda a escolha.
+function definirMudo(valor) {
+    mudo = valor;
+    try {
+        localStorage.setItem(CHAVE_MUDO, valor ? "sim" : "nao");
+    } catch {
+        // Sem localStorage: vale só até fechar a página.
+    }
+    mostrarBotaoSom();
+}
+
+// Atualiza o texto do botão de som (se a página tiver um).
+function mostrarBotaoSom() {
+    const botao = document.getElementById("botaoSom");
+    if (botao) {
+        botao.textContent = mudo ? "Som: desligado" : "Som: ligado";
+    }
+}
+
+// Botão de som: alterna o mudo. Ao ligar, toca um tique para confirmar.
+function aoAlternarSom() {
+    definirMudo(!mudo);
+    tocarSom("marcar");
+}
+
+window.addEventListener("load", () => {
+    document.getElementById("botaoSom")?.addEventListener("click", aoAlternarSom);
+    mostrarBotaoSom();
+});

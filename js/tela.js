@@ -1,6 +1,6 @@
 // =====================================================================
 // tela.js - Desenho do tabuleiro e cliques do mouse.
-// Usa as funções de regras.js e pixelart.js, que precisam ser carregados antes,
+// Usa as funções de regras.js, pixelart.js e sons.js, que precisam ser carregados antes,
 // e as de salvar.js (salvar a partida) e revisao.js (revisão de lances),
 // carregados logo depois.
 //
@@ -347,28 +347,38 @@ function textoDoAcordo() {
     return `Preto: ${situacao(PRETO)}. Branco: ${situacao(BRANCO)}.`;
 }
 
+// Faz uma ação da partida e toca o som dela: compara o jogo antes e
+// depois (somDaAcao fica em js/sons.js). "acao" devolve "" quando deu
+// certo, ou o motivo de não poder. Devolve o mesmo que a ação.
+function comSom(acao) {
+    const antes = resumoParaSom(jogo);
+    const motivo = acao();
+    tocarSom(somDaAcao(antes, resumoParaSom(jogo), motivo));
+    return motivo;
+}
+
 // Botões "Preto concorda" e "Branco concorda".
 function aoConcordar(cor) {
-    mostrarMensagem(concordar(jogo, cor));
+    mostrarMensagem(comSom(() => concordar(jogo, cor)));
     atualizarTudo();
 }
 
 // Botão "Desfazer": volta a última jogada ou passe.
 function aoDesfazer() {
-    mostrarResultadoDaAcao(desfazer(jogo), "Jogada desfeita.");
+    mostrarResultadoDaAcao(comSom(() => desfazer(jogo)), "Jogada desfeita.");
     atualizarTudo();
 }
 
 // Botão "Continuar jogando": apaga as marcações e volta à partida.
 function aoContinuar() {
-    mostrarResultadoDaAcao(continuarJogando(jogo), "Partida retomada para resolver a dúvida no tabuleiro.");
+    mostrarResultadoDaAcao(comSom(() => continuarJogando(jogo)), "Partida retomada para resolver a dúvida no tabuleiro.");
     atualizarTudo();
 }
 
 // Botão "Passar a vez".
 function aoPassar() {
     const quemPassou = jogo.vez;
-    mostrarResultadoDaAcao(passar(jogo), nomeDaCor(quemPassou) + " passou a vez.");
+    mostrarResultadoDaAcao(comSom(() => passar(jogo)), nomeDaCor(quemPassou) + " passou a vez.");
     atualizarTudo();
 }
 
@@ -379,7 +389,7 @@ function aoDesistir() {
     if (!window.confirm(nomeDaCor(cor) + ", quer mesmo desistir?")) {
         return;
     }
-    mostrarMensagem(desistir(jogo, cor));
+    mostrarMensagem(comSom(() => desistir(jogo, cor)));
     atualizarTudo();
 }
 
@@ -398,9 +408,10 @@ function aoClicar(evento) {
 
     // Na contagem, o clique marca ou desmarca grupos mortos.
     // No resto do tempo, o clique é uma jogada.
-    const motivo = emContagem(jogo)
-        ? marcarGrupoMorto(jogo, ponto.linha, ponto.coluna)
-        : jogar(jogo, ponto.linha, ponto.coluna);
+    const { linha, coluna } = ponto;
+    const motivo = comSom(() => emContagem(jogo)
+        ? marcarGrupoMorto(jogo, linha, coluna)
+        : jogar(jogo, linha, coluna));
     mostrarMensagem(motivo);
     atualizarTudo();
 }
