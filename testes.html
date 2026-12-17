@@ -16,9 +16,12 @@
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261217d"></script>
-    <script src="js/sgf.js?v=20261217d"></script>
-    <script src="js/sons.js?v=20261217d"></script>
+    <script src="js/regras.js?v=20261217j"></script>
+    <script src="js/sgf.js?v=20261217j"></script>
+    <script src="js/sons.js?v=20261217j"></script>
+    <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
+    <script src="js/pixelart.js?v=20261217j"></script>
+    <script src="js/mestre.js?v=20261217j"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1123,6 +1126,77 @@
                     localStorage.setItem(CHAVE_MUDO, salvoAntes);
                 }
             }
+        });
+
+        // ---------------------------------------------------------------
+        // Etapa 12: o Mestre e o balão de fala
+        // ---------------------------------------------------------------
+        teste("Balão: o texto aparece letra por letra", () => {
+            const conversa = criarConversa(["Olá!"]);
+            igual(textoVisivel(conversa), "", "começa vazio");
+            igual(escreverLetra(conversa), "O", "primeira letra");
+            escreverLetra(conversa);
+            igual(textoVisivel(conversa), "Ol", "duas letras");
+            igual(falaCompleta(conversa), false, "ainda não completa");
+            escreverLetra(conversa);
+            escreverLetra(conversa);
+            igual(falaCompleta(conversa), true, "completa depois de 4 letras");
+            igual(escreverLetra(conversa), "", "fala completa não ganha mais letras");
+        });
+
+        teste("Balão: Continuar completa a fala, depois passa para a próxima e termina na última", () => {
+            const conversa = criarConversa(["Primeira fala", { texto: "Segunda", expressao: "feliz" }]);
+            escreverLetra(conversa);
+            continuarConversa(conversa);
+            igual(textoVisivel(conversa), "Primeira fala", "completou a fala de uma vez");
+            igual(conversa.indice, 0, "continua na primeira fala");
+            continuarConversa(conversa);
+            igual(conversa.indice, 1, "passou para a segunda");
+            igual(textoVisivel(conversa), "", "segunda começa vazia");
+            igual(falaAtual(conversa).expressao, "feliz", "fala com expressão do Mestre");
+            igual(ehUltimaFala(conversa), true, "é a última");
+            continuarConversa(conversa);
+            igual(conversa.terminou, false, "primeiro completa a última fala");
+            continuarConversa(conversa);
+            igual(conversa.terminou, true, "depois da última, termina");
+            igual(textoVisivel(conversa), "", "conversa terminada não mostra texto");
+        });
+
+        teste("Balão: Pular termina a conversa na hora; conversa sem falas já nasce terminada", () => {
+            const conversa = criarConversa(["Uma", "Duas", "Três"]);
+            pularConversa(conversa);
+            igual(conversa.terminou, true, "pulou");
+            continuarConversa(conversa);
+            igual(conversa.terminou, true, "continuar depois de pular não faz nada");
+            igual(criarConversa([]).terminou, true, "sem falas");
+        });
+
+        teste("Mestre: todas as poses e expressões têm o mesmo tamanho e só cores conhecidas", () => {
+            for (const pose of Object.keys(POSES)) {
+                for (const expressao of Object.keys(EXPRESSOES)) {
+                    for (const extra of [{}, { piscando: true }, { falando: true }, { barba: true }]) {
+                        const grade = gradeDoMestre({ pose, expressao, ...extra });
+                        const nome = `${pose}/${expressao}/${JSON.stringify(extra)}`;
+                        igual(grade.length, MESTRE_ALTURA, `${nome}: altura`);
+                        for (const linha of grade) {
+                            igual(linha.length, MESTRE_LARGURA, `${nome}: largura`);
+                            for (const letra of linha) {
+                                igual(letra === "." || letra in COR_MESTRE, true, `${nome}: cor "${letra}"`);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        teste("Mestre: piscando fecha os olhos e falando abre a boca", () => {
+            const parado = gradeDoMestre();
+            const piscando = gradeDoMestre({ piscando: true });
+            const falando = gradeDoMestre({ falando: true });
+            igual(parado[11][11], "k", "olho aberto");
+            igual(piscando[11][11], "p", "olho fechado mostra a pele");
+            igual(parado[16][15], "w", "boca fechada (barba)");
+            igual(falando[16][15], "m", "boca aberta");
         });
 
         // Resumo no topo da página.

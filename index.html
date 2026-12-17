@@ -7,14 +7,21 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261217d">
-    <link rel="stylesheet" href="css/estilo.css?v=20261217d">
+    <link rel="stylesheet" href="css/fontes.css?v=20261217j">
+    <link rel="stylesheet" href="css/estilo.css?v=20261217j">
 </head>
 <body>
     <h1>Jogo de Go</h1>
 
     <!-- Tela "Novo jogo": escolha do tamanho do tabuleiro -->
     <div id="telaNovoJogo">
+        <!-- O Mestre dá as boas-vindas (js/boasvindas.js). Na primeira
+             visita a conversa abre sozinha; depois, pelo botão. -->
+        <div class="cenaMestre" id="cenaBoasVindas">
+            <canvas id="mestreInicio" aria-hidden="true"></canvas>
+            <div id="balaoInicio"></div>
+            <button id="botaoFalarMestre" type="button" hidden>Falar com o Mestre</button>
+        </div>
         <h2>Novo jogo</h2>
         <!-- Só aparece quando há uma partida salva de outra visita -->
         <div id="avisoPartidaSalva" hidden>
@@ -127,12 +134,14 @@
     </div>
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->
-    <script src="js/regras.js?v=20261217d"></script>
-    <script src="js/sgf.js?v=20261217d"></script>
-    <script src="js/pixelart.js?v=20261217d"></script>
-    <script src="js/sons.js?v=20261217d"></script>
-    <script src="js/tela.js?v=20261217d"></script>
-    <script src="js/salvar.js?v=20261217d"></script>
-    <script src="js/revisao.js?v=20261217d"></script>
+    <script src="js/regras.js?v=20261217j"></script>
+    <script src="js/sgf.js?v=20261217j"></script>
+    <script src="js/pixelart.js?v=20261217j"></script>
+    <script src="js/sons.js?v=20261217j"></script>
+    <script src="js/tela.js?v=20261217j"></script>
+    <script src="js/salvar.js?v=20261217j"></script>
+    <script src="js/revisao.js?v=20261217j"></script>
+    <script src="js/mestre.js?v=20261217j"></script>
+    <script src="js/boasvindas.js?v=20261217j"></script>
 </body>
 </html>

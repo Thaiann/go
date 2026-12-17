@@ -180,7 +180,10 @@ const SONS = {
     // Desfazer: uma nota escorregando para baixo, como "voltar a fita".
     desfazer: () => nota({ freq: 660, freqFinal: 220, duracao: 0.1, volume: 0.18 }),
     // Marcar grupo morto, concordar, continuar: um tique curtinho.
-    marcar: () => nota({ freq: 1047, duracao: 0.04, volume: 0.15 })
+    marcar: () => nota({ freq: 1047, duracao: 0.04, volume: 0.15 }),
+    // Letra aparecendo no balão do Mestre: "blip" bem curto e baixo, com
+    // a altura variando um pouco (parece uma voz).
+    letra: () => nota({ freq: 520 + Math.random() * 160, duracao: 0.03, volume: 0.07 })
 };
 
 // Toca o som "nome" (uma chave de SONS), a não ser que esteja no mudo.

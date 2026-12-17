@@ -7,8 +7,8 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261217d">
-    <link rel="stylesheet" href="css/estilo.css?v=20261217d">
+    <link rel="stylesheet" href="css/fontes.css?v=20261217j">
+    <link rel="stylesheet" href="css/estilo.css?v=20261217j">
 </head>
 <body>
     <div class="paginaRegras">
@@ -38,6 +38,11 @@
         <h2 id="objetivo">1. O objetivo</h2>
         <p>Go é um jogo para duas pessoas: uma joga com as pedras <strong>pretas</strong> e a outra com as <strong>brancas</strong>. O objetivo é <strong>cercar mais área do tabuleiro</strong> do que o adversário.</p>
         <p>No fim, cada jogador ganha pontos pelas pedras que tem no tabuleiro e pelos espaços vazios que cercou sozinho. Quem tiver mais pontos vence. Capturar pedras ajuda, porque abre espaço, mas o que decide é a área.</p>
+        <!-- Falas do Mestre: js/mestre.js desenha o Mestre ao lado do balão
+             (pose e expressão nos atributos data-pose e data-expressao). -->
+        <div class="falaMestre" data-expressao="feliz">
+            <p>Eu sou o Mestre e vou mostrar cada regra com exemplos no tabuleiro. Com calma, tudo fica simples.</p>
+        </div>
 
         <!-- ============================================================ -->
         <h2 id="resumo">2. Resumo rápido</h2>
@@ -74,6 +79,9 @@
         <!-- ============================================================ -->
         <h2 id="liberdades">5. Liberdades</h2>
         <p>As <strong>liberdades</strong> de uma pedra são os cruzamentos vazios logo ao lado dela: em cima, embaixo, à esquerda e à direita. <strong>Diagonal não conta.</strong> Liberdade é o "ar" da pedra: sem nenhuma, ela é capturada.</p>
+        <div class="falaMestre" data-pose="apontando">
+            <p>Veja os quadradinhos verdes: são o ar de cada pedra. Repare que no canto ela respira bem menos.</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama="...../..+../.+X+./..+../....."></canvas>
@@ -93,6 +101,9 @@
         <!-- ============================================================ -->
         <h2 id="grupos">6. Grupos</h2>
         <p>Pedras da <strong>mesma cor</strong> encostadas na horizontal ou na vertical formam um <strong>grupo</strong>. O grupo funciona como uma peça só: <strong>divide as liberdades</strong> e, se for capturado, sai inteiro.</p>
+        <div class="falaMestre" data-pose="explicando">
+            <p>Pedras encostadas viram um time só. Na diagonal, não: cada uma fica por conta própria.</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama="...../.++../+XX+./.++../....."></canvas>
@@ -107,6 +118,9 @@
         <!-- ============================================================ -->
         <h2 id="captura">7. Captura</h2>
         <p>Quando uma jogada tira a <strong>última liberdade</strong> de uma pedra ou de um grupo do adversário, essas pedras são <strong>capturadas</strong>: saem do tabuleiro na hora. O placar de capturas mostra quantas cada um já tirou.</p>
+        <div class="falaMestre" data-pose="apontando" data-expressao="feliz">
+            <p>Tirou o último ar? As pedras saem do tabuleiro. Este é o primeiro truque que todo aluno aprende!</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama="...../..X../.XO!./..X../....."></canvas>
@@ -127,6 +141,9 @@
         <h2 id="suicidio">8. Suicídio é proibido</h2>
         <p>Não pode jogar num ponto onde a sua própria pedra (ou o grupo dela) ficaria <strong>sem nenhuma liberdade</strong>. O jogo recusa essa jogada.</p>
         <p><strong>Exceção:</strong> se a jogada <strong>captura</strong> pedras do adversário, ela vale. As pedras capturadas saem primeiro, e a sua pedra ganha liberdade no lugar delas.</p>
+        <div class="falaMestre" data-pose="explicando" data-expressao="preocupado">
+            <p>Cuidado: jogar onde a sua pedra fica sem ar não vale... a não ser que ela capture primeiro.</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama="#X.../X..../...../...../....."></canvas>
@@ -141,6 +158,9 @@
         <!-- ============================================================ -->
         <h2 id="ko">9. Ko: não pode repetir a posição</h2>
         <p>Às vezes dá para capturar uma pedra e, logo em seguida, o adversário poderia recapturar do mesmo jeito, voltando o tabuleiro exatamente para como estava. Isso poderia se repetir para sempre. A regra do <strong>ko</strong> impede: <strong>não pode fazer uma jogada que deixe o tabuleiro igual ao de antes da última jogada do adversário.</strong></p>
+        <div class="falaMestre" data-pose="apontando" data-expressao="preocupado">
+            <p>Capturou no ko? O outro não pode devolver na hora: precisa jogar em outro lugar antes.</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama=".XO../XO!O./.XO../...../....."></canvas>
@@ -157,6 +177,9 @@
         <h2 id="olhos">10. Olhos: como um grupo fica vivo</h2>
         <p>Isto não é uma regra a mais: é uma consequência das regras de captura e de suicídio, e é a ideia mais importante para entender o fim da partida.</p>
         <p>Um <strong>olho</strong> é um espaço vazio cercado só pelas suas pedras. O adversário não consegue jogar dentro de um olho, porque seria suicídio, a não ser que essa jogada capture o grupo.</p>
+        <div class="falaMestre" data-pose="explicando" data-expressao="feliz">
+            <p>Guarde bem este segredo: dois olhos, grupo vivo para sempre. Um olho só não salva ninguém.</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama=".X.X./XXXX./...../...../....."></canvas>
@@ -187,6 +210,9 @@
             <li><strong>Os dois precisam concordar</strong> (botões "Preto concorda" e "Branco concorda"). Se alguém mudar uma marcação, os acordos se apagam.</li>
             <li>Se não chegarem a um acordo, cliquem em <strong>"Continuar jogando"</strong>: a partida volta, e a dúvida se resolve no tabuleiro, capturando de verdade. É assim que as regras oficiais resolvem discordâncias.</li>
         </ol>
+        <div class="falaMestre" data-pose="apontando">
+            <p>Pedras presas, sem saída, já estão mortas. Os dois jogadores marcam juntos e precisam concordar.</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama="oX.Ow/bX.Ow/bX.Ow/bX.Ow/bX.Ow"></canvas>
@@ -204,6 +230,9 @@
             <li>o branco ganha <strong>7,5 pontos de komi</strong>, para compensar o preto ter começado. O meio ponto faz com que nunca dê empate;</li>
             <li>as <strong>capturas não entram na conta</strong>: elas já ajudaram abrindo espaço no tabuleiro.</li>
         </ul>
+        <div class="falaMestre" data-pose="apontando" data-expressao="feliz">
+            <p>Conte as pedras e os espaços cercados. E o meio ponto do komi garante que sempre há um vencedor.</p>
+        </div>
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama="bX.Ow/bX.Ow/bX.Ow/bX.Ow/bX.Ow"></canvas>
@@ -222,7 +251,8 @@
         <p class="voltar"><a class="botaoLink" href="index.html">Voltar para o jogo</a></p>
     </div>
 
-    <script src="js/pixelart.js?v=20261217d"></script>
-    <script src="js/diagramas.js?v=20261217d"></script>
+    <script src="js/pixelart.js?v=20261217j"></script>
+    <script src="js/diagramas.js?v=20261217j"></script>
+    <script src="js/mestre.js?v=20261217j"></script>
 </body>
 </html>
