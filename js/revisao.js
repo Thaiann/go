@@ -174,14 +174,18 @@ function abrirRevisaoDeTexto(texto) {
 // navegador, que alguns navegadores bloqueiam)
 // ---------------------------------------------------------------------
 
+// O que fazer quando o jogador clicar em "Sim" (null = caixa fechada).
 var acaoAoConfirmar = null;
 
+// Abre a caixa com a pergunta "texto". Se o jogador clicar em "Sim",
+// a função "aoSim" é chamada; em "Não" (ou Esc), nada acontece.
 function pedirConfirmacao(texto, aoSim) {
     acaoAoConfirmar = aoSim;
     document.getElementById("textoConfirmar").textContent = texto;
     document.getElementById("painelConfirmar").hidden = false;
 }
 
+// Fecha a caixa de confirmação sem fazer nada.
 function fecharConfirmacao() {
     acaoAoConfirmar = null;
     document.getElementById("painelConfirmar").hidden = true;

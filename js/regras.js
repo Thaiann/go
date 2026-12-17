@@ -676,6 +676,12 @@ function continuarJogando(jogo) {
     return "";
 }
 
+// ---------------------------------------------------------------------
+// Ajudantes de texto e dados do tabuleiro
+// Não desenham nada: só devolvem textos e listas que a tela, o .sgf e
+// os testes usam. Ficam aqui para os testes poderem usá-los sem a tela.
+// ---------------------------------------------------------------------
+
 // Mostra pontos com vírgula, do jeito brasileiro (7.5 vira "7,5").
 function formatarPontos(numero) {
     return String(numero).replace(".", ",");

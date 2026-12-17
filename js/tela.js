@@ -36,6 +36,9 @@ var botaoDesfazer = null;
 var botaoPretoConcorda = null;
 var botaoBrancoConcorda = null;
 var botaoContinuar = null;
+var telaNovoJogo = null;
+var areaJogo = null;
+var botaoCancelarNovoJogo = null;
 
 // Distância entre duas linhas do tabuleiro, em pixels.
 function tamanhoDaCasa() {
@@ -192,8 +195,8 @@ function textoDosPontos(pontos) {
 function mostrarVez() {
     // Na revisão de lances, os textos e botões são outros (revisao.js),
     // e a posição revisada não é salva por cima da partida.
+    mostrarPlacar();
     if (revisao !== null) {
-        textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
         mostrarBarraRevisao();
         return;
     }
@@ -202,7 +205,6 @@ function mostrarVez() {
     // (salvarPartida fica em js/salvar.js).
     salvarPartida();
 
-    textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
     botaoPretoConcorda.hidden = true;
     botaoBrancoConcorda.hidden = true;
     botaoContinuar.hidden = true;
@@ -239,6 +241,11 @@ function mostrarVez() {
     textoResultado.textContent = "";
     botaoPassar.disabled = false;
     botaoDesistir.disabled = false;
+}
+
+// Mostra o placar de pedras capturadas por cada jogador.
+function mostrarPlacar() {
+    textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
 }
 
 // Texto que diz quem já concordou com a contagem.
@@ -424,10 +431,6 @@ function iniciar() {
 // ---------------------------------------------------------------------
 // Tela "Novo jogo" e tamanho do tabuleiro na janela
 // ---------------------------------------------------------------------
-
-var telaNovoJogo = null;
-var areaJogo = null;
-var botaoCancelarNovoJogo = null;
 
 // Mostra a tela de escolha do tamanho. Se já existe uma partida,
 // aparece também o botão para voltar a ela sem perder nada.

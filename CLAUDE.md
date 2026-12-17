@@ -33,7 +33,7 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 - [x] 7b. Página de regras (`regras.html`), com botão na tela inicial e na partida. Na partida, o botão "Regras" abre só o resumo rápido num painel (`#painelResumo` no index.html). Sempre que uma regra do jogo mudar, atualize a página e esse resumo.
 - [x] 8. Salvar
 - [x] 8b. Revisão de lances (`js/revisao.js`): botão "Revisar lances" na partida (começa no lance atual) e "Revisar partida de um arquivo .sgf" na tela inicial (começa do tabuleiro vazio, como nos programas de Go). Importar .sgf fica só na tela inicial, para não atrapalhar a partida em andamento; exportar fica na partida.
-- [ ] 9. Revisão
+- [x] 9. Revisão
 - [ ] 10. Visual pixel art
 - [ ] 11. Sons
 - [ ] 12. Mestre e balão de fala
