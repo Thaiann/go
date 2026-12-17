@@ -151,9 +151,17 @@ function sairDoModoLicao() {
     esconderMestreDoCanto();
 }
 
-// O Mestre fala a explicação do exercício (de novo, se pedir).
+// O Mestre fala (de novo, se pedir) a explicação do passo em que o
+// jogador está: no 1º passo, as falas do exercício; nos outros, as do
+// passo (ou as do exercício, se o passo não tiver); com o exercício
+// concluído, o que ele disse no fim.
 function ouvirOMestre() {
-    abrirMestreDoCanto(licao.estado.exercicio.falas, "licao");
+    const { estado, falasDoFim } = licao;
+    const passo = passoAtual(estado);
+    const falas = estado.concluido
+        ? falasDoFim
+        : estado.passo > 0 && passo.falas ? passo.falas : estado.exercicio.falas;
+    abrirMestreDoCanto(falas ?? estado.exercicio.falas, "licao");
 }
 
 // Faz uma ação na lição, toca o som e mostra o que o Mestre disse.
@@ -174,6 +182,11 @@ function agirETocar(acao) {
     }
     if (falasDoMestre.length > 0) {
         abrirMestreDoCanto(falasDoMestre, "licao");
+        // Com o exercício concluído, "Ouvir o Mestre de novo" repete isto
+        // (o elogio, a explicação da conta, o fim da lição).
+        if (licao.estado.concluido) {
+            licao.falasDoFim = falasDoMestre;
+        }
     }
     atualizarTudo();
 }
