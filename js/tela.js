@@ -670,6 +670,8 @@ function ajustarTamanho() {
         canvas.width = canvas.height = LADO_ARTE * AMPLIACAO;
     }
     canvas.style.width = canvas.style.height = (canvas.width / escalaTela) + "px";
+    // O Mestre do canto se posiciona ao lado do tabuleiro (css/estilo.css).
+    document.documentElement.style.setProperty("--lado-tabuleiro", canvas.style.width);
 }
 
 // Se os textos mudaram de tamanho (por exemplo, a explicação da

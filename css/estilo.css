@@ -623,11 +623,13 @@ canvas.mestre {
    meio dele (assim não cobre o título nem o objetivo da lição), sem
    empurrar o tabuleiro. O Mestre fica na ponta e o balão ao lado dele,
    mais largo quando a janela tem espaço sobrando à esquerda do
-   tabuleiro. */
+   tabuleiro. O grupo encosta perto do tabuleiro (a 24px dele):
+   --lado-tabuleiro é a largura do tabuleiro na página, atualizada por
+   js/tela.js a cada ajuste de tamanho. */
 #mestreCanto {
     position: fixed;
     top: 40vh;
-    left: 10px;
+    right: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px);
     z-index: 5;
     margin: 0;
     gap: 14px;
@@ -639,6 +641,15 @@ canvas.mestre {
     min-width: 0;
     max-width: calc(100vw - 130px);
     padding: 8px 12px 2px 12px;
+}
+
+/* Janela estreita: não sobra espaço ao lado do tabuleiro, então o
+   Mestre volta para a borda esquerda (e o balão passa por cima). */
+@media (max-width: 1150px) {
+    #mestreCanto {
+        right: auto;
+        left: 10px;
+    }
 }
 
 #balaoCanto .textoBalao {
