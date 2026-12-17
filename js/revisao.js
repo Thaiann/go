@@ -137,6 +137,11 @@ function aoJogarDaqui() {
 function jogarDaPosicaoRevisada() {
     const n = revisao.posicao;
     const novo = refazerLances(revisao.tamanho, revisao.lances, n).jogo;
+    // Um arquivo vira partida entre dois jogadores; a partida contra o
+    // Mestre continua contra ele.
+    if (revisao.origem !== "partida") {
+        partidaDoMestre = null;
+    }
     fecharRevisao();
     jogo = novo;
     mostrarPartida(); // também salva a partida

@@ -7,8 +7,8 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261217q">
-    <link rel="stylesheet" href="css/estilo.css?v=20261217q">
+    <link rel="stylesheet" href="css/fontes.css?v=20261217s">
+    <link rel="stylesheet" href="css/estilo.css?v=20261217s">
 </head>
 <body>
     <h1>Jogo de Go</h1>
@@ -35,6 +35,11 @@
             <button class="botaoDourado" type="button" data-tamanho="13">13x13<br><small>médio</small></button>
             <button class="botaoDourado" type="button" data-tamanho="19">19x19<br><small>oficial</small></button>
         </div>
+        <!-- As lições do Mestre (tutorial) e a página com todas as regras -->
+        <p>
+            <button id="botaoLicoes" class="botaoDourado" type="button">Lições do Mestre</button>
+            <a class="botaoLink" href="regras.html">Regras do Go</a>
+        </p>
         <!-- Só aparece quando já existe uma partida, para voltar a ela -->
         <button id="botaoCancelarNovoJogo" type="button" hidden>Voltar para a partida</button>
         <!-- Abre uma partida guardada num arquivo .sgf para rever os lances -->
@@ -45,8 +50,25 @@
         <p id="mensagemNovoJogo"></p>
         <!-- Escondido: é aberto pelo botão acima para escolher o arquivo -->
         <input id="arquivoSgf" type="file" accept=".sgf" hidden>
-        <!-- Página com todas as regras explicadas -->
-        <p><a class="botaoLink" href="regras.html">Regras do Go</a></p>
+    </div>
+
+    <!-- Lista de lições do Mestre (js/telalicoes.js). Os textos das
+         lições ficam em js/licoes.js. -->
+    <div id="telaLicoes" hidden>
+        <h2>Lições do Mestre</h2>
+        <p>Cada lição tem exercícios curtos no tabuleiro 9x9. Faça na ordem ou escolha uma.</p>
+        <ol id="listaLicoes"></ol>
+        <!-- Liberada quando todas as lições estão feitas -->
+        <div id="caixaPartidaMestre" class="caixaPixel">
+            <h3>Partida contra o Mestre</h3>
+            <p id="textoPartidaMestre"></p>
+            <button class="botaoDourado" type="button" data-nivel="aprendiz">Jogar: Mestre aprendiz<br><small>mais fácil</small></button>
+            <button class="botaoDourado" type="button" data-nivel="mestre">Jogar: Mestre de verdade<br><small>mais atento</small></button>
+        </div>
+        <p>
+            <button id="botaoVoltarLicoes" type="button">Voltar</button>
+            <button id="botaoApagarProgresso" class="botaoPerigo" type="button" hidden>Apagar o progresso</button>
+        </p>
     </div>
 
     <!-- Área da partida (fica escondida enquanto a tela "Novo jogo" aparece) -->
@@ -92,6 +114,20 @@
         <div id="mestreCanto" class="cenaMestre" hidden>
             <canvas id="mestreCantoDesenho" aria-hidden="true"></canvas>
             <div id="balaoCanto"></div>
+        </div>
+
+        <!-- Barra da lição (só aparece nas lições, no lugar dos botões da
+             partida; js/telalicoes.js) -->
+        <div id="barraLicao" hidden>
+            <!-- Respostas da pergunta "quem venceu?" -->
+            <div id="opcoesLicao"></div>
+            <div>
+                <button id="botaoLicaoProximo" class="botaoDourado" type="button" hidden>Próximo exercício</button>
+                <button id="botaoLicaoPassar" type="button">Passar a vez</button>
+                <button id="botaoLicaoOuvir" type="button">Ouvir o Mestre de novo</button>
+                <button id="botaoLicaoRecomecar" type="button">Recomeçar o exercício</button>
+                <button id="botaoLicaoSair" type="button">Voltar às lições</button>
+            </div>
         </div>
 
         <!-- Barra da revisão de lances (só aparece no modo revisão) -->
@@ -146,16 +182,20 @@
     </div>
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->
-    <script src="js/regras.js?v=20261217q"></script>
-    <script src="js/sgf.js?v=20261217q"></script>
-    <script src="js/pixelart.js?v=20261217q"></script>
-    <script src="js/sons.js?v=20261217q"></script>
-    <script src="js/tela.js?v=20261217q"></script>
-    <script src="js/salvar.js?v=20261217q"></script>
-    <script src="js/revisao.js?v=20261217q"></script>
-    <script src="js/mestre.js?v=20261217q"></script>
-    <script src="js/boasvindas.js?v=20261217q"></script>
-    <script src="js/analise.js?v=20261217q"></script>
-    <script src="js/dica.js?v=20261217q"></script>
+    <script src="js/regras.js?v=20261217s"></script>
+    <script src="js/sgf.js?v=20261217s"></script>
+    <script src="js/pixelart.js?v=20261217s"></script>
+    <script src="js/sons.js?v=20261217s"></script>
+    <script src="js/tela.js?v=20261217s"></script>
+    <script src="js/salvar.js?v=20261217s"></script>
+    <script src="js/revisao.js?v=20261217s"></script>
+    <script src="js/mestre.js?v=20261217s"></script>
+    <script src="js/boasvindas.js?v=20261217s"></script>
+    <script src="js/analise.js?v=20261217s"></script>
+    <script src="js/dica.js?v=20261217s"></script>
+    <!-- Lições do Mestre: dados (editáveis), lógica e tela -->
+    <script src="js/licoes.js?v=20261217s"></script>
+    <script src="js/tutorial.js?v=20261217s"></script>
+    <script src="js/telalicoes.js?v=20261217s"></script>
 </body>
 </html>

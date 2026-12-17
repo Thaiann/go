@@ -16,6 +16,8 @@ Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as 
 - O Mestre, um velhinho sábio em pixel art (desenhado e animado por código), dá as boas-vindas na tela inicial num balão de fala com o texto aparecendo letra por letra, e comenta os exemplos da página de regras com poses e expressões diferentes. A página `mestre.html` mostra todas as poses.
 - Botão "Dica": o Mestre aparece num canto e mostra primeiro a região do tabuleiro e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio). Ele só afirma o que as regras provam, sem palpites de IA.
 - Comentários do Mestre na revisão de lances (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), com o ponto marcado no tabuleiro e um botão para ligar e desligar. No fim da partida, ele dá os parabéns a quem venceu.
+- Lições do Mestre: 6 lições com exercícios no tabuleiro (pedras e liberdades, capturar, suicídio proibido, ko, olhos e grupos vivos, passar e contar pontos). O Mestre explica, confere cada jogada com as regras de verdade e corrige os erros. O progresso fica salvo, e os textos das lições ficam num arquivo de dados separado (`js/licoes.js`), fácil de editar.
+- Partida contra o Mestre, liberada depois das lições: o jogador joga de Preto no 9x9 e o Mestre joga de Branco, em dois níveis (aprendiz e de verdade), avisando quando vê perigo nos lances. Ele joga por prioridades que as regras provam (capturar, salvar, dar atari, ocupar cantos), sem IA de rede neural.
 - Sons curtos estilo 8 bits, gerados por código (sem arquivos de áudio): início da partida, pedra colocada, captura, jogada proibida, passe, fim de jogo e resultado. Botão para desligar o som, e a escolha fica salva. Na revisão de lances, cada lance toca o seu som.
 
 ## Como rodar
@@ -35,4 +37,4 @@ As fontes pixel [Press Start 2P](https://github.com/google/fonts/tree/main/ofl/p
 
 ## Em desenvolvimento
 
-Ainda vêm por aí: lições guiadas com o Mestre e personagens para cada jogador.
+Ainda vêm por aí: personagens para cada jogador.

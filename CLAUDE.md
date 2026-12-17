@@ -40,7 +40,7 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 - [x] 11. Sons
 - [x] 12. Mestre e balão de fala (`js/mestre.js`, página de teste `mestre.html`): sprite com poses e expressões, balão com texto letra por letra, boas-vindas na tela inicial e o Mestre explicando os diagramas da página de regras.
 - [x] 12b. Dica e comentários do Mestre (`js/analise.js`, só lógica, com testes): botão "Dica" na partida (o Mestre aparece num canto; 1º clique mostra a região, 2º o ponto) e comentários do Mestre na revisão de lances, com botão para ligar/desligar. Só afirma o que consegue provar (atari, captura perdida, auto-atari, ko); sem IA de rede neural, para seguir sem frameworks e abrindo com duplo clique.
-- [ ] 13. Lições
+- [x] 13. Lições: 6 lições (dados em `js/licoes.js`, para editar os textos; lógica testada em `js/tutorial.js`; tela em `js/telalicoes.js`) e, depois de todas, a partida contra o Mestre no 9x9 (jogador de Preto, Mestre de Branco, níveis aprendiz e de verdade), que pode ser jogada de novo sempre.
 - [ ] 14. Personagens
 - [ ] 15. Compartilhar
 

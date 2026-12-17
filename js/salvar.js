@@ -77,6 +77,7 @@ function aoContinuarPartidaSalva() {
         return;
     }
     jogo = salvo;
+    partidaDoMestre = null; // a partida salva é sempre entre dois jogadores
     mostrarMensagem("Partida salva carregada.", "info");
     mostrarPartida();
     tocarSom("inicio");

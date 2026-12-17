@@ -16,14 +16,17 @@
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261217q"></script>
-    <script src="js/sgf.js?v=20261217q"></script>
-    <script src="js/sons.js?v=20261217q"></script>
+    <script src="js/regras.js?v=20261217s"></script>
+    <script src="js/sgf.js?v=20261217s"></script>
+    <script src="js/sons.js?v=20261217s"></script>
     <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
-    <script src="js/pixelart.js?v=20261217q"></script>
-    <script src="js/mestre.js?v=20261217q"></script>
+    <script src="js/pixelart.js?v=20261217s"></script>
+    <script src="js/mestre.js?v=20261217s"></script>
     <!-- O que o Mestre consegue provar: dica e comentários -->
-    <script src="js/analise.js?v=20261217q"></script>
+    <script src="js/analise.js?v=20261217s"></script>
+    <!-- Lições do Mestre (dados e lógica) e o Mestre como adversário -->
+    <script src="js/licoes.js?v=20261217s"></script>
+    <script src="js/tutorial.js?v=20261217s"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1358,6 +1361,148 @@
             mesmoPonto(regiao, { linhaMin: 5, linhaMax: 8, colunaMin: 5, colunaMax: 8 }, "canto de baixo");
             const meio = regiaoEmVolta(9, [[4, 4]]);
             igual(meio.linhaMax - meio.linhaMin + 1, 4, "4 linhas no meio");
+        });
+
+        // ---------------------------------------------------------------
+        // Etapa 13: lições do Mestre e o Mestre como adversário
+        // ---------------------------------------------------------------
+
+        // Transforma a "solucao" de um passo (licoes.js) numa ação.
+        const acaoDaSolucao = (solucao, estado) =>
+            solucao === "passe" ? { tipo: "passe" }
+            : solucao === "certa" ? { tipo: "resposta", indice: opcoesDoPlacar(estado.jogo).findIndex(({ certa }) => certa) }
+            : { tipo: "ponto", linha: solucao[0], coluna: solucao[1] };
+
+        // Começa o exercício "e" da lição de id "id".
+        const exercicioDe = (id, e) => iniciarExercicio(LICOES.find(licao => licao.id === id).exercicios[e]);
+
+        // Sorteio que sempre dá a mesma sequência (para os testes repetirem).
+        const sorteioFixo = () => {
+            let semente = 7;
+            return () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+        };
+
+        teste("Lições: são 6, com ids diferentes, e todo exercício tem solução", () => {
+            igual(LICOES.length, 6, "número de lições");
+            igual(new Set(LICOES.map(({ id }) => id)).size, 6, "ids diferentes");
+            for (const { id, exercicios } of LICOES) {
+                exercicios.forEach((exercicio, e) => {
+                    const estado = iniciarExercicio(exercicio);
+                    exercicio.passos.forEach((passo, p) => {
+                        const { certo } = agirNaLicao(estado, acaoDaSolucao(passo.solucao, estado));
+                        igual(certo, true, `${id}, exercício ${e + 1}, passo ${p + 1}`);
+                    });
+                    igual(estado.concluido, true, `${id}, exercício ${e + 1} concluído`);
+                });
+            }
+        });
+
+        teste("Lição: lance que não cumpre o objetivo é desfeito e o Mestre explica", () => {
+            const estado = exercicioDe("capturar", 0);
+            const { certo, falas } = agirNaLicao(estado, { tipo: "ponto", linha: 0, coluna: 0 });
+            igual(certo, false, "errou");
+            igual(falas.length, 1, "o Mestre fala");
+            igual(estado.jogo.tabuleiro[0][0], VAZIO, "a pedra saiu");
+            igual(estado.jogo.vez, PRETO, "continua a vez do jogador");
+            igual(estado.passo, 0, "o passo não avançou");
+        });
+
+        teste("Lição: jogada recusada pelas regras mostra o motivo", () => {
+            const { certo, motivo } = agirNaLicao(exercicioDe("liberdades", 1), { tipo: "ponto", linha: 4, coluna: 4 });
+            igual(certo, false, "errou");
+            igual(motivo, "Já tem uma pedra aí.", "motivo das regras");
+        });
+
+        teste("Lição: erro num ponto conhecido usa a fala daquele ponto", () => {
+            const { falas } = agirNaLicao(exercicioDe("olhos", 1), { tipo: "ponto", linha: 8, coluna: 1 });
+            igual(falas[0].texto.includes("dois pontos só"), true, falas[0].texto);
+        });
+
+        teste("Lição do ko: a recusa conta como acerto e o Mestre responde em outro lugar", () => {
+            const estado = exercicioDe("ko", 1);
+            const recusa = agirNaLicao(estado, { tipo: "ponto", linha: 4, coluna: 2 });
+            igual(recusa.certo, true, "viu a recusa");
+            igual(recusa.motivo.startsWith("Ko"), true, recusa.motivo);
+            igual(agirNaLicao(estado, { tipo: "ponto", linha: 7, coluna: 7 }).certo, true, "jogou em outro lugar");
+            igual(estado.jogo.tabuleiro[1][7], BRANCO, "o 7,7 estava ocupado: o Mestre jogou no próximo da lista");
+            igual(estado.jogo.vez, PRETO, "vez do jogador de novo");
+        });
+
+        teste("Lição: passar fora de hora é erro; clicar quando é hora de passar também", () => {
+            const estado = exercicioDe("liberdades", 0);
+            igual(agirNaLicao(estado, { tipo: "passe" }).certo, false, "passe fora de hora");
+            igual(estado.jogo.passesSeguidos, 0, "não passou");
+            const contagem = exercicioDe("contagem", 0);
+            igual(agirNaLicao(contagem, { tipo: "ponto", linha: 0, coluna: 0 }).certo, false, "era hora de passar");
+            igual(contagem.jogo.tabuleiro[0][0], VAZIO, "nada foi jogado");
+        });
+
+        teste("Lição da contagem: marcar um grupo vivo é erro e a marcação é desfeita", () => {
+            const estado = exercicioDe("contagem", 0);
+            agirNaLicao(estado, { tipo: "passe" });
+            igual(emContagem(estado.jogo), true, "o Mestre passou também");
+            igual(agirNaLicao(estado, { tipo: "ponto", linha: 0, coluna: 4 }).certo, false, "parede preta não está morta");
+            igual(Object.keys(estado.jogo.mortas).length, 0, "nada ficou marcado");
+            igual(agirNaLicao(estado, { tipo: "ponto", linha: 4, coluna: 1 }).certo, true, "pedra branca morta");
+        });
+
+        teste("Placar: a resposta certa é a do calcularPontos; as erradas explicam o erro", () => {
+            const estado = exercicioDe("contagem", 0);
+            agirNaLicao(estado, { tipo: "passe" });
+            agirNaLicao(estado, { tipo: "ponto", linha: 4, coluna: 1 });
+            const opcoes = opcoesDoPlacar(estado.jogo);
+            igual(opcoes.length, 3, "três respostas");
+            igual(opcoes.find(({ certa }) => certa).texto, "Preto vence por 1,5", "a certa");
+            igual(opcoes.some(({ texto }) => texto === "Preto vence por 9"), true, "esquecendo o komi");
+            const errada = agirNaLicao(estado, { tipo: "resposta", indice: opcoes.findIndex(({ certa }) => !certa) });
+            igual(errada.certo, false, "resposta errada");
+            const certa = agirNaLicao(estado, { tipo: "resposta", indice: opcoes.findIndex(({ certa }) => certa) });
+            igual(certa.falas.some(({ texto }) => texto.includes("= 45")), true, "explica a conta");
+        });
+
+        teste("Progresso: a partida contra o Mestre só é liberada com todas as lições", () => {
+            igual(todasAsLicoesFeitas([]), false, "nenhuma");
+            igual(todasAsLicoesFeitas(["liberdades", "capturar"]), false, "duas");
+            igual(todasAsLicoesFeitas(LICOES.map(({ id }) => id)), true, "todas");
+        });
+
+        teste("Mestre adversário: captura quando pode", () => {
+            const jogo = posicao(["", "", "", "....O", "...OX", "....O"], BRANCO);
+            mesmoPonto(escolherLanceDoMestre(jogo, "mestre", sorteioFixo()), [4, 5], "captura");
+        });
+
+        teste("Mestre adversário: não tapa os próprios olhos e passa quando não há o que ganhar", () => {
+            const linhas = Array(9).fill("OOOOOOOOO");
+            linhas[0] = ".OOOOOOOO";
+            linhas[8] = "OOOOOOOO.";
+            const jogo = posicao(linhas, BRANCO);
+            igual(escolherLanceDoMestre(jogo, "mestre", sorteioFixo()), null, "passa em vez de tapar o olho");
+            const comOlhos = posicao([".O.OX", "OOOOX", "XXXXX"], BRANCO);
+            const lance = escolherLanceDoMestre(comOlhos, "aprendiz", sorteioFixo());
+            igual(lance !== null && lance[0] === 0 && (lance[1] === 0 || lance[1] === 2), false, "não joga dentro do olho");
+        });
+
+        teste("Mestre contra Mestre: partida inteira sem lance proibido, até dois passes", () => {
+            for (const nivel of ["mestre", "aprendiz"]) {
+                const jogo = criarJogo(9);
+                const sortear = sorteioFixo();
+                for (let i = 0; i < 400 && !jogo.fim; i++) {
+                    const ponto = escolherLanceDoMestre(jogo, nivel, sortear);
+                    igual(ponto === null ? passar(jogo) : jogar(jogo, ...ponto), "", `${nivel}, lance ${i + 1}`);
+                }
+                igual(jogo.fim, true, `${nivel}: a partida acabou com dois passes`);
+            }
+        });
+
+        teste("Partida contra o Mestre: comenta captura e perigo, mas não lance comum", () => {
+            const antes = posicao(["OX"]);
+            const depois = JSON.parse(JSON.stringify(antes));
+            jogar(depois, 1, 0);
+            igual(comentarioNaPartida(antes, depois, { cor: PRETO, linha: 1, coluna: 0 }).texto.startsWith("Tízi"), true, "captura");
+            const calmo = criarJogo(9);
+            const depoisCalmo = JSON.parse(JSON.stringify(calmo));
+            jogar(depoisCalmo, 4, 4);
+            igual(comentarioNaPartida(calmo, depoisCalmo, { cor: PRETO, linha: 4, coluna: 4 }), null, "nada a dizer");
         });
 
         // Resumo no topo da página.

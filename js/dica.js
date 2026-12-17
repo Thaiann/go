@@ -58,6 +58,9 @@ const dicaValida = () => dicaAtual !== null && revisao === null && dicaAtual.cha
 // O que desenhar no tabuleiro: { regiao, ponto, cor } (cada um pode ser
 // null). Usado por desenharMarcasDoMestre, em tela.js.
 function marcasDoMestre() {
+    if (licao !== null) {
+        return marcasDaLicao(); // js/telalicoes.js
+    }
     if (revisao !== null) {
         return { regiao: null, ponto: comentariosLigados ? pontoDoComentario : null, cor: VAZIO };
     }
@@ -131,6 +134,12 @@ function darParabens() {
         return;
     }
     partidaComParabens = jogo;
+    // Contra o Mestre, ele fala da vitória ou da derrota do jogador.
+    if (partidaDoMestre !== null) {
+        const { vitoria, derrota } = PARTIDA_DO_MESTRE;
+        abrirMestreDoCanto(jogo.vencedor === partidaDoMestre.cor ? derrota : vitoria, "parabens");
+        return;
+    }
     const vencedor = nomeDaCor(jogo.vencedor);
     const comoFoi = jogo.motivoFim === "desistencia"
         ? `O ${nomeDaCor(outraCor(jogo.vencedor))} desistiu. Saber a hora de desistir também faz parte do Go.`

@@ -15,7 +15,8 @@ function falasDeBoasVindas() {
     return [
         { texto: "Nǐ hǎo! Seja bem-vindo. Eu sou o Mestre, o Shīfu, e vou acompanhar você no caminho do Go.", expressao: "feliz" },
         { texto: "O Go, o wéiqí, tem poucas regras: cada jogador coloca uma pedra por vez e tenta cercar mais área do tabuleiro.", pose: "explicando" },
-        { texto: "Se for sua primeira vez, comece pelo tabuleiro 9x9. É pequeno e a partida é rápida. Ficou com dúvida? É só abrir as \"Regras do Go\".", pose: "apontando" },
+        { texto: "Se for sua primeira vez, comece pelas \"Lições do Mestre\": eu ensino as regras no tabuleiro, passo a passo. Ficou com dúvida? É só abrir as \"Regras do Go\".", pose: "apontando" },
+        { texto: "Para jogar entre dois jogadores, comece pelo tabuleiro 9x9. É pequeno e a partida é rápida.", pose: "explicando" },
         ...(temPartidaSalva
             ? [{ texto: "Vejo que ficou uma partida guardada. Se quiser, dá para continuar de onde parou.", pose: "apontando" }]
             : []),

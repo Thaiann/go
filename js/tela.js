@@ -211,11 +211,19 @@ function desenharPontoMouse() {
     }
 }
 
-// Marcas do Mestre (dica e comentários da revisão, veja js/dica.js):
-// cantoneiras douradas nos cantos da região e um quadrado dourado em
-// volta do ponto. Na dica, o ponto vazio ganha também a pedra "fantasma"
-// da cor de quem joga.
-function desenharMarcasDoMestre({ regiao, ponto, cor }) {
+// Marcas do Mestre (dica, comentários da revisão e lições, veja
+// js/dica.js e js/telalicoes.js): cantoneiras douradas nos cantos da
+// região e um quadrado dourado em volta do ponto. Na dica, o ponto vazio
+// ganha também a pedra "fantasma" da cor de quem joga. Nas lições,
+// "liberdades" são pontinhos verdes nos pontos indicados.
+function desenharMarcasDoMestre({ regiao, ponto, cor, liberdades = [] }) {
+    for (const [linha, coluna] of liberdades) {
+        const x = posicaoEmPixels(coluna);
+        const y = posicaoEmPixels(linha);
+        pintar(x - 2, y - 2, 5, 5, COR.contorno);
+        pintar(x - 1, y - 1, 3, 3, COR.liberdade);
+    }
+
     // Barras douradas com contorno escuro: primeiro todos os contornos,
     // depois o dourado, para um contorno não cobrir o dourado do outro.
     const barras = [];
@@ -344,18 +352,36 @@ function atualizarTextos() {
         mostrarBarraRevisao();
         return;
     }
+    // Nas lições, os textos e botões são os da barra da lição
+    // (js/telalicoes.js), e a lição não é salva por cima da partida.
+    if (licao !== null) {
+        mostrarBarraLicao();
+        return;
+    }
 
     // Toda mudança na partida passa por aqui, então é a hora de salvar
-    // (salvarPartida fica em js/salvar.js).
-    salvarPartida();
+    // (salvarPartida fica em js/salvar.js). A partida contra o Mestre não
+    // é salva (a partida salva de antes continua guardada); nela, é a
+    // hora de ver se o Mestre precisa jogar.
+    if (partidaDoMestre === null) {
+        salvarPartida();
+    } else {
+        acompanharPartidaDoMestre();
+    }
 
     // Os botões da contagem só aparecem durante a contagem.
     const contando = emContagem(jogo);
     botaoPretoConcorda.hidden = !contando;
     botaoBrancoConcorda.hidden = !contando;
     botaoContinuar.hidden = !contando;
+    // Contra o Mestre, ele concorda junto com o Preto, e o jogador não
+    // joga nem passa enquanto o Mestre pensa.
+    const vezDoMestre = partidaDoMestre !== null && jogo.vez === partidaDoMestre.cor;
+    if (partidaDoMestre !== null) {
+        botaoBrancoConcorda.hidden = true;
+    }
     botaoDesfazer.disabled = !podeDesfazer(jogo);
-    botaoPassar.disabled = jogo.fim;
+    botaoPassar.disabled = jogo.fim || vezDoMestre;
     botaoDesistir.disabled = jogo.fim;
     // Botão "Dica" (js/dica.js): apaga a dica se a posição mudou.
     atualizarBotaoDica();
@@ -411,14 +437,25 @@ function comSom(acao) {
 }
 
 // Botões "Preto concorda" e "Branco concorda".
+// Contra o Mestre, ele concorda junto (o jogador marca as pedras mortas).
 function aoConcordar(cor) {
-    mostrarMensagem(comSom(() => concordar(jogo, cor)));
+    mostrarMensagem(comSom(() => {
+        const motivo = concordar(jogo, cor);
+        return motivo === "" && partidaDoMestre !== null ? concordar(jogo, partidaDoMestre.cor) : motivo;
+    }));
     atualizarTudo();
 }
 
-// Botão "Desfazer": volta a última jogada ou passe.
+// Botão "Desfazer": volta a última jogada ou passe. Contra o Mestre,
+// volta também o lance dele, para ser a vez do jogador de novo.
 function aoDesfazer() {
-    mostrarResultadoDaAcao(comSom(() => desfazer(jogo)), "Jogada desfeita.");
+    mostrarResultadoDaAcao(comSom(() => {
+        const motivo = desfazer(jogo);
+        if (motivo === "" && partidaDoMestre !== null && jogo.vez === partidaDoMestre.cor && podeDesfazer(jogo)) {
+            desfazer(jogo);
+        }
+        return motivo;
+    }), "Jogada desfeita.");
     atualizarTudo();
 }
 
@@ -459,9 +496,20 @@ function aoClicar(evento) {
         return;
     }
 
+    // Nas lições e na partida contra o Mestre, quem cuida do clique é
+    // js/telalicoes.js.
+    const { linha, coluna } = ponto;
+    if (licao !== null) {
+        aoClicarNaLicao(linha, coluna);
+        return;
+    }
+    if (partidaDoMestre !== null && !emContagem(jogo)) {
+        jogarContraOMestre(linha, coluna);
+        return;
+    }
+
     // Na contagem, o clique marca ou desmarca grupos mortos.
     // No resto do tempo, o clique é uma jogada.
-    const { linha, coluna } = ponto;
     const motivo = comSom(() => emContagem(jogo)
         ? marcarGrupoMorto(jogo, linha, coluna)
         : jogar(jogo, linha, coluna));
@@ -564,6 +612,7 @@ function mostrarPartida() {
 // de início, de js/sons.js).
 function aoEscolherTamanho(evento) {
     jogo = criarJogo(Number(evento.currentTarget.dataset.tamanho));
+    partidaDoMestre = null; // partida entre dois jogadores
     mostrarMensagem("");
     mostrarPartida();
     tocarSom("inicio");
