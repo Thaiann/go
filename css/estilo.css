@@ -386,7 +386,9 @@ button:focus-visible,
     color: #c9c1ad;
 }
 
-.paginaRegras a {
+/* Links do texto em azul; o botão "Voltar para o jogo" fica com as
+   cores dos outros botões. */
+.paginaRegras a:not(.botaoLink) {
     color: var(--aviso-azul);
 }
 
