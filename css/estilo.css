@@ -984,12 +984,6 @@ canvas.mestre {
     animation: piscarConvite 1.2s steps(1) infinite;
 }
 
-#telaAbertura .aberturaNota {
-    margin-top: 26px;
-    font-size: 20px;
-    color: var(--sombra-branca);
-}
-
 /* O título desce em degraus (cara de 8 bits) até o lugar. */
 @keyframes tituloChegando {
     from { transform: translateY(-40px); opacity: 0; }
