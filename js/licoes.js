@@ -34,6 +34,8 @@
 // Cada passo:
 //   {
 //     objetivo: o texto que fica embaixo do tabuleiro,
+//     falas: (opcional) o que o Mestre explica quando o passo começa
+//              (a partir do 2º passo; o 1º usa as falas do exercício),
 //     meta: o que o jogador precisa fazer (veja os tipos abaixo),
 //     acerto: falas do Mestre quando o jogador consegue,
 //     erro: fala do Mestre quando o jogador erra (opcional),
@@ -398,6 +400,10 @@ const LICOES = [
                     },
                     {
                         objetivo: "Marque a pedra branca morta: clique nela.",
+                        falas: [
+                            { texto: "Agora, antes de contar, os jogadores marcam as pedras mortas: pedras presas na área do outro, que não têm como fazer dois olhos.", pose: "explicando" },
+                            { texto: "Olhe a pedra branca sozinha do lado do Preto. Ela não tem como escapar nem viver ali: está morta. Clique nela para marcar.", pose: "apontando" }
+                        ],
                         meta: { tipo: "marcarMortos", pedras: [[4, 1]] },
                         acerto: [{ texto: "Essa pedra branca está presa na sua área, sem como fazer dois olhos: está morta. Ela sai e o lugar dela vira território seu.", expressao: "feliz" }],
                         erro: { texto: "Esse grupo não está preso na área do outro. Marque só a pedra branca sozinha do lado do Preto.", expressao: "preocupado" },
@@ -405,6 +411,10 @@ const LICOES = [
                     },
                     {
                         objetivo: "Quem venceu? Pontos = pedras + território. O Branco ganha 7,5 de komi por começar depois.",
+                        falas: [
+                            { texto: "Hora de contar. Cada jogador soma as pedras dele no tabuleiro mais os pontos vazios cercados só por ele, os quadradinhos. O Branco ganha mais 7,5 de komi.", pose: "explicando" },
+                            { texto: "Agora é com você: conte com calma e tente indicar quem ganhou. Clique numa das respostas embaixo do tabuleiro.", pose: "apontando" }
+                        ],
                         meta: { tipo: "placar" },
                         acerto: [{ texto: "Duì le, isso mesmo!", expressao: "feliz" }],
                         solucao: "certa"

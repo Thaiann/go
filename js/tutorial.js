@@ -167,7 +167,8 @@ function marcarNaLicao(estado, linha, coluna, errou, acertou) {
 }
 
 // O jogador cumpriu o passo: o Mestre elogia, responde (se o passo
-// manda) e o exercício segue para o próximo passo.
+// manda) e o exercício segue para o próximo passo, que o Mestre explica
+// (as falas do próximo passo, se houver).
 function cumprirPasso(estado, motivo) {
     const passo = passoAtual(estado);
     const falas = [...passo.acerto];
@@ -177,6 +178,7 @@ function cumprirPasso(estado, motivo) {
     responderNaLicao(estado.jogo, passo.resposta);
     estado.passo++;
     estado.concluido = estado.passo === estado.exercicio.passos.length;
+    falas.push(...(passoAtual(estado)?.falas ?? []));
     return { certo: true, falas, motivo };
 }
 

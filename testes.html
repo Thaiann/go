@@ -16,17 +16,17 @@
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261217w"></script>
-    <script src="js/sgf.js?v=20261217w"></script>
-    <script src="js/sons.js?v=20261217w"></script>
+    <script src="js/regras.js?v=20261217x"></script>
+    <script src="js/sgf.js?v=20261217x"></script>
+    <script src="js/sons.js?v=20261217x"></script>
     <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
-    <script src="js/pixelart.js?v=20261217w"></script>
-    <script src="js/mestre.js?v=20261217w"></script>
+    <script src="js/pixelart.js?v=20261217x"></script>
+    <script src="js/mestre.js?v=20261217x"></script>
     <!-- O que o Mestre consegue provar: dica e comentários -->
-    <script src="js/analise.js?v=20261217w"></script>
+    <script src="js/analise.js?v=20261217x"></script>
     <!-- Lições do Mestre (dados e lógica) e o Mestre como adversário -->
-    <script src="js/licoes.js?v=20261217w"></script>
-    <script src="js/tutorial.js?v=20261217w"></script>
+    <script src="js/licoes.js?v=20261217x"></script>
+    <script src="js/tutorial.js?v=20261217x"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1435,6 +1435,14 @@
             const contagem = exercicioDe("contagem", 0);
             igual(agirNaLicao(contagem, { tipo: "ponto", linha: 0, coluna: 0 }).certo, false, "era hora de passar");
             igual(contagem.jogo.tabuleiro[0][0], VAZIO, "nada foi jogado");
+        });
+
+        teste("Lição: ao começar um passo novo, o Mestre fala as falas dele", () => {
+            const estado = exercicioDe("contagem", 0);
+            const { falas } = agirNaLicao(estado, { tipo: "passe" });
+            igual(falas.some(({ texto }) => texto.includes("pedras mortas")), true, "explica a marcação");
+            const marcou = agirNaLicao(estado, { tipo: "ponto", linha: 4, coluna: 1 });
+            igual(marcou.falas.some(({ texto }) => texto.includes("indicar quem ganhou")), true, "explica a pergunta do placar");
         });
 
         teste("Lição da contagem: marcar um grupo vivo é erro e a marcação é desfeita", () => {
