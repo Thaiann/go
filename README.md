@@ -13,7 +13,7 @@ Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as 
 - Página com todas as regras explicadas, com diagramas, e um resumo rápido durante a partida.
 - A partida é salva sozinha no navegador e pode ser continuada depois.
 - Exportar a partida em .sgf (formato padrão de Go) e revisar partidas lance por lance.
-- Sons curtos estilo 8 bits, gerados por código (sem arquivos de áudio): pedra colocada, captura, jogada proibida, passe, fim de jogo e resultado. Botão para desligar o som, e a escolha fica salva.
+- Sons curtos estilo 8 bits, gerados por código (sem arquivos de áudio): pedra colocada, captura, jogada proibida, passe, fim de jogo e resultado. Botão para desligar o som, e a escolha fica salva. Na revisão de lances, cada lance toca o seu som.
 
 ## Como rodar
 

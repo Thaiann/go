@@ -1083,6 +1083,26 @@
             igual(somDe(jogo, () => marcarGrupoMorto(jogo, 4, 4)), "marcar", "marcar grupo morto");
         });
 
+        teste("Som na revisão: avançar toca o som do lance, voltar toca desfazer", () => {
+            // Mesma comparação que irParaLance (revisao.js) faz entre dois lances.
+            const lances = [
+                { cor: PRETO, linha: 0, coluna: 1 },
+                { cor: BRANCO, linha: 0, coluna: 0 },
+                { cor: PRETO, linha: 1, coluna: 0 },   // captura o canto
+                { cor: BRANCO, passe: true },
+                { cor: PRETO, passe: true }
+            ];
+            const somEntre = (de, para) => somDaAcao(
+                resumoParaSom(refazerLances(9, lances, de).jogo),
+                resumoParaSom(refazerLances(9, lances, para).jogo), "");
+            igual(somEntre(0, 1), "pedra", "lance 1");
+            igual(somEntre(2, 3), "captura", "lance 3 captura");
+            igual(somEntre(3, 4), "passe", "lance 4 é passe");
+            igual(somEntre(4, 5), "fim", "lance 5: dois passes");
+            igual(somEntre(3, 2), "desfazer", "voltar um lance");
+            igual(somEntre(5, 0), "desfazer", "voltar ao início");
+        });
+
         teste("Mudo: a escolha fica salva e nenhum som toca", () => {
             // Guarda o que estava salvo para devolver no fim do teste.
             const salvoAntes = localStorage.getItem(CHAVE_MUDO);

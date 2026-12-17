@@ -31,7 +31,7 @@ function entrarRevisao(origem, tamanho, lances, posicao) {
     telaNovoJogo.hidden = true;
     areaJogo.hidden = false;
     mostrarControlesDaRevisao(true);
-    irParaLance(posicao);
+    irParaLance(posicao, false);
     ajustarTamanho();
     desenhar();
 }
@@ -39,9 +39,21 @@ function entrarRevisao(origem, tamanho, lances, posicao) {
 // Mostra a posição depois de "numero" lances, refazendo a partida do
 // zero com as regras (assim as capturas aparecem certas).
 // Números fora da partida ficam no começo ou no fim.
-function irParaLance(numero) {
-    revisao.posicao = Math.min(Math.max(numero, 0), revisao.lances.length);
-    jogo = refazerLances(revisao.tamanho, revisao.lances, revisao.posicao).jogo;
+// Com "tocar", toca o som da mudança, como na partida: avançar toca o som
+// do lance (pedra, captura, passe ou fim) e voltar toca o de desfazer
+// (somDaAcao, em sons.js, compara o jogo antes e depois).
+function irParaLance(numero, tocar = true) {
+    const destino = Math.min(Math.max(numero, 0), revisao.lances.length);
+    // Já está nesse lance (por exemplo, seta para a direita no fim): nada muda.
+    if (tocar && destino === revisao.posicao) {
+        return;
+    }
+    const antes = tocar ? resumoParaSom(jogo) : null;
+    revisao.posicao = destino;
+    jogo = refazerLances(revisao.tamanho, revisao.lances, destino).jogo;
+    if (tocar) {
+        tocarSom(somDaAcao(antes, resumoParaSom(jogo), ""));
+    }
     atualizarTudo(); // na revisão, mostrarVez chama mostrarBarraRevisao
 }
 
