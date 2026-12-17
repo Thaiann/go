@@ -723,7 +723,7 @@ function nomeDaCor(cor) {
     return "Branco";
 }
 
-// Devolve a lista de pontos de estrela (as bolinhas de referência)
+// Devolve a lista de pontos de estrela (os pontinhos de referência)
 // para cada tamanho de tabuleiro.
 function pontosDeEstrela(tamanho) {
     if (tamanho === 9) {

@@ -1,27 +1,39 @@
 // =====================================================================
 // tela.js - Desenho do tabuleiro e cliques do mouse.
-// Usa as funções de regras.js, que precisa ser carregado antes,
+// Usa as funções de regras.js e pixelart.js, que precisam ser carregados antes,
 // e as de salvar.js (salvar a partida) e revisao.js (revisão de lances),
 // carregados logo depois.
+//
+// Visual pixel art: o tabuleiro é desenhado pequeno, num canvas
+// escondido ("arte"), onde cada pixel é um "pixel de arte". Depois esse
+// desenho é ampliado no canvas da página por um número inteiro (2x, 3x...),
+// sem suavizar, para os pixels ficarem quadrados e nítidos.
 // =====================================================================
 
-// Tamanho do desenho do tabuleiro, em pixels. Muda com o tamanho da
-// janela (veja ajustarTamanho).
-var LADO_CANVAS = 540;
+// Largura da moldura de madeira em volta do tabuleiro, em pixels de arte.
+var MOLDURA = 6;
 
-// Quantos pixels da tela física cabem em 1 pixel da página (telas de
-// celular e notebooks modernos têm 2 ou mais). Usado para o desenho ficar nítido.
-var ESCALA_TELA = 1;
+// Canvas escondido onde o desenho é feito em pixels de arte.
+var arte = document.createElement("canvas");
+var contextoArte = arte.getContext("2d");
+
+// Lado do desenho em pixels de arte, e quantas vezes ele é ampliado na
+// tela (calculados em ajustarTamanho).
+var LADO_ARTE = 0;
+var AMPLIACAO = 1;
 
 // Limites do lado do tabuleiro na página, em pixels.
 var LADO_MINIMO = 280;
 var LADO_MAXIMO = 900;
 
 // Espaço reservado acima e abaixo do tabuleiro (textos e botões).
-var ESPACO_TEXTOS = 280;
+var ESPACO_TEXTOS = 330;
 
 // O jogo atual (criado em iniciar()).
 var jogo = null;
+
+// Ponto do tabuleiro sob o mouse ({ linha, coluna }), ou null.
+var pontoMouse = null;
 
 // Elementos da página que vamos usar.
 var canvas = null;
@@ -40,63 +52,58 @@ var telaNovoJogo = null;
 var areaJogo = null;
 var botaoCancelarNovoJogo = null;
 
-// Distância entre duas linhas do tabuleiro, em pixels.
+// Distância entre duas linhas do tabuleiro, em pixels de arte.
+// Tabuleiros maiores têm casas menores, para caber na tela.
 function tamanhoDaCasa() {
-    return LADO_CANVAS / (jogo.tamanho + 1);
+    if (jogo.tamanho <= 9) {
+        return 16;
+    }
+    if (jogo.tamanho <= 13) {
+        return 12;
+    }
+    return 9;
 }
 
-// Converte linha ou coluna do tabuleiro para a posição em pixels.
-// A primeira linha fica a uma casa de distância da borda.
+// Converte linha ou coluna do tabuleiro para a posição em pixels de arte.
+// A primeira linha fica a uma casa de distância da borda da madeira.
 function posicaoEmPixels(indice) {
-    return tamanhoDaCasa() * (indice + 1);
+    return MOLDURA + tamanhoDaCasa() * (indice + 1);
 }
 
-// Desenha tudo: madeira, linhas, pontos de estrela e pedras.
+// Raio das pedras em pixels de arte (as pedras vizinhas não se encostam).
+function raioDaPedra() {
+    return Math.floor(tamanhoDaCasa() * 0.46);
+}
+
+// Pinta um retângulo no desenho em pixels de arte.
+function pintar(x, y, largura, altura, cor) {
+    contextoArte.fillStyle = cor;
+    contextoArte.fillRect(x, y, largura, altura);
+}
+
+// Desenha tudo: madeira, linhas, pontos de estrela, pedras e marcas.
+// Primeiro no canvas escondido, depois ampliado na página.
 function desenhar() {
-    var casa = tamanhoDaCasa();
-    var inicio = posicaoEmPixels(0);
-    var fim = posicaoEmPixels(jogo.tamanho - 1);
-
-    // Fundo cor de madeira.
-    contexto.fillStyle = "#dcb35c";
-    contexto.fillRect(0, 0, LADO_CANVAS, LADO_CANVAS);
-
-    // Linhas do tabuleiro.
-    contexto.strokeStyle = "#3b2a10";
-    contexto.lineWidth = ESCALA_TELA;
-    for (var i = 0; i < jogo.tamanho; i++) {
-        var p = posicaoEmPixels(i);
-        contexto.beginPath();
-        contexto.moveTo(inicio, p);
-        contexto.lineTo(fim, p);
-        contexto.stroke();
-        contexto.beginPath();
-        contexto.moveTo(p, inicio);
-        contexto.lineTo(p, fim);
-        contexto.stroke();
+    // Se o tamanho do tabuleiro mudou (por exemplo, ao abrir um .sgf de
+    // outro tamanho), recalcula o desenho antes.
+    if (LADO_ARTE !== 2 * MOLDURA + tamanhoDaCasa() * (jogo.tamanho + 1)) {
+        ajustarTamanho();
     }
+    // Madeira (a função fica em js/pixelart.js).
+    desenharMadeiraPixel(contextoArte, LADO_ARTE, MOLDURA);
+    desenharLinhas();
 
-    // Pontos de estrela.
-    contexto.fillStyle = "#3b2a10";
-    var estrelas = pontosDeEstrela(jogo.tamanho);
-    for (var e = 0; e < estrelas.length; e++) {
-        contexto.beginPath();
-        contexto.arc(posicaoEmPixels(estrelas[e][1]), posicaoEmPixels(estrelas[e][0]), casa * 0.08, 0, Math.PI * 2);
-        contexto.fill();
-    }
-
-    // Pedras. As marcadas como mortas na contagem ficam apagadas e com um X.
+    // Pedras. As marcadas como mortas na contagem ficam quadriculadas
+    // (meio apagadas) e com um X vermelho.
     for (var linha = 0; linha < jogo.tamanho; linha++) {
         for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
             var cor = jogo.tabuleiro[linha][coluna];
             if (cor !== VAZIO) {
                 if (jogo.mortas[linha + "," + coluna] === true) {
-                    contexto.globalAlpha = 0.35;
-                    desenharPedra(linha, coluna, cor);
-                    contexto.globalAlpha = 1;
+                    desenharPedra(linha, coluna, cor, true);
                     desenharX(linha, coluna);
                 } else {
-                    desenharPedra(linha, coluna, cor);
+                    desenharPedra(linha, coluna, cor, false);
                 }
             }
         }
@@ -107,72 +114,149 @@ function desenhar() {
         desenharTerritorio(pontosParaMostrar().donos);
     }
 
-    // Marca a última jogada com uma bolinha no centro da pedra.
+    // Marca a última jogada com um quadradinho amarelo no centro da pedra.
     if (jogo.ultimaJogada !== null) {
-        var ultima = jogo.ultimaJogada;
-        var corDaUltima = jogo.tabuleiro[ultima.linha][ultima.coluna];
-        if (corDaUltima === PRETO) {
-            contexto.fillStyle = "#ffffff";
-        } else {
-            contexto.fillStyle = "#000000";
-        }
-        contexto.beginPath();
-        contexto.arc(posicaoEmPixels(ultima.coluna), posicaoEmPixels(ultima.linha), casa * 0.1, 0, Math.PI * 2);
-        contexto.fill();
+        var x = posicaoEmPixels(jogo.ultimaJogada.coluna);
+        var y = posicaoEmPixels(jogo.ultimaJogada.linha);
+        pintar(x - 2, y - 2, 5, 5, COR.contorno);
+        pintar(x - 1, y - 1, 3, 3, COR.destaque);
+    }
+
+    desenharPontoMouse();
+
+    // Amplia o desenho na página, sem suavizar (pixels nítidos).
+    contexto.imageSmoothingEnabled = false;
+    contexto.drawImage(arte, 0, 0, LADO_ARTE * AMPLIACAO, LADO_ARTE * AMPLIACAO);
+}
+
+// Linhas do tabuleiro (1 pixel de arte) e pontos de estrela (3x3).
+function desenharLinhas() {
+    var casa = tamanhoDaCasa();
+    var inicio = posicaoEmPixels(0);
+    var comprimento = casa * (jogo.tamanho - 1) + 1;
+    for (var i = 0; i < jogo.tamanho; i++) {
+        var p = posicaoEmPixels(i);
+        pintar(inicio, p, comprimento, 1, COR.linhas);
+        pintar(p, inicio, 1, comprimento, COR.linhas);
+    }
+    var estrelas = pontosDeEstrela(jogo.tamanho);
+    for (var e = 0; e < estrelas.length; e++) {
+        pintar(posicaoEmPixels(estrelas[e][1]) - 1, posicaoEmPixels(estrelas[e][0]) - 1, 3, 3, COR.linhas);
     }
 }
 
 // Desenha uma pedra preta ou branca no cruzamento indicado.
-function desenharPedra(linha, coluna, cor) {
-    var raio = tamanhoDaCasa() * 0.46;
-    contexto.beginPath();
-    contexto.arc(posicaoEmPixels(coluna), posicaoEmPixels(linha), raio, 0, Math.PI * 2);
-    if (cor === PRETO) {
-        contexto.fillStyle = "#111111";
-    } else {
-        contexto.fillStyle = "#f4f4f4";
-    }
-    contexto.fill();
-    contexto.strokeStyle = "#000000";
-    contexto.stroke();
+function desenharPedra(linha, coluna, cor, quadriculada) {
+    var raio = raioDaPedra();
+    contextoArte.drawImage(spriteDaPedra(cor === PRETO, raio, quadriculada), posicaoEmPixels(coluna) - raio, posicaoEmPixels(linha) - raio);
 }
 
-// Desenha um X vermelho em cima de uma pedra marcada como morta.
+// Desenha um X vermelho (2 pixels de grossura) em cima de uma pedra
+// marcada como morta.
 function desenharX(linha, coluna) {
     var x = posicaoEmPixels(coluna);
     var y = posicaoEmPixels(linha);
-    var meio = tamanhoDaCasa() * 0.25;
-    contexto.strokeStyle = "#c62828";
-    contexto.lineWidth = 3 * ESCALA_TELA;
-    contexto.beginPath();
-    contexto.moveTo(x - meio, y - meio);
-    contexto.lineTo(x + meio, y + meio);
-    contexto.moveTo(x + meio, y - meio);
-    contexto.lineTo(x - meio, y + meio);
-    contexto.stroke();
-    contexto.lineWidth = ESCALA_TELA;
+    var meio = raioDaPedra() - 2;
+    for (var i = -meio; i <= meio; i++) {
+        pintar(x + i, y + i, 2, 1, COR.erro);
+        pintar(x + i, y - i, 2, 1, COR.erro);
+    }
 }
 
 // Desenha um quadradinho da cor do dono em cada ponto de território.
 function desenharTerritorio(donos) {
-    var lado = tamanhoDaCasa() * 0.3;
+    var meio = Math.floor(tamanhoDaCasa() * 0.15);
+    var lado = meio * 2 + 1;
     for (var linha = 0; linha < jogo.tamanho; linha++) {
         for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
             var dono = donos[linha][coluna];
             if (dono === VAZIO) {
                 continue;
             }
+            var cor = COR.pedraBranca;
             if (dono === PRETO) {
-                contexto.fillStyle = "#111111";
-            } else {
-                contexto.fillStyle = "#f4f4f4";
+                cor = COR.pedraPreta;
             }
-            var x = posicaoEmPixels(coluna) - lado / 2;
-            var y = posicaoEmPixels(linha) - lado / 2;
-            contexto.fillRect(x, y, lado, lado);
-            contexto.strokeStyle = "#000000";
-            contexto.strokeRect(x, y, lado, lado);
+            var x = posicaoEmPixels(coluna) - meio;
+            var y = posicaoEmPixels(linha) - meio;
+            pintar(x - 1, y - 1, lado + 2, lado + 2, COR.contorno);
+            pintar(x, y, lado, lado, cor);
         }
+    }
+}
+
+// Destaca o ponto sob o mouse:
+// - durante a partida, numa casa vazia, mostra uma pedra "fantasma"
+//   (quadriculada) da cor de quem joga;
+// - na contagem, mostra cantoneiras amarelas em volta da pedra que
+//   seria marcada ou desmarcada.
+// Na revisão de lances o tabuleiro é só para olhar: nada é destacado.
+function desenharPontoMouse() {
+    if (pontoMouse === null || revisao !== null || !dentroDoTabuleiro(jogo, pontoMouse.linha, pontoMouse.coluna)) {
+        return;
+    }
+    var linha = pontoMouse.linha;
+    var coluna = pontoMouse.coluna;
+    var cor = jogo.tabuleiro[linha][coluna];
+
+    if (!jogo.fim && cor === VAZIO) {
+        desenharPedra(linha, coluna, jogo.vez, true);
+        return;
+    }
+    if (emContagem(jogo) && cor !== VAZIO) {
+        var x = posicaoEmPixels(coluna);
+        var y = posicaoEmPixels(linha);
+        var r = raioDaPedra() + 1;
+        // Quatro cantoneiras em "L" nos cantos de um quadrado em volta da pedra.
+        var cantos = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+        for (var i = 0; i < cantos.length; i++) {
+            var cx = x + cantos[i][0] * r;
+            var cy = y + cantos[i][1] * r;
+            pintar(Math.min(cx, cx - cantos[i][0] * 2), cy, 3, 1, COR.destaque);
+            pintar(cx, Math.min(cy, cy - cantos[i][1] * 2), 1, 3, COR.destaque);
+        }
+    }
+}
+
+// Converte a posição do mouse (evento) no ponto do tabuleiro mais perto.
+// Devolve { linha, coluna }, ou null se estiver fora do tabuleiro.
+function pontoDoEvento(evento) {
+    // O canvas aparece na tela com outro tamanho que o desenho em pixels
+    // de arte, então convertemos a posição para a escala do desenho.
+    var retangulo = canvas.getBoundingClientRect();
+    var escala = LADO_ARTE / retangulo.width;
+    var x = (evento.clientX - retangulo.left) * escala;
+    var y = (evento.clientY - retangulo.top) * escala;
+
+    var casa = tamanhoDaCasa();
+    var coluna = Math.round((x - MOLDURA) / casa) - 1;
+    var linha = Math.round((y - MOLDURA) / casa) - 1;
+    if (!dentroDoTabuleiro(jogo, linha, coluna)) {
+        return null;
+    }
+    return { linha: linha, coluna: coluna };
+}
+
+// Mouse se mexendo sobre o tabuleiro: redesenha só se mudou de ponto.
+function aoMoverMouse(evento) {
+    var novo = pontoDoEvento(evento);
+    var mudou = false;
+    if (novo === null || pontoMouse === null) {
+        mudou = (novo !== pontoMouse);
+    } else {
+        mudou = (novo.linha !== pontoMouse.linha || novo.coluna !== pontoMouse.coluna);
+    }
+    if (mudou) {
+        pontoMouse = novo;
+        desenhar();
+    }
+}
+
+// Mouse saiu do tabuleiro: tira o destaque.
+function aoSairMouse() {
+    if (pontoMouse !== null) {
+        pontoMouse = null;
+        desenhar();
     }
 }
 
@@ -336,21 +420,13 @@ function aoClicar(evento) {
         return;
     }
 
-    // O canvas pode aparecer maior ou menor na tela do que LADO_CANVAS,
-    // então convertemos o clique para a escala do desenho.
-    var retangulo = canvas.getBoundingClientRect();
-    var escala = LADO_CANVAS / retangulo.width;
-    var x = (evento.clientX - retangulo.left) * escala;
-    var y = (evento.clientY - retangulo.top) * escala;
-
-    var casa = tamanhoDaCasa();
-    var coluna = Math.round(x / casa) - 1;
-    var linha = Math.round(y / casa) - 1;
-
     // Clique fora da área do tabuleiro: ignora.
-    if (!dentroDoTabuleiro(jogo, linha, coluna)) {
+    var ponto = pontoDoEvento(evento);
+    if (ponto === null) {
         return;
     }
+    var linha = ponto.linha;
+    var coluna = ponto.coluna;
 
     // Na contagem, o clique marca ou desmarca grupos mortos.
     // No resto do tempo, o clique é uma jogada.
@@ -388,6 +464,8 @@ function iniciar() {
     botaoContinuar.addEventListener("click", aoContinuar);
 
     canvas.addEventListener("click", aoClicar);
+    canvas.addEventListener("mousemove", aoMoverMouse);
+    canvas.addEventListener("mouseleave", aoSairMouse);
 
     // Tela "Novo jogo".
     telaNovoJogo = document.getElementById("telaNovoJogo");
@@ -465,9 +543,16 @@ function aoEscolherTamanho(evento) {
 }
 
 // Calcula o lado do tabuleiro para caber na janela (largura e altura)
-// e ajusta o canvas. O desenho interno usa os pixels físicos da tela,
-// para ficar nítido também em celular.
+// e ajusta o canvas. A ampliação é um número inteiro de pixels FÍSICOS
+// da tela por pixel de arte: assim todos os pixels ficam do mesmo
+// tamanho, mesmo em telas com escala de 125% ou 150% e no celular.
 function ajustarTamanho() {
+    // O desenho em pixels de arte depende do tamanho do tabuleiro.
+    LADO_ARTE = 2 * MOLDURA + tamanhoDaCasa() * (jogo.tamanho + 1);
+    arte.width = LADO_ARTE;
+    arte.height = LADO_ARTE;
+    pontoMouse = null;
+
     // Na revisão de lances a barra de botões é mais alta: sobra menos espaço.
     var espaco = ESPACO_TEXTOS;
     if (revisao !== null) {
@@ -480,14 +565,18 @@ function ajustarTamanho() {
     if (lado < LADO_MINIMO) {
         lado = LADO_MINIMO;
     }
-    lado = Math.floor(lado);
 
-    ESCALA_TELA = window.devicePixelRatio || 1;
-    LADO_CANVAS = Math.floor(lado * ESCALA_TELA);
-    canvas.style.width = lado + "px";
-    canvas.style.height = lado + "px";
-    canvas.width = LADO_CANVAS;
-    canvas.height = LADO_CANVAS;
+    // Quantos pixels físicos cabem em 1 pixel da página (2 ou mais em
+    // celulares, 1,25 em muitos notebooks).
+    var escalaTela = window.devicePixelRatio || 1;
+    AMPLIACAO = Math.floor(lado * escalaTela / LADO_ARTE);
+    if (AMPLIACAO < 1) {
+        AMPLIACAO = 1;
+    }
+    canvas.width = LADO_ARTE * AMPLIACAO;
+    canvas.height = LADO_ARTE * AMPLIACAO;
+    canvas.style.width = (canvas.width / escalaTela) + "px";
+    canvas.style.height = (canvas.height / escalaTela) + "px";
 }
 
 window.addEventListener("load", iniciar);

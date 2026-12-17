@@ -34,7 +34,7 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 - [x] 8. Salvar
 - [x] 8b. Revisão de lances (`js/revisao.js`): botão "Revisar lances" na partida (começa no lance atual) e "Revisar partida de um arquivo .sgf" na tela inicial (começa do tabuleiro vazio, como nos programas de Go). Importar .sgf fica só na tela inicial, para não atrapalhar a partida em andamento; exportar fica na partida.
 - [x] 9. Revisão
-- [ ] 10. Visual pixel art
+- [x] 10. Visual pixel art
 - [ ] 11. Sons
 - [ ] 12. Mestre e balão de fala
 - [ ] 13. Lições

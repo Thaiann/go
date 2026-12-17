@@ -62,7 +62,7 @@ function mostrarBarraRevisao() {
         texto = "Início da partida (tabuleiro vazio). " + total + " lances no total.";
     } else {
         var lance = revisao.lances[n - 1];
-        var acao = " jogou (marcado com a bolinha).";
+        var acao = " jogou (marcado com o quadradinho amarelo).";
         if (lance.passe) {
             acao = " passou a vez.";
         }

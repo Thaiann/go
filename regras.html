@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Regras do Go</title>
+    <link rel="stylesheet" href="css/fontes.css">
     <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
@@ -12,7 +13,7 @@
         <p class="subtitulo">Tudo o que você precisa para jogar, do zero. Este jogo segue as regras oficiais chinesas.</p>
 
         <!-- Índice: links para cada parte da página -->
-        <nav class="indice">
+        <nav class="indice caixaPixel">
             <strong>Nesta página:</strong>
             <a href="#objetivo">Objetivo</a> ·
             <a href="#resumo">Resumo rápido</a> ·
@@ -55,7 +56,7 @@
         <ul>
             <li>O tabuleiro é uma grade de linhas. As pedras são colocadas nos <strong>cruzamentos</strong> das linhas, não dentro dos quadrados.</li>
             <li>Há três tamanhos: <strong>9x9</strong> (bom para começar, partidas rápidas), <strong>13x13</strong> (médio) e <strong>19x19</strong> (o tamanho oficial).</li>
-            <li>As bolinhas desenhadas no tabuleiro são os <strong>pontos de estrela</strong>. Elas só servem de referência para os olhos; não mudam nenhuma regra.</li>
+            <li>Os pontinhos desenhados no tabuleiro são os <strong>pontos de estrela</strong>. Eles só servem de referência para os olhos; não mudam nenhuma regra.</li>
         </ul>
 
         <!-- ============================================================ -->
@@ -73,7 +74,7 @@
         <div class="diagramas">
             <figure>
                 <canvas data-diagrama="...../..+../.+X+./..+../....."></canvas>
-                <figcaption>No meio: 4 liberdades (bolinhas verdes).</figcaption>
+                <figcaption>No meio: 4 liberdades (quadradinhos verdes).</figcaption>
             </figure>
             <figure>
                 <canvas data-diagrama=".+X+./..+../...../...../....."></canvas>
@@ -215,9 +216,10 @@
             <li><strong>Desfazer:</strong> volta a última jogada ou passe, quantas vezes quiser. Não faz parte das regras oficiais: é uma ajuda para aprender e para corrigir cliques errados. Combinem antes se vão permitir usar.</li>
         </ul>
 
-        <p class="voltar"><a href="index.html">Voltar para o jogo</a></p>
+        <p class="voltar"><a class="botaoLink" href="index.html">Voltar para o jogo</a></p>
     </div>
 
+    <script src="js/pixelart.js"></script>
     <script src="js/diagramas.js"></script>
 </body>
 </html>

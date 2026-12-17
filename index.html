@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Jogo de Go</title>
+    <link rel="stylesheet" href="css/fontes.css">
     <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
@@ -15,14 +16,14 @@
         <!-- Só aparece quando há uma partida salva de outra visita -->
         <div id="avisoPartidaSalva" hidden>
             <p id="textoPartidaSalva"></p>
-            <button id="botaoContinuarSalva" type="button">Continuar a partida salva</button>
+            <button id="botaoContinuarSalva" class="botaoDourado" type="button">Continuar a partida salva</button>
             <p><small>Ou escolha um tamanho abaixo para começar outra (a salva será substituída).</small></p>
         </div>
         <p>Escolha o tamanho do tabuleiro:</p>
         <div class="opcoesTamanho">
-            <button type="button" data-tamanho="9">9x9<br><small>para começar</small></button>
-            <button type="button" data-tamanho="13">13x13<br><small>médio</small></button>
-            <button type="button" data-tamanho="19">19x19<br><small>oficial</small></button>
+            <button class="botaoDourado" type="button" data-tamanho="9">9x9<br><small>para começar</small></button>
+            <button class="botaoDourado" type="button" data-tamanho="13">13x13<br><small>médio</small></button>
+            <button class="botaoDourado" type="button" data-tamanho="19">19x19<br><small>oficial</small></button>
         </div>
         <!-- Só aparece quando já existe uma partida, para voltar a ela -->
         <button id="botaoCancelarNovoJogo" type="button" hidden>Voltar para a partida</button>
@@ -53,10 +54,10 @@
         <div id="botoes">
             <button id="botaoDesfazer" type="button">Desfazer</button>
             <button id="botaoPassar" type="button">Passar a vez</button>
-            <button id="botaoDesistir" type="button">Desistir</button>
+            <button id="botaoDesistir" class="botaoPerigo" type="button">Desistir</button>
             <!-- Só aparecem na contagem de pontos, depois de dois passes -->
-            <button id="botaoPretoConcorda" type="button" hidden>Preto concorda</button>
-            <button id="botaoBrancoConcorda" type="button" hidden>Branco concorda</button>
+            <button id="botaoPretoConcorda" class="botaoPreto" type="button" hidden>Preto concorda</button>
+            <button id="botaoBrancoConcorda" class="botaoBranco" type="button" hidden>Branco concorda</button>
             <button id="botaoContinuar" type="button" hidden>Continuar jogando</button>
         </div>
         <div id="botoesExtras">
@@ -75,10 +76,10 @@
         <div id="barraRevisao" hidden>
             <p id="textoRevisao"></p>
             <div class="navegacaoRevisao">
-                <button id="botaoRevisaoInicio" type="button" title="Início (tecla Home)">⏮ Início</button>
-                <button id="botaoRevisaoVoltar" type="button" title="Voltar um lance (seta para a esquerda)">◀ Voltar</button>
-                <button id="botaoRevisaoAvancar" type="button" title="Avançar um lance (seta para a direita)">Avançar ▶</button>
-                <button id="botaoRevisaoFim" type="button" title="Último lance (tecla End)">Fim ⏭</button>
+                <button id="botaoRevisaoInicio" type="button" title="Início (tecla Home)">« Início</button>
+                <button id="botaoRevisaoVoltar" type="button" title="Voltar um lance (seta para a esquerda)">&lt; Voltar</button>
+                <button id="botaoRevisaoAvancar" type="button" title="Avançar um lance (seta para a direita)">Avançar &gt;</button>
+                <button id="botaoRevisaoFim" type="button" title="Último lance (tecla End)">Fim »</button>
             </div>
             <p><small>Dica: use as setas do teclado para voltar e avançar.</small></p>
             <div class="saidaRevisao">
@@ -123,6 +124,7 @@
     <!-- Ordem importa: primeiro as regras, depois a tela -->
     <script src="js/regras.js"></script>
     <script src="js/sgf.js"></script>
+    <script src="js/pixelart.js"></script>
     <script src="js/tela.js"></script>
     <script src="js/salvar.js"></script>
     <script src="js/revisao.js"></script>
