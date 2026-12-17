@@ -37,6 +37,27 @@ h1 {
     color: #90caf9;
 }
 
+/* Mensagens da tela "Novo jogo" (erro ao abrir um arquivo .sgf) */
+#mensagemNovoJogo {
+    color: #ff8a80;
+    min-height: 20px;
+}
+
+/* Aviso de partida salva na tela "Novo jogo" */
+#avisoPartidaSalva {
+    background: #383838;
+    border: 1px solid #777777;
+    border-radius: 6px;
+    max-width: 460px;
+    margin: 0 auto 16px auto;
+    padding: 10px 16px;
+}
+
+#avisoPartidaSalva button {
+    font-size: 16px;
+    padding: 8px 18px;
+}
+
 /* Resultado da partida (fica vazio enquanto o jogo segue) */
 #resultado {
     color: #ffd54f;

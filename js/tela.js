@@ -1,6 +1,7 @@
 // =====================================================================
 // tela.js - Desenho do tabuleiro e cliques do mouse.
-// Usa as funções de regras.js, que precisa ser carregado antes.
+// Usa as funções de regras.js, que precisa ser carregado antes,
+// e as de salvar.js (salvar a partida), carregado logo depois.
 // =====================================================================
 
 // Tamanho do desenho do tabuleiro, em pixels. Muda com o tamanho da
@@ -188,6 +189,10 @@ function textoDosPontos(pontos) {
 // Atualiza o texto que diz de quem é a vez (ou a contagem e o resultado,
 // no fim), o placar de capturas e os botões.
 function mostrarVez() {
+    // Toda mudança na partida passa por aqui, então é a hora de salvar
+    // (salvarPartida fica em js/salvar.js).
+    salvarPartida();
+
     textoPlacar.textContent = "Capturas: Preto " + jogo.capturas[PRETO] + " x " + jogo.capturas[BRANCO] + " Branco";
     botaoPretoConcorda.hidden = true;
     botaoBrancoConcorda.hidden = true;
@@ -416,6 +421,8 @@ function mostrarTelaNovoJogo() {
     telaNovoJogo.hidden = false;
     areaJogo.hidden = true;
     botaoCancelarNovoJogo.hidden = (jogo === null);
+    // Se há uma partida salva de outra visita, pergunta se quer continuar.
+    mostrarAvisoPartidaSalva();
 }
 
 // Esconde a tela "Novo jogo" e mostra a partida atual.

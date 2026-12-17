@@ -40,7 +40,8 @@ function criarJogo(tamanho) {
         acordo: {},             // acordo[PRETO] e acordo[BRANCO]: true quando aquele jogador concordou com a contagem
         contagemConfirmada: false, // true quando os dois concordaram
         resultado: null,        // os pontos finais, guardados quando os dois concordam
-        historico: []           // cópias do jogo de antes de cada jogada ou passe, para o "Desfazer"
+        historico: [],          // cópias do jogo de antes de cada jogada ou passe, para o "Desfazer"
+        lances: []              // lista de lances na ordem: { cor, linha, coluna } ou { cor, passe: true } (para o .sgf)
     };
     jogo.capturas[PRETO] = 0;
     jogo.capturas[BRANCO] = 0;
@@ -148,12 +149,16 @@ function removerPedras(jogo, pedras) {
 
 // Guarda no histórico uma cópia completa do jogo como está agora
 // (tabuleiro, vez, capturas, situação do ko, passes...).
-// O próprio histórico fica de fora da cópia.
+// O próprio histórico e a lista de lances ficam de fora da cópia
+// (a lista de lances só cresce no fim, então o "Desfazer" só tira o último).
 function guardarNoHistorico(jogo) {
     var historico = jogo.historico;
+    var lances = jogo.lances;
     jogo.historico = null;
+    jogo.lances = null;
     var copia = JSON.parse(JSON.stringify(jogo));
     jogo.historico = historico;
+    jogo.lances = lances;
     jogo.historico.push(copia);
 }
 
@@ -183,10 +188,12 @@ function desfazer(jogo) {
     }
     var anterior = jogo.historico.pop();
     for (var campo in anterior) {
-        if (campo !== "historico") {
+        if (campo !== "historico" && campo !== "lances") {
             jogo[campo] = anterior[campo];
         }
     }
+    // Cada cópia do histórico corresponde a um lance: tira o último.
+    jogo.lances.pop();
     return "";
 }
 
@@ -266,6 +273,7 @@ function jogar(jogo, linha, coluna) {
     jogo.tabuleiro = rascunho.tabuleiro;
     jogo.capturas[cor] = jogo.capturas[cor] + capturadas;
     jogo.ultimaJogada = { linha: linha, coluna: coluna };
+    jogo.lances.push({ cor: cor, linha: linha, coluna: coluna });
     jogo.passesSeguidos = 0;
     jogo.ultimoPasse = VAZIO;
     jogo.vez = adversario;
@@ -287,6 +295,7 @@ function passar(jogo) {
     // a "posição de antes" passa a ser a de agora.
     jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
     jogo.ultimaJogada = null;
+    jogo.lances.push({ cor: jogo.vez, passe: true });
     jogo.ultimoPasse = jogo.vez;
     jogo.passesSeguidos = jogo.passesSeguidos + 1;
     jogo.vez = outraCor(jogo.vez);

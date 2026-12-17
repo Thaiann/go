@@ -12,6 +12,12 @@
     <!-- Tela "Novo jogo": escolha do tamanho do tabuleiro -->
     <div id="telaNovoJogo">
         <h2>Novo jogo</h2>
+        <!-- Só aparece quando há uma partida salva de outra visita -->
+        <div id="avisoPartidaSalva" hidden>
+            <p id="textoPartidaSalva"></p>
+            <button id="botaoContinuarSalva" type="button">Continuar a partida salva</button>
+            <p><small>Ou escolha um tamanho abaixo para começar outra (a salva será substituída).</small></p>
+        </div>
         <p>Escolha o tamanho do tabuleiro:</p>
         <div class="opcoesTamanho">
             <button type="button" data-tamanho="9">9x9<br><small>para começar</small></button>
@@ -20,6 +26,9 @@
         </div>
         <!-- Só aparece quando já existe uma partida, para voltar a ela -->
         <button id="botaoCancelarNovoJogo" type="button" hidden>Voltar para a partida</button>
+        <!-- Abre uma partida guardada num arquivo .sgf -->
+        <p><button class="botaoImportar" type="button">Abrir partida de um arquivo .sgf</button></p>
+        <p id="mensagemNovoJogo"></p>
         <!-- Página com todas as regras explicadas -->
         <p><a class="botaoLink" href="regras.html">Regras do Go</a></p>
     </div>
@@ -49,7 +58,12 @@
             <button id="botaoNovoJogo" type="button">Novo jogo</button>
             <!-- Mostra o resumo rápido das regras por cima da partida -->
             <button id="botaoRegras" type="button">Regras</button>
+            <!-- Arquivo .sgf: formato padrão de Go, abre em outros programas -->
+            <button id="botaoExportar" type="button">Exportar .sgf</button>
+            <button class="botaoImportar" type="button">Importar .sgf</button>
         </div>
+        <!-- Escondido: é aberto pelos botões de importar para escolher o arquivo -->
+        <input id="arquivoSgf" type="file" accept=".sgf" hidden>
     </div>
 
     <!-- Painel com o resumo rápido das regras. Abre por cima da partida,
@@ -75,6 +89,8 @@
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->
     <script src="js/regras.js"></script>
+    <script src="js/sgf.js"></script>
     <script src="js/tela.js"></script>
+    <script src="js/salvar.js"></script>
 </body>
 </html>

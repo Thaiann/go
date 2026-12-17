@@ -28,7 +28,7 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 - [x] 6. Desfazer
 - [x] 7. 13x13 e 19x19
 - [x] 7b. Página de regras (`regras.html`), com botão na tela inicial e na partida. Na partida, o botão "Regras" abre só o resumo rápido num painel (`#painelResumo` no index.html). Sempre que uma regra do jogo mudar, atualize a página e esse resumo.
-- [ ] 8. Salvar
+- [x] 8. Salvar
 - [ ] 9. Revisão
 - [ ] 10. Visual pixel art
 - [ ] 11. Sons

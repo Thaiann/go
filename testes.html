@@ -17,6 +17,7 @@
 
     <!-- Os testes usam só as regras, nunca a tela -->
     <script src="js/regras.js"></script>
+    <script src="js/sgf.js"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -793,6 +794,124 @@
             jogar(jogo, 0, 0);
             igual(desfazer(jogo), "", "desfaz");
             igual(jogo.tabuleiro[0][0], VAZIO, "a pedra saiu");
+        });
+
+        // ---------------------------------------------------------------
+        // Etapa 8: salvar (lista de lances, arquivo .sgf e salvamento)
+        // ---------------------------------------------------------------
+
+        // Erro esperado: devolve a mensagem lançada, ou "" se não lançou.
+        function erroDe(funcao) {
+            try {
+                funcao();
+            } catch (erro) {
+                return String(erro);
+            }
+            return "";
+        }
+
+        teste("Jogadas e passes entram na lista de lances; desfazer tira o último", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            passar(jogo);
+            jogar(jogo, 2, 3);
+            igual(jogo.lances.length, 3, "três lances");
+            igual(jogo.lances[0].cor, PRETO, "primeiro é do preto");
+            igual(jogo.lances[1].passe, true, "segundo é passe");
+            igual(jogo.lances[1].cor, BRANCO, "o passe foi do branco");
+            jogar(jogo, 4, 4); // proibida: já tem pedra
+            igual(jogo.lances.length, 3, "jogada proibida não entra");
+            desfazer(jogo);
+            igual(jogo.lances.length, 2, "desfazer tira o último");
+        });
+
+        teste("Exportar gera o SGF com tamanho, komi e lances", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4); // centro: coluna e, linha e
+            jogar(jogo, 2, 3); // linha 2, coluna 3: "dc"
+            passar(jogo);
+            var texto = gerarSgf(jogo);
+            igual(texto.indexOf("SZ[9]") >= 0, true, "tamanho");
+            igual(texto.indexOf("KM[7.5]") >= 0, true, "komi");
+            igual(texto.indexOf(";B[ee]") >= 0, true, "lance do preto");
+            igual(texto.indexOf(";W[dc]") >= 0, true, "lance do branco");
+            igual(texto.indexOf(";B[]") >= 0, true, "passe do preto");
+            igual(texto.indexOf("RE[") < 0, true, "sem resultado enquanto a partida segue");
+        });
+
+        teste("Exportar e importar devolve a mesma partida, com o ko valendo", function () {
+            var original = criarJogo(9);
+            // Monta um ko com lances de verdade (preto captura em (1,2)).
+            var lances = [[0, 1], [0, 2], [1, 0], [1, 1], [2, 1], [2, 2], [8, 8], [1, 3], [1, 2]];
+            for (var i = 0; i < lances.length; i++) {
+                igual(jogar(original, lances[i][0], lances[i][1]), "", "lance " + (i + 1));
+            }
+            igual(original.capturas[PRETO], 1, "o preto capturou");
+            var copia = importarSgf(gerarSgf(original)).jogo;
+            igual(tabuleiroEmTexto(copia.tabuleiro), tabuleiroEmTexto(original.tabuleiro), "mesmo tabuleiro");
+            igual(copia.capturas[PRETO], 1, "mesmas capturas");
+            igual(copia.vez, original.vez, "mesma vez");
+            igual(copia.lances.length, lances.length, "mesmos lances");
+            igual(jogar(copia, 1, 1) !== "", true, "o ko continua proibindo a recaptura");
+            igual(desfazer(copia), "", "o desfazer funciona na partida importada");
+        });
+
+        teste("Exportar guarda o resultado: desistência e contagem", function () {
+            var jogo = criarJogo(9);
+            jogar(jogo, 4, 4);
+            desistir(jogo, BRANCO);
+            igual(gerarSgf(jogo).indexOf("RE[B+R]") >= 0, true, "branco desistiu");
+
+            var outro = encerrarComPasses(posicaoDuasParedes());
+            concordar(outro, PRETO);
+            concordar(outro, BRANCO);
+            var esperado = "RE[W+" + outro.resultado.diferenca + "]";
+            igual(gerarSgf(outro).indexOf(esperado) >= 0, true, "contagem: " + esperado);
+        });
+
+        teste("Importar segue a partida principal e ignora as variações", function () {
+            var texto = "(;GM[1]SZ[9];B[ee](;W[cc];B[gg])(;W[dd]))";
+            var jogo = importarSgf(texto).jogo;
+            igual(jogo.lances.length, 3, "três lances");
+            igual(jogo.tabuleiro[2][2], BRANCO, "branco em cc");
+            igual(jogo.tabuleiro[3][3], VAZIO, "a variação dd ficou de fora");
+        });
+
+        teste("Importar: 19x19 quando não diz o tamanho, passe como tt e comentários com ]", function () {
+            var texto = "(;GM[1]C[comentário com \\] dentro];B[aa]C[oi];W[tt];B[ss])";
+            var jogo = importarSgf(texto).jogo;
+            igual(jogo.tamanho, 19, "tamanho padrão do SGF");
+            igual(jogo.lances[1].passe, true, "tt é passe");
+            igual(jogo.tabuleiro[18][18], PRETO, "ss é o canto de baixo");
+        });
+
+        teste("Importar recusa o que este jogo não suporta, sem mudar nada", function () {
+            igual(erroDe(function () { importarSgf("isto não é sgf"); }) !== "", true, "texto qualquer");
+            igual(erroDe(function () { importarSgf("(;GM[1]SZ[7];B[aa])"); }).indexOf("7") >= 0, true, "tabuleiro 7x7");
+            igual(erroDe(function () { importarSgf("(;GM[1]SZ[9]AB[cc][gg];W[ee])"); }).indexOf("handicap") >= 0, true, "pedras de handicap");
+            igual(erroDe(function () { importarSgf("(;GM[1]SZ[9];B[ab];W[ee];B[ba];W[aa])"); }).indexOf("suicida") >= 0, true, "lance suicida");
+            igual(erroDe(function () { importarSgf("(;GM[1]SZ[9];B[ee];W[ee])"); }).indexOf("lance 2") >= 0, true, "pedra em cima de outra");
+            igual(erroDe(function () { importarSgf("(;GM[1]SZ[9];B[zz])"); }) !== "", true, "coordenada fora do tabuleiro");
+        });
+
+        teste("Importar com outro komi avisa que aqui o komi é 7,5", function () {
+            var lido = importarSgf("(;GM[1]SZ[9]KM[6.5];B[ee])");
+            igual(lido.aviso.indexOf("7,5") >= 0, true, "aviso do komi");
+            igual(importarSgf("(;GM[1]SZ[9]KM[7.5];B[ee])").aviso, "", "komi igual, sem aviso");
+        });
+
+        teste("Partida salva (em texto) volta igual e continua valendo as regras", function () {
+            var jogo = criarJogo(13);
+            jogar(jogo, 0, 1);
+            jogar(jogo, 0, 0);
+            jogar(jogo, 1, 0); // captura a branca do canto
+            // É assim que salvar.js guarda e lê a partida.
+            var voltou = JSON.parse(JSON.stringify({ versao: 1, jogo: jogo })).jogo;
+            igual(tabuleiroEmTexto(voltou.tabuleiro), tabuleiroEmTexto(jogo.tabuleiro), "mesmo tabuleiro");
+            igual(voltou.capturas[PRETO], 1, "mesmas capturas");
+            igual(voltou.vez, BRANCO, "mesma vez");
+            igual(desfazer(voltou), "", "dá para desfazer depois de carregar");
+            igual(voltou.tabuleiro[0][0], BRANCO, "a pedra capturada voltou");
         });
 
         // Resumo no topo da página.
