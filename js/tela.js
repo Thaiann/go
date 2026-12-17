@@ -17,17 +17,33 @@ var MOLDURA = 6;
 var arte = document.createElement("canvas");
 var contextoArte = arte.getContext("2d");
 
-// Lado do desenho em pixels de arte, e quantas vezes ele é ampliado na
-// tela (calculados em ajustarTamanho).
+// Distância entre duas linhas em pixels de arte, lado do desenho em
+// pixels de arte e quantas vezes ele é ampliado na tela. Os três são
+// calculados em ajustarTamanho, junto com o tamanho de tabuleiro para o
+// qual foram calculados.
+var CASA = 16;
 var LADO_ARTE = 0;
 var AMPLIACAO = 1;
+var TAMANHO_DESENHADO = 0;
 
 // Limites do lado do tabuleiro na página, em pixels.
 var LADO_MINIMO = 280;
 var LADO_MAXIMO = 900;
 
-// Espaço reservado acima e abaixo do tabuleiro (textos e botões).
-var ESPACO_TEXTOS = 330;
+// Folga embaixo da página, em pixels, para nada encostar na borda.
+var FOLGA = 12;
+
+// Casas possíveis (menor e maior), em pixels de arte, para cada tamanho
+// de tabuleiro. ajustarTamanho escolhe a que melhor preenche a janela.
+function casasPossiveis(tamanho) {
+    if (tamanho <= 9) {
+        return [12, 20];
+    }
+    if (tamanho <= 13) {
+        return [10, 16];
+    }
+    return [8, 12];
+}
 
 // O jogo atual (criado em iniciar()).
 var jogo = null;
@@ -52,16 +68,10 @@ var telaNovoJogo = null;
 var areaJogo = null;
 var botaoCancelarNovoJogo = null;
 
-// Distância entre duas linhas do tabuleiro, em pixels de arte.
-// Tabuleiros maiores têm casas menores, para caber na tela.
+// Distância entre duas linhas do tabuleiro, em pixels de arte
+// (escolhida em ajustarTamanho).
 function tamanhoDaCasa() {
-    if (jogo.tamanho <= 9) {
-        return 16;
-    }
-    if (jogo.tamanho <= 13) {
-        return 12;
-    }
-    return 9;
+    return CASA;
 }
 
 // Converte linha ou coluna do tabuleiro para a posição em pixels de arte.
@@ -86,7 +96,7 @@ function pintar(x, y, largura, altura, cor) {
 function desenhar() {
     // Se o tamanho do tabuleiro mudou (por exemplo, ao abrir um .sgf de
     // outro tamanho), recalcula o desenho antes.
-    if (LADO_ARTE !== 2 * MOLDURA + tamanhoDaCasa() * (jogo.tamanho + 1)) {
+    if (TAMANHO_DESENHADO !== jogo.tamanho) {
         ajustarTamanho();
     }
     // Madeira (a função fica em js/pixelart.js).
@@ -274,9 +284,16 @@ function textoDosPontos(pontos) {
     return "Preto " + formatarPontos(pontos.total[PRETO]) + " x " + formatarPontos(pontos.total[BRANCO]) + " Branco";
 }
 
+// Atualiza os textos e os botões e, se os textos mudaram de altura,
+// encaixa o tabuleiro de novo no espaço que sobrou.
+function mostrarVez() {
+    atualizarTextos();
+    reencaixarTabuleiro();
+}
+
 // Atualiza o texto que diz de quem é a vez (ou a contagem e o resultado,
 // no fim), o placar de capturas e os botões.
-function mostrarVez() {
+function atualizarTextos() {
     // Na revisão de lances, os textos e botões são outros (revisao.js),
     // e a posição revisada não é salva por cima da partida.
     mostrarPlacar();
@@ -542,41 +559,81 @@ function aoEscolherTamanho(evento) {
     mostrarPartida();
 }
 
-// Calcula o lado do tabuleiro para caber na janela (largura e altura)
-// e ajusta o canvas. A ampliação é um número inteiro de pixels FÍSICOS
-// da tela por pixel de arte: assim todos os pixels ficam do mesmo
-// tamanho, mesmo em telas com escala de 125% ou 150% e no celular.
-function ajustarTamanho() {
-    // O desenho em pixels de arte depende do tamanho do tabuleiro.
-    LADO_ARTE = 2 * MOLDURA + tamanhoDaCasa() * (jogo.tamanho + 1);
-    arte.width = LADO_ARTE;
-    arte.height = LADO_ARTE;
-    pontoMouse = null;
-
-    // Na revisão de lances a barra de botões é mais alta: sobra menos espaço.
-    var espaco = ESPACO_TEXTOS;
-    if (revisao !== null) {
-        espaco = espaco + 110;
-    }
-    var lado = Math.min(window.innerWidth - 32, window.innerHeight - espaco);
+// Espaço que sobra para o tabuleiro na janela, em pixels da página.
+// Mede de verdade o que os textos e botões ocupam (a página inteira
+// menos o próprio tabuleiro), em vez de reservar um espaço fixo.
+function ladoDisponivel() {
+    var alturaPagina = document.body.getBoundingClientRect().height;
+    var alturaTabuleiro = canvas.getBoundingClientRect().height;
+    var resto = alturaPagina - alturaTabuleiro;
+    var lado = Math.min(window.innerWidth - 32, window.innerHeight - resto - FOLGA);
     if (lado > LADO_MAXIMO) {
         lado = LADO_MAXIMO;
     }
     if (lado < LADO_MINIMO) {
         lado = LADO_MINIMO;
     }
+    return lado;
+}
 
+// Calcula o tamanho do tabuleiro para caber na janela e ajusta o canvas.
+// A ampliação é um número inteiro de pixels FÍSICOS da tela por pixel
+// de arte: assim todos os pixels ficam do mesmo tamanho, mesmo em telas
+// com escala de 125% ou 150% e no celular. Para não desperdiçar espaço
+// com esse arredondamento, testa vários tamanhos de casa e fica com o
+// que deixa o tabuleiro maior.
+function ajustarTamanho() {
     // Quantos pixels físicos cabem em 1 pixel da página (2 ou mais em
     // celulares, 1,25 em muitos notebooks).
     var escalaTela = window.devicePixelRatio || 1;
-    AMPLIACAO = Math.floor(lado * escalaTela / LADO_ARTE);
-    if (AMPLIACAO < 1) {
-        AMPLIACAO = 1;
+    var disponivel = Math.floor(ladoDisponivel() * escalaTela);
+
+    var limites = casasPossiveis(jogo.tamanho);
+    var melhorLado = 0;
+    for (var casa = limites[0]; casa <= limites[1]; casa++) {
+        var ladoArte = 2 * MOLDURA + casa * (jogo.tamanho + 1);
+        var ampliacao = Math.floor(disponivel / ladoArte);
+        if (ampliacao < 1) {
+            ampliacao = 1;
+        }
+        // Com o mesmo tamanho final, prefere a casa maior (mais detalhe).
+        if (ladoArte * ampliacao >= melhorLado) {
+            melhorLado = ladoArte * ampliacao;
+            CASA = casa;
+            LADO_ARTE = ladoArte;
+            AMPLIACAO = ampliacao;
+        }
     }
-    canvas.width = LADO_ARTE * AMPLIACAO;
-    canvas.height = LADO_ARTE * AMPLIACAO;
+    // Tabuleiro de outro tamanho: o ponto sob o mouse não vale mais.
+    if (TAMANHO_DESENHADO !== jogo.tamanho) {
+        pontoMouse = null;
+    }
+    TAMANHO_DESENHADO = jogo.tamanho;
+
+    // Mudar o tamanho de um canvas apaga o desenho dele: só muda quando
+    // o tamanho for outro de verdade.
+    if (arte.width !== LADO_ARTE) {
+        arte.width = LADO_ARTE;
+        arte.height = LADO_ARTE;
+    }
+    if (canvas.width !== LADO_ARTE * AMPLIACAO) {
+        canvas.width = LADO_ARTE * AMPLIACAO;
+        canvas.height = LADO_ARTE * AMPLIACAO;
+    }
     canvas.style.width = (canvas.width / escalaTela) + "px";
     canvas.style.height = (canvas.height / escalaTela) + "px";
+}
+
+// Se os textos mudaram de tamanho (por exemplo, a explicação da
+// contagem aparece) e a página passou da altura da janela, ou se
+// sobrou espaço, ajusta o tabuleiro de novo.
+function reencaixarTabuleiro() {
+    var ladoAntes = canvas.width;
+    var casaAntes = CASA;
+    ajustarTamanho();
+    if (canvas.width !== ladoAntes || CASA !== casaAntes) {
+        desenhar();
+    }
 }
 
 window.addEventListener("load", iniciar);
