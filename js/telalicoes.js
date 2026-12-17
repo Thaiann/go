@@ -86,7 +86,7 @@ function montarListaDeLicoes() {
         item.innerHTML = `
             <button type="button" class="${feita ? "" : "botaoDourado"}">${numero + 1}. ${titulo}</button>
             <span class="resumoLicao">${resumo}</span>
-            <span class="marcaLicao">${feita ? "✓ feita" : ""}</span>`;
+            <span class="marcaLicao">${feita ? "✓ Concluída" : ""}</span>`;
         item.querySelector("button").addEventListener("click", () => comecarLicao(numero));
         return item;
     }));
@@ -95,7 +95,7 @@ function montarListaDeLicoes() {
     const liberada = todasAsLicoesFeitas(feitas);
     elemento("textoPartidaMestre").textContent = liberada
         ? "Aplique o que aprendeu numa partida no 9x9. Você joga de Preto."
-        : `${PARTIDA_DO_MESTRE.trancada} Feitas: ${LICOES.filter(({ id }) => feitas.includes(id)).length} de ${LICOES.length}.`;
+        : `${PARTIDA_DO_MESTRE.trancada} Concluídas: ${LICOES.filter(({ id }) => feitas.includes(id)).length} de ${LICOES.length}.`;
     for (const botao of elemento("caixaPartidaMestre").querySelectorAll("button[data-nivel]")) {
         botao.disabled = !liberada;
     }
