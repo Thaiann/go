@@ -18,7 +18,7 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 - No navegador do app, abra o jogo e os testes sempre pelo WAMP (http://localhost/go/ e http://localhost/go/testes.html), nunca como arquivo (file:///): assim os .js não carregam e os testes falham à toa.
 - Depois do commit de cada etapa, envie para o GitHub com `git push`. Não mude a visibilidade do repositório nem ligue o GitHub Pages sem eu pedir.
 - A cada etapa com algo visível, atualize o README.md (vitrine pública do projeto).
-- Não usar o operador ternário `?:` no código: use `if/else`.
+- Pode usar o operador ternário `?:` e outros recursos atuais do JavaScript quando deixarem o código mais simples.
 
 ## Plano
 
