@@ -619,13 +619,14 @@ canvas.mestre {
 }
 
 /* Mestre no canto da partida (js/dica.js e js/telalicoes.js): fica por
-   cima de tudo, no canto de cima à esquerda (ao lado do título, onde
-   não há botões), sem empurrar o tabuleiro. O Mestre fica na ponta e o
-   balão ao lado dele, mais largo quando a janela tem espaço sobrando à
-   esquerda do tabuleiro. */
+   cima de tudo, à esquerda do tabuleiro, mais ou menos na altura do
+   meio dele (assim não cobre o título nem o objetivo da lição), sem
+   empurrar o tabuleiro. O Mestre fica na ponta e o balão ao lado dele,
+   mais largo quando a janela tem espaço sobrando à esquerda do
+   tabuleiro. */
 #mestreCanto {
     position: fixed;
-    top: 10px;
+    top: 40vh;
     left: 10px;
     z-index: 5;
     margin: 0;
