@@ -660,3 +660,190 @@ canvas.mestre {
 #balaoCanto::before {
     top: 22px;
 }
+
+/* ---------------------------------------------------------------------
+   Personagens dos jogadores (js/jogadores.js)
+   --------------------------------------------------------------------- */
+
+/* Tela "Quem vai jogar?": um cartão para cada cor, lado a lado */
+.escolhaJogadores {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 28px;
+    margin: 12px auto;
+}
+
+.cartaoEscolha {
+    width: 420px;
+    max-width: calc(100vw - 40px);
+    padding: 10px 14px;
+}
+
+.cartaoEscolha h3 {
+    font-family: "Press Start 2P", monospace;
+    font-size: 14px;
+    margin: 6px 0 10px 0;
+}
+
+.cartaoEscolha h3 small {
+    font-family: "VT323", monospace;
+    font-size: 20px;
+    color: #ddd5c0;
+}
+
+/* Campo do nome no mesmo estilo pixel */
+.cartaoEscolha input {
+    font-family: "VT323", monospace;
+    font-size: 22px;
+    width: 200px;
+    padding: 2px 8px;
+    color: var(--contorno);
+    background: var(--pedra-branca);
+    border: 3px solid var(--contorno);
+    border-radius: 0;
+}
+
+.cartaoEscolha input:focus-visible {
+    outline: 3px solid var(--destaque);
+    outline-offset: 2px;
+}
+
+.opcoesPersonagem {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 12px 0 4px 0;
+}
+
+/* Cada personagem é um botão com o desenho e o nome embaixo */
+.opcaoPersonagem {
+    --face: var(--painel-escuro);
+    --base: #0e1822;
+    --brilho: var(--borda-painel);
+    --letra: var(--texto);
+    width: 92px;
+    padding: 6px 2px 12px 2px;
+    font-family: "VT323", monospace;
+    font-size: 17px;
+    line-height: 1;
+}
+
+.opcaoPersonagem canvas {
+    display: block;
+    margin: 0 auto 4px auto;
+    image-rendering: pixelated;
+}
+
+/* O escolhido fica dourado */
+.opcaoPersonagem[aria-pressed="true"] {
+    --face: var(--destaque);
+    --base: #b8860b;
+    --brilho: #fff0a0;
+    --letra: var(--contorno);
+}
+
+.personagemEscolhido {
+    margin: 4px 0;
+    color: #ddd5c0;
+}
+
+/* Na partida: os dois personagens à direita do tabuleiro (o Mestre do
+   canto fica à esquerda), um embaixo do outro, a partir do topo do
+   tabuleiro (--topo-tabuleiro, posta por js/tela.js). */
+#jogadoresPartida {
+    position: absolute;
+    top: calc(var(--topo-tabuleiro, 160px) + 4px);
+    left: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px);
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* Cartão de um jogador: o desenho à esquerda e o nome e a cor ao lado */
+.cartaoJogador {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 8px;
+    align-items: center;
+    width: 220px;
+    padding: 6px 8px;
+    text-align: left;
+    opacity: 0.55;
+    background: var(--painel);
+    box-shadow:
+        4px 0 0 var(--contorno),
+        -4px 0 0 var(--contorno),
+        0 4px 0 var(--contorno),
+        0 -4px 0 var(--contorno),
+        inset 4px 4px 0 var(--borda-painel),
+        inset -4px -4px 0 var(--painel-escuro);
+}
+
+.cartaoJogador canvas {
+    grid-row: 1 / -1;
+    display: block;
+    margin: 0 auto;
+    image-rendering: pixelated;
+}
+
+.cartaoJogador p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.nomeNoCartao {
+    grid-area: 2 / 2;
+    font-size: 22px;
+}
+
+.corNoCartao {
+    grid-area: 3 / 2;
+    font-size: 18px;
+    color: #ddd5c0;
+}
+
+/* Jogador da vez (e quem venceu, no fim): aceso e com moldura dourada */
+.cartaoJogador.daVez,
+.cartaoJogador.venceu {
+    opacity: 1;
+    box-shadow:
+        4px 0 0 var(--destaque),
+        -4px 0 0 var(--destaque),
+        0 4px 0 var(--destaque),
+        0 -4px 0 var(--destaque),
+        inset 4px 4px 0 var(--borda-painel),
+        inset -4px -4px 0 var(--painel-escuro);
+}
+
+.cartaoJogador.daVez .corNoCartao::after {
+    content: "Sua vez!";
+    display: block;
+    color: var(--destaque);
+}
+
+/* Janela estreita: encostados na borda direita */
+@media (max-width: 1150px) {
+    #jogadoresPartida {
+        left: auto;
+        right: 10px;
+    }
+}
+
+/* Janela bem estreita (celular): lado a lado, em cima do tabuleiro */
+@media (max-width: 800px) {
+    #jogadoresPartida {
+        position: static;
+        flex-direction: row;
+        justify-content: center;
+        margin: 6px 0 10px 0;
+    }
+}
+
+@media (max-width: 800px) {
+    .cartaoJogador {
+        width: 160px;
+    }
+}

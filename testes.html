@@ -16,17 +16,19 @@
     <ul id="lista"></ul>
 
     <!-- Os testes usam só as regras, nunca a tela -->
-    <script src="js/regras.js?v=20261218b"></script>
-    <script src="js/sgf.js?v=20261218b"></script>
-    <script src="js/sons.js?v=20261218b"></script>
+    <script src="js/regras.js?v=20261218e"></script>
+    <script src="js/sgf.js?v=20261218e"></script>
+    <script src="js/sons.js?v=20261218e"></script>
     <!-- Desenho do Mestre e lógica do balão de fala (só a lógica é testada) -->
-    <script src="js/pixelart.js?v=20261218b"></script>
-    <script src="js/mestre.js?v=20261218b"></script>
+    <script src="js/pixelart.js?v=20261218e"></script>
+    <script src="js/mestre.js?v=20261218e"></script>
     <!-- O que o Mestre consegue provar: dica e comentários -->
-    <script src="js/analise.js?v=20261218b"></script>
+    <script src="js/analise.js?v=20261218e"></script>
     <!-- Lições do Mestre (dados e lógica) e o Mestre como adversário -->
-    <script src="js/licoes.js?v=20261218b"></script>
-    <script src="js/tutorial.js?v=20261218b"></script>
+    <script src="js/licoes.js?v=20261218e"></script>
+    <script src="js/tutorial.js?v=20261218e"></script>
+    <!-- Personagens dos jogadores (desenhos e lógica) -->
+    <script src="js/personagens.js?v=20261218e"></script>
     <script>
         // ---------------------------------------------------------------
         // Mini sistema de testes: cada teste vira uma linha verde ou vermelha.
@@ -1511,6 +1513,105 @@
             const depoisCalmo = JSON.parse(JSON.stringify(calmo));
             jogar(depoisCalmo, 4, 4);
             igual(comentarioNaPartida(calmo, depoisCalmo, { cor: PRETO, linha: 4, coluna: 4 }), null, "nada a dizer");
+        });
+
+        // ---------------------------------------------------------------
+        // Personagens dos jogadores (js/personagens.js)
+        // ---------------------------------------------------------------
+
+        teste("Personagens: 4 desenhos completos, com cor para cada letra", () => {
+            igual(IDS_DOS_PERSONAGENS.length, 4, "quatro personagens");
+            for (const id of IDS_DOS_PERSONAGENS) {
+                const { cabeca } = PERSONAGENS[id];
+                igual(cabeca.length + CORPO_DO_PERSONAGEM.length, PERSONAGEM_ALTURA, `${id}: altura`);
+                igual([...cabeca, ...CORPO_DO_PERSONAGEM].every(linha => [...linha].length === 16), true, `${id}: meias linhas de 16`);
+                const cores = coresDoPersonagem(id);
+                for (const expressao of Object.keys(EXPRESSOES_DO_PERSONAGEM)) {
+                    const grade = gradeDoPersonagem(id, { expressao });
+                    igual(grade.length, PERSONAGEM_ALTURA, `${id}/${expressao}: linhas`);
+                    igual(grade.every(linha => linha.length === PERSONAGEM_LARGURA), true, `${id}/${expressao}: largura`);
+                    const semCor = grade.flat().filter(letra => letra !== "." && !cores[letra]);
+                    igual(semCor.join(""), "", `${id}/${expressao}: letras sem cor`);
+                }
+            }
+        });
+
+        teste("Personagens: expressões e piscada mudam o desenho", () => {
+            const emTexto = opcoes => gradeDoPersonagem("monge", opcoes).map(linha => linha.join("")).join("\n");
+            const neutro = emTexto({});
+            for (const opcoes of [{ expressao: "feliz" }, { expressao: "susto" }, { expressao: "triste" }, { piscando: true }]) {
+                igual(emTexto(opcoes) !== neutro, true, JSON.stringify(opcoes));
+            }
+        });
+
+        teste("Personagens: detalhes atrás do corpo não cobrem o corpo", () => {
+            // A cauda da raposa passa atrás da manga: a manga continua lá.
+            const raposa = gradeDoPersonagem("raposa");
+            const espadachim = gradeDoPersonagem("espadachim");
+            igual(raposa[25][CORPO_LARGURA - 1 - 2 + MARGEM_PERSONAGEM], "k", "contorno da manga direita");
+            igual(raposa[20].slice(-6).join("").includes("w"), true, "ponta branca da cauda aparece");
+            igual(espadachim[15].slice(0, 9).join("").includes("y"), true, "guarda da espada aparece");
+        });
+
+        teste("Escolha dos jogadores: lê o que foi guardado e corrige o que não vale", () => {
+            igual(lerJogadores(null)[PRETO].personagem, "espadachim", "sem nada guardado: padrão do Preto");
+            igual(lerJogadores("{quebrado")[BRANCO].personagem, "raposa", "texto quebrado: padrão do Branco");
+            const lidos = lerJogadores(JSON.stringify({
+                [PRETO]: { personagem: "princesa", nome: "   Ana   Clara  " },
+                [BRANCO]: { personagem: "dragao", nome: "Um nome comprido demais" }
+            }));
+            igual(lidos[PRETO].personagem, "princesa", "personagem válido");
+            igual(lidos[PRETO].nome, "Ana Clara", "espaços limpos");
+            igual(lidos[BRANCO].personagem, "raposa", "personagem que não existe volta ao padrão");
+            igual(lidos[BRANCO].nome.length, NOME_MAXIMO, "nome cortado no tamanho máximo");
+            const iguais = lerJogadores(JSON.stringify({ [PRETO]: { personagem: "monge" }, [BRANCO]: { personagem: "monge" } }));
+            igual(iguais[PRETO].personagem, "monge", "o Preto fica com o dele");
+            igual(iguais[BRANCO].personagem !== "monge", true, "o Branco fica com outro");
+        });
+
+        teste("Escolha dos jogadores: nomes nos textos, ou a cor quando não há nome", () => {
+            const jogadores = lerJogadores(JSON.stringify({ [PRETO]: { nome: "Ana" } }));
+            igual(textoDaVezDe(jogadores, PRETO), "Vez de Ana (Preto)", "com nome");
+            igual(textoDaVezDe(jogadores, BRANCO), "Vez do Branco", "sem nome");
+            igual(quemJoga(jogadores, PRETO), "Ana (Preto)", "quem joga, com nome");
+            igual(quemJoga(null, BRANCO), "Branco", "contra o Mestre: só a cor");
+            igual(nomeDoJogador(jogadores, PRETO), "Ana", "nome curto");
+            igual(nomeDoJogador(jogadores, BRANCO), "Branco", "nome curto sem nome");
+        });
+
+        teste("Reações dos personagens: captura, desfazer, vitória e desistência", () => {
+            const antes = posicao(["OX"]);
+            const depois = JSON.parse(JSON.stringify(antes));
+            jogar(depois, 1, 0); // o Preto captura a pedra branca do canto
+            const captura = reacoesDoLance(resumoParaPersonagens(antes), resumoParaPersonagens(depois));
+            igual(captura[PRETO], "comemorar", "quem capturou comemora");
+            igual(captura[BRANCO], "susto", "quem perdeu a pedra leva susto");
+            desfazer(depois);
+            const desfeito = reacoesDoLance(resumoParaPersonagens(antes), resumoParaPersonagens(depois));
+            igual(desfeito[PRETO] === null && desfeito[BRANCO] === null, true, "desfazer não reage");
+
+            const jogo = criarJogo(9);
+            const inicio = resumoParaPersonagens(jogo);
+            igual(expressaoDoJogador(inicio, PRETO), "neutro", "durante a partida: neutro");
+            desistir(jogo, PRETO);
+            const fim = resumoParaPersonagens(jogo);
+            const desistencia = reacoesDoLance(inicio, fim);
+            igual(desistencia[BRANCO], "vitoria", "quem venceu comemora a vitória");
+            igual(desistencia[PRETO], "derrota", "quem desistiu fica triste");
+            igual(expressaoDoJogador(fim, BRANCO), "feliz", "depois: vencedor feliz");
+            igual(expressaoDoJogador(fim, PRETO), "triste", "depois: perdedor triste");
+
+            const contagem = criarJogo(9);
+            jogar(contagem, 4, 4);
+            passar(contagem);
+            passar(contagem);
+            const antesDoAcordo = resumoParaPersonagens(contagem);
+            igual(antesDoAcordo.acabou, false, "dois passes ainda não é o fim: falta a contagem");
+            concordar(contagem, PRETO);
+            concordar(contagem, BRANCO);
+            const vitoria = reacoesDoLance(antesDoAcordo, resumoParaPersonagens(contagem));
+            igual(vitoria[PRETO], "vitoria", "a contagem aceita dá a vitória ao Preto (81 x 7,5)");
+            igual(vitoria[BRANCO], "derrota", "e a derrota ao Branco");
         });
 
         // Resumo no topo da página.

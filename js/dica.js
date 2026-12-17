@@ -140,9 +140,11 @@ function darParabens() {
         abrirMestreDoCanto(jogo.vencedor === partidaDoMestre.cor ? derrota : vitoria, "parabens");
         return;
     }
-    const vencedor = nomeDaCor(jogo.vencedor);
+    // Com os nomes digitados na escolha dos jogadores (js/jogadores.js).
+    const vencedor = nomeDoJogador(jogadores, jogo.vencedor);
+    const perdedor = jogadores[outraCor(jogo.vencedor)].nome || `O ${nomeDaCor(outraCor(jogo.vencedor))}`;
     const comoFoi = jogo.motivoFim === "desistencia"
-        ? `O ${nomeDaCor(outraCor(jogo.vencedor))} desistiu. Saber a hora de desistir também faz parte do Go.`
+        ? `${perdedor} desistiu. Saber a hora de desistir também faz parte do Go.`
         : `Venceu por ${formatarPontos(jogo.resultado.diferenca)} pontos.`;
     abrirMestreDoCanto([
         { texto: `Gōngxǐ huòshèng, ${vencedor}! Parabéns pela vitória! ${comoFoi}`, pose: "explicando", expressao: "feliz" },

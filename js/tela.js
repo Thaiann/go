@@ -348,6 +348,8 @@ function atualizarTextos() {
     // Na revisão de lances, os textos e botões são outros (revisao.js),
     // e a posição revisada não é salva por cima da partida.
     mostrarPlacar();
+    // Personagens dos jogadores ao lado do tabuleiro (js/jogadores.js).
+    atualizarJogadoresNaPartida();
     if (revisao !== null) {
         mostrarBarraRevisao();
         return;
@@ -391,10 +393,12 @@ function atualizarTextos() {
     const nomeDoBotao = partidaDoMestre !== null ? "Voltar às lições" : "Novo jogo";
     elemento("botaoNovoJogo").textContent = nomeDoBotao;
     const jogarDeNovo = `Clique em ${nomeDoBotao} para jogar de novo.`;
+    // Nomes dos jogadores (js/jogadores.js); contra o Mestre, as cores.
+    const nomes = jogadoresDaPartida();
 
     if (jogo.motivoFim === "desistencia") {
         textoVez.textContent = "Fim de jogo";
-        textoResultado.textContent = `${nomeDaCor(outraCor(jogo.vencedor))} desistiu. ${nomeDaCor(jogo.vencedor)} venceu! ${jogarDeNovo}`;
+        textoResultado.textContent = `${quemJoga(nomes, outraCor(jogo.vencedor))} desistiu. ${quemJoga(nomes, jogo.vencedor)} venceu! ${jogarDeNovo}`;
         return;
     }
 
@@ -402,7 +406,7 @@ function atualizarTextos() {
         const pontos = pontosParaMostrar();
         if (jogo.contagemConfirmada) {
             textoVez.textContent = "Fim de jogo";
-            textoResultado.textContent = `${textoDosPontos(pontos)}. ${nomeDaCor(pontos.vencedor)} venceu por ${formatarPontos(pontos.diferenca)} pontos! ${jogarDeNovo}`;
+            textoResultado.textContent = `${textoDosPontos(pontos)}. ${quemJoga(nomes, pontos.vencedor)} venceu por ${formatarPontos(pontos.diferenca)} pontos! ${jogarDeNovo}`;
         } else {
             textoVez.textContent = "Contagem de pontos";
             textoResultado.textContent = "Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. " +
@@ -414,11 +418,11 @@ function atualizarTextos() {
         return;
     }
 
-    textoVez.textContent = "Vez do " + nomeDaCor(jogo.vez);
+    textoVez.textContent = textoDaVezDe(nomes, jogo.vez);
     // Se todas as jogadas seriam suicídio (ou ko), avisa que o jeito é passar.
     textoResultado.textContent = temJogadaPermitida(jogo)
         ? ""
-        : `${nomeDaCor(jogo.vez)} não tem nenhuma jogada permitida (todas seriam suicídio ou ko). Clique em Passar a vez.`;
+        : `${quemJoga(nomes, jogo.vez)} não tem nenhuma jogada permitida (todas seriam suicídio ou ko). Clique em Passar a vez.`;
 }
 
 // Mostra o placar de pedras capturadas por cada jogador.
@@ -435,10 +439,13 @@ function textoDoAcordo() {
 // Faz uma ação da partida e toca o som dela: compara o jogo antes e
 // depois (somDaAcao fica em js/sons.js). "acao" devolve "" quando deu
 // certo, ou o motivo de não poder. Devolve o mesmo que a ação.
+// Os personagens dos jogadores reagem junto (js/jogadores.js).
 function comSom(acao) {
     const antes = resumoParaSom(jogo);
+    const antesPersonagens = resumoParaPersonagens(jogo);
     const motivo = acao();
     tocarSom(somDaAcao(antes, resumoParaSom(jogo), motivo));
+    reagirPersonagens(antesPersonagens, resumoParaPersonagens(jogo));
     return motivo;
 }
 
@@ -474,7 +481,7 @@ function aoContinuar() {
 // Botão "Passar a vez".
 function aoPassar() {
     const quemPassou = jogo.vez;
-    mostrarResultadoDaAcao(comSom(() => passar(jogo)), nomeDaCor(quemPassou) + " passou a vez.");
+    mostrarResultadoDaAcao(comSom(() => passar(jogo)), `${quemJoga(jogadoresDaPartida(), quemPassou)} passou a vez.`);
     atualizarTudo();
 }
 
@@ -482,7 +489,7 @@ function aoPassar() {
 // Pede confirmação para não desistir sem querer.
 function aoDesistir() {
     const cor = jogo.vez;
-    if (!window.confirm(nomeDaCor(cor) + ", quer mesmo desistir?")) {
+    if (!window.confirm(`${nomeDoJogador(jogadoresDaPartida(), cor)}, quer mesmo desistir?`)) {
         return;
     }
     mostrarMensagem(comSom(() => desistir(jogo, cor)));
@@ -616,10 +623,16 @@ function mostrarPartida() {
     atualizarTudo();
 }
 
-// Clique num dos botões de tamanho: começa uma partida nova (com o som
-// de início, de js/sons.js).
+// Clique num dos botões de tamanho: antes de começar, os jogadores
+// escolhem nome e personagem (js/jogadores.js).
 function aoEscolherTamanho(evento) {
-    jogo = criarJogo(Number(evento.currentTarget.dataset.tamanho));
+    escolherJogadores(Number(evento.currentTarget.dataset.tamanho));
+}
+
+// Começa uma partida nova entre dois jogadores (com o som de início, de
+// js/sons.js). Chamado pela tela de escolha dos jogadores.
+function comecarPartida(tamanho) {
+    jogo = criarJogo(tamanho);
     partidaDoMestre = null; // partida entre dois jogadores
     mostrarMensagem("");
     mostrarPartida();
@@ -680,6 +693,8 @@ function ajustarTamanho() {
     canvas.style.width = canvas.style.height = (canvas.width / escalaTela) + "px";
     // O Mestre do canto se posiciona ao lado do tabuleiro (css/estilo.css).
     document.documentElement.style.setProperty("--lado-tabuleiro", canvas.style.width);
+    // Os personagens dos jogadores começam na altura do topo do tabuleiro.
+    document.documentElement.style.setProperty("--topo-tabuleiro", `${canvas.getBoundingClientRect().top + window.scrollY}px`);
 }
 
 // Se os textos mudaram de tamanho (por exemplo, a explicação da

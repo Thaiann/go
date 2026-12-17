@@ -7,8 +7,8 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261218b">
-    <link rel="stylesheet" href="css/estilo.css?v=20261218b">
+    <link rel="stylesheet" href="css/fontes.css?v=20261218e">
+    <link rel="stylesheet" href="css/estilo.css?v=20261218e">
 </head>
 <body>
     <h1>Jogo de Go</h1>
@@ -52,6 +52,32 @@
         <input id="arquivoSgf" type="file" accept=".sgf" hidden>
     </div>
 
+    <!-- Escolha dos jogadores (js/jogadores.js): aparece depois do tamanho
+         do tabuleiro. Os botões dos personagens são criados pelo
+         JavaScript; a escolha fica guardada para as próximas partidas. -->
+    <div id="telaJogadores" hidden>
+        <h2>Quem vai jogar?</h2>
+        <p id="textoTamanhoEscolhido"></p>
+        <div class="escolhaJogadores">
+            <div class="caixaPixel cartaoEscolha" data-cor="1">
+                <h3>Preto <small>(começa)</small></h3>
+                <label>Nome: <input id="nomePreto" type="text" maxlength="14" placeholder="Preto" autocomplete="off"></label>
+                <div class="opcoesPersonagem"></div>
+                <p class="personagemEscolhido"></p>
+            </div>
+            <div class="caixaPixel cartaoEscolha" data-cor="2">
+                <h3>Branco <small>(ganha 7,5 de komi)</small></h3>
+                <label>Nome: <input id="nomeBranco" type="text" maxlength="14" placeholder="Branco" autocomplete="off"></label>
+                <div class="opcoesPersonagem"></div>
+                <p class="personagemEscolhido"></p>
+            </div>
+        </div>
+        <p>
+            <button id="botaoComecarPartida" class="botaoDourado" type="button">Começar a partida</button>
+            <button id="botaoVoltarJogadores" type="button">Voltar</button>
+        </p>
+    </div>
+
     <!-- Lista de lições do Mestre (js/telalicoes.js). Os textos das
          lições ficam em js/licoes.js. -->
     <div id="telaLicoes" hidden>
@@ -75,6 +101,21 @@
         <p id="placar"></p>
         <p id="mensagem"></p>
         <p id="resultado"></p>
+
+        <!-- Personagens dos jogadores, ao lado do tabuleiro (js/jogadores.js).
+             O da vez fica em destaque. -->
+        <div id="jogadoresPartida" hidden>
+            <div class="cartaoJogador" data-cor="1">
+                <canvas aria-hidden="true"></canvas>
+                <p class="nomeNoCartao"></p>
+                <p class="corNoCartao">Preto</p>
+            </div>
+            <div class="cartaoJogador" data-cor="2">
+                <canvas aria-hidden="true"></canvas>
+                <p class="nomeNoCartao"></p>
+                <p class="corNoCartao">Branco</p>
+            </div>
+        </div>
 
         <!-- O tabuleiro é desenhado neste canvas por js/tela.js -->
         <canvas id="tabuleiro"></canvas>
@@ -179,20 +220,23 @@
     </div>
 
     <!-- Ordem importa: primeiro as regras, depois a tela -->
-    <script src="js/regras.js?v=20261218b"></script>
-    <script src="js/sgf.js?v=20261218b"></script>
-    <script src="js/pixelart.js?v=20261218b"></script>
-    <script src="js/sons.js?v=20261218b"></script>
-    <script src="js/tela.js?v=20261218b"></script>
-    <script src="js/salvar.js?v=20261218b"></script>
-    <script src="js/revisao.js?v=20261218b"></script>
-    <script src="js/mestre.js?v=20261218b"></script>
-    <script src="js/boasvindas.js?v=20261218b"></script>
-    <script src="js/analise.js?v=20261218b"></script>
-    <script src="js/dica.js?v=20261218b"></script>
+    <script src="js/regras.js?v=20261218e"></script>
+    <script src="js/sgf.js?v=20261218e"></script>
+    <script src="js/pixelart.js?v=20261218e"></script>
+    <script src="js/sons.js?v=20261218e"></script>
+    <script src="js/tela.js?v=20261218e"></script>
+    <script src="js/salvar.js?v=20261218e"></script>
+    <script src="js/revisao.js?v=20261218e"></script>
+    <script src="js/mestre.js?v=20261218e"></script>
+    <script src="js/boasvindas.js?v=20261218e"></script>
+    <script src="js/analise.js?v=20261218e"></script>
+    <script src="js/dica.js?v=20261218e"></script>
+    <!-- Personagens dos jogadores: desenhos e lógica, depois a tela -->
+    <script src="js/personagens.js?v=20261218e"></script>
+    <script src="js/jogadores.js?v=20261218e"></script>
     <!-- Lições do Mestre: dados (editáveis), lógica e tela -->
-    <script src="js/licoes.js?v=20261218b"></script>
-    <script src="js/tutorial.js?v=20261218b"></script>
-    <script src="js/telalicoes.js?v=20261218b"></script>
+    <script src="js/licoes.js?v=20261218e"></script>
+    <script src="js/tutorial.js?v=20261218e"></script>
+    <script src="js/telalicoes.js?v=20261218e"></script>
 </body>
 </html>
