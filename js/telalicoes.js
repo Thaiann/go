@@ -99,15 +99,6 @@ function montarListaDeLicoes() {
     for (const botao of elemento("caixaPartidaMestre").querySelectorAll("button[data-nivel]")) {
         botao.disabled = !liberada;
     }
-    elemento("botaoApagarProgresso").hidden = feitas.length === 0;
-}
-
-// Botão "Apagar o progresso": pede confirmação antes.
-function aoApagarProgresso() {
-    pedirConfirmacao("Apagar o progresso das lições? As marcas de lição feita somem e a partida contra o Mestre fica trancada de novo.", () => {
-        salvarLicoesFeitas([]);
-        montarListaDeLicoes();
-    });
 }
 
 // ---------------------------------------------------------------------
@@ -350,7 +341,6 @@ function fazerLanceDoMestre() {
 window.addEventListener("load", () => {
     elemento("botaoLicoes").addEventListener("click", abrirTelaLicoes);
     elemento("botaoVoltarLicoes").addEventListener("click", voltarDasLicoes);
-    elemento("botaoApagarProgresso").addEventListener("click", aoApagarProgresso);
     for (const botao of elemento("caixaPartidaMestre").querySelectorAll("button[data-nivel]")) {
         botao.addEventListener("click", () => comecarPartidaDoMestre(botao.dataset.nivel));
     }
