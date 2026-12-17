@@ -5,57 +5,51 @@
 // =====================================================================
 
 // Valores possíveis de cada cruzamento do tabuleiro.
-var VAZIO = 0;
-var PRETO = 1;
-var BRANCO = 2;
+const VAZIO = 0;
+const PRETO = 1;
+const BRANCO = 2;
 
 // Pontos extras do branco por começar depois. O meio ponto evita empate.
-var KOMI = 7.5;
+const KOMI = 7.5;
+
+// Cria uma grade tamanho x tamanho com o mesmo valor em todos os pontos.
+function criarGrade(tamanho, valor) {
+    return Array.from({ length: tamanho }, () => Array(tamanho).fill(valor));
+}
+
+// Chave de texto de um ponto ("linha,coluna"), usada nos objetos que
+// guardam pontos (pedras mortas, pontos já visitados...).
+function chaveDe(linha, coluna) {
+    return linha + "," + coluna;
+}
 
 // Cria um jogo novo, com o tabuleiro vazio e o preto começando.
 // "tamanho" é o número de linhas (9 para o tabuleiro 9x9).
 function criarJogo(tamanho) {
-    var tabuleiro = [];
-    for (var linha = 0; linha < tamanho; linha++) {
-        var linhaDoTabuleiro = [];
-        for (var coluna = 0; coluna < tamanho; coluna++) {
-            linhaDoTabuleiro.push(VAZIO);
-        }
-        tabuleiro.push(linhaDoTabuleiro);
-    }
-
-    var jogo = {
-        tamanho: tamanho,       // número de linhas e de colunas
-        tabuleiro: tabuleiro,   // tabuleiro[linha][coluna] = VAZIO, PRETO ou BRANCO
-        vez: PRETO,             // de quem é a vez: o preto sempre começa
-        ultimaJogada: null,     // { linha, coluna } da última pedra colocada
-        capturas: {},           // capturas[PRETO] e capturas[BRANCO]: pedras capturadas por cada um
-        posicaoAnterior: null,  // o tabuleiro (em texto) de antes da última jogada, para a regra do ko
-        passesSeguidos: 0,      // quantos passes seguidos aconteceram (2 encerra a partida)
-        ultimoPasse: VAZIO,     // cor de quem acabou de passar (VAZIO se a última ação foi uma jogada)
-        fim: false,             // true quando a partida acabou
-        motivoFim: "",          // "passes" (dois passes seguidos) ou "desistencia"
-        vencedor: VAZIO,        // a cor de quem ganhou (na desistência ou depois da contagem)
-        mortas: {},             // pedras marcadas como mortas na contagem, no formato "linha,coluna"
-        acordo: {},             // acordo[PRETO] e acordo[BRANCO]: true quando aquele jogador concordou com a contagem
-        contagemConfirmada: false, // true quando os dois concordaram
-        resultado: null,        // os pontos finais, guardados quando os dois concordam
-        historico: [],          // cópias do jogo de antes de cada jogada ou passe, para o "Desfazer"
-        lances: []              // lista de lances na ordem: { cor, linha, coluna } ou { cor, passe: true } (para o .sgf)
+    return {
+        tamanho,                         // número de linhas e de colunas
+        tabuleiro: criarGrade(tamanho, VAZIO), // tabuleiro[linha][coluna] = VAZIO, PRETO ou BRANCO
+        vez: PRETO,                      // de quem é a vez: o preto sempre começa
+        ultimaJogada: null,              // { linha, coluna } da última pedra colocada
+        capturas: { [PRETO]: 0, [BRANCO]: 0 }, // pedras capturadas por cada um
+        posicaoAnterior: null,           // o tabuleiro (em texto) de antes da última jogada, para a regra do ko
+        passesSeguidos: 0,               // quantos passes seguidos aconteceram (2 encerra a partida)
+        ultimoPasse: VAZIO,              // cor de quem acabou de passar (VAZIO se a última ação foi uma jogada)
+        fim: false,                      // true quando a partida acabou
+        motivoFim: "",                   // "passes" (dois passes seguidos) ou "desistencia"
+        vencedor: VAZIO,                 // a cor de quem ganhou (na desistência ou depois da contagem)
+        mortas: {},                      // pedras marcadas como mortas na contagem, no formato "linha,coluna"
+        acordo: { [PRETO]: false, [BRANCO]: false }, // true quando aquele jogador concordou com a contagem
+        contagemConfirmada: false,       // true quando os dois concordaram
+        resultado: null,                 // os pontos finais, guardados quando os dois concordam
+        historico: [],                   // cópias do jogo de antes de cada jogada ou passe, para o "Desfazer"
+        lances: []                       // lista de lances na ordem: { cor, linha, coluna } ou { cor, passe: true } (para o .sgf)
     };
-    jogo.capturas[PRETO] = 0;
-    jogo.capturas[BRANCO] = 0;
-    jogo.acordo[PRETO] = false;
-    jogo.acordo[BRANCO] = false;
-    return jogo;
 }
 
 // Devolve a cor do adversário.
 function outraCor(cor) {
-    if (cor === PRETO) {
-        return BRANCO;
-    }
-    return PRETO;
+    return cor === PRETO ? BRANCO : PRETO;
 }
 
 // Diz se o ponto (linha, coluna) está dentro do tabuleiro.
@@ -81,19 +75,13 @@ function motivoJogadaProibida(jogo, linha, coluna) {
 // Devolve os vizinhos de um ponto: cima, baixo, esquerda e direita.
 // Diagonal não conta. Pontos fora do tabuleiro ficam de fora da lista.
 function vizinhos(jogo, linha, coluna) {
-    var candidatos = [
+    const candidatos = [
         [linha - 1, coluna],
         [linha + 1, coluna],
         [linha, coluna - 1],
         [linha, coluna + 1]
     ];
-    var lista = [];
-    for (var i = 0; i < candidatos.length; i++) {
-        if (dentroDoTabuleiro(jogo, candidatos[i][0], candidatos[i][1])) {
-            lista.push(candidatos[i]);
-        }
-    }
-    return lista;
+    return candidatos.filter(([l, c]) => dentroDoTabuleiro(jogo, l, c));
 }
 
 // Acha o grupo da pedra em (linha, coluna): todas as pedras da mesma cor
@@ -101,23 +89,19 @@ function vizinhos(jogo, linha, coluna) {
 // (os pontos vazios vizinhos de qualquer pedra do grupo, sem repetir).
 // Devolve { pedras: [[linha, coluna], ...], liberdades: [[linha, coluna], ...] }.
 function grupoDe(jogo, linha, coluna) {
-    var cor = jogo.tabuleiro[linha][coluna];
-    var pedras = [];
-    var liberdades = [];
-    var visitado = {};          // pontos já olhados, no formato "linha,coluna"
-    var aVisitar = [[linha, coluna]];
-    visitado[linha + "," + coluna] = true;
+    const cor = jogo.tabuleiro[linha][coluna];
+    const pedras = [];
+    const liberdades = [];
+    const visitado = { [chaveDe(linha, coluna)]: true }; // pontos já olhados
+    const aVisitar = [[linha, coluna]];
 
     // Vai "espalhando" a partir da primeira pedra, como tinta escorrendo.
     while (aVisitar.length > 0) {
-        var atual = aVisitar.pop();
+        const atual = aVisitar.pop();
         pedras.push(atual);
 
-        var lista = vizinhos(jogo, atual[0], atual[1]);
-        for (var i = 0; i < lista.length; i++) {
-            var l = lista[i][0];
-            var c = lista[i][1];
-            var chave = l + "," + c;
+        for (const [l, c] of vizinhos(jogo, atual[0], atual[1])) {
+            const chave = chaveDe(l, c);
             if (visitado[chave]) {
                 continue;
             }
@@ -133,13 +117,13 @@ function grupoDe(jogo, linha, coluna) {
         }
     }
 
-    return { pedras: pedras, liberdades: liberdades };
+    return { pedras, liberdades };
 }
 
 // Tira do tabuleiro todas as pedras de um grupo.
 function removerPedras(jogo, pedras) {
-    for (var i = 0; i < pedras.length; i++) {
-        jogo.tabuleiro[pedras[i][0]][pedras[i][1]] = VAZIO;
+    for (const [l, c] of pedras) {
+        jogo.tabuleiro[l][c] = VAZIO;
     }
 }
 
@@ -152,14 +136,8 @@ function removerPedras(jogo, pedras) {
 // O próprio histórico e a lista de lances ficam de fora da cópia
 // (a lista de lances só cresce no fim, então o "Desfazer" só tira o último).
 function guardarNoHistorico(jogo) {
-    var historico = jogo.historico;
-    var lances = jogo.lances;
-    jogo.historico = null;
-    jogo.lances = null;
-    var copia = JSON.parse(JSON.stringify(jogo));
-    jogo.historico = historico;
-    jogo.lances = lances;
-    jogo.historico.push(copia);
+    const { historico, lances, ...resto } = jogo;
+    historico.push(JSON.parse(JSON.stringify(resto)));
 }
 
 // Diz se dá para desfazer agora: precisa ter algo no histórico, e a
@@ -167,13 +145,7 @@ function guardarNoHistorico(jogo) {
 // pelos dois). Na contagem ainda em andamento, dá para desfazer o
 // último passe e voltar a jogar.
 function podeDesfazer(jogo) {
-    if (jogo.historico.length === 0) {
-        return false;
-    }
-    if (jogo.motivoFim === "desistencia" || jogo.contagemConfirmada) {
-        return false;
-    }
-    return true;
+    return jogo.historico.length > 0 && jogo.motivoFim !== "desistencia" && !jogo.contagemConfirmada;
 }
 
 // Volta o jogo para como estava antes da última jogada ou passe.
@@ -186,12 +158,10 @@ function desfazer(jogo) {
     if (!podeDesfazer(jogo)) {
         return "A partida acabou.";
     }
-    var anterior = jogo.historico.pop();
-    for (var campo in anterior) {
-        if (campo !== "historico" && campo !== "lances") {
-            jogo[campo] = anterior[campo];
-        }
-    }
+    // "historico" e "lances" continuam os mesmos. (A cópia não tem esses
+    // dois, mas partidas salvas por versões antigas têm, com null.)
+    const { historico, lances, ...anterior } = jogo.historico.pop();
+    Object.assign(jogo, anterior);
     // Cada cópia do histórico corresponde a um lance: tira o último.
     jogo.lances.pop();
     return "";
@@ -199,20 +169,12 @@ function desfazer(jogo) {
 
 // Faz uma cópia do tabuleiro, para testar uma jogada sem mexer no original.
 function copiarTabuleiro(tabuleiro) {
-    var copia = [];
-    for (var l = 0; l < tabuleiro.length; l++) {
-        copia.push(tabuleiro[l].slice());
-    }
-    return copia;
+    return tabuleiro.map(linha => linha.slice());
 }
 
 // Transforma o tabuleiro num texto, para comparar duas posições facilmente.
 function tabuleiroEmTexto(tabuleiro) {
-    var linhas = [];
-    for (var l = 0; l < tabuleiro.length; l++) {
-        linhas.push(tabuleiro[l].join(""));
-    }
-    return linhas.join("/");
+    return tabuleiro.map(linha => linha.join("")).join("/");
 }
 
 // Tenta colocar uma pedra da cor da vez no ponto (linha, coluna).
@@ -221,33 +183,30 @@ function tabuleiroEmTexto(tabuleiro) {
 // Se não puder, não muda nada e devolve o motivo.
 // A pedra colocada nunca se move: só existe a ação de colocar.
 function jogar(jogo, linha, coluna) {
-    var motivo = motivoJogadaProibida(jogo, linha, coluna);
+    const motivo = motivoJogadaProibida(jogo, linha, coluna);
     if (motivo !== "") {
         return motivo;
     }
 
-    var cor = jogo.vez;
-    var adversario = outraCor(cor);
+    const cor = jogo.vez;
+    const adversario = outraCor(cor);
 
     // A jogada é feita primeiro num rascunho (cópia do tabuleiro).
     // Só passa para o jogo de verdade se não for suicídio nem ko.
-    var rascunho = { tamanho: jogo.tamanho, tabuleiro: copiarTabuleiro(jogo.tabuleiro) };
+    const rascunho = { tamanho: jogo.tamanho, tabuleiro: copiarTabuleiro(jogo.tabuleiro) };
     rascunho.tabuleiro[linha][coluna] = cor;
 
     // Captura: olha cada grupo adversário encostado na pedra nova.
     // Se ele ficou sem nenhuma liberdade, sai do tabuleiro.
-    var capturadas = 0;
-    var lista = vizinhos(rascunho, linha, coluna);
-    for (var i = 0; i < lista.length; i++) {
-        var l = lista[i][0];
-        var c = lista[i][1];
+    let capturadas = 0;
+    for (const [l, c] of vizinhos(rascunho, linha, coluna)) {
         // Confere a cor de novo: o grupo pode já ter sido removido
         // por ser vizinho da pedra nova por dois lados.
         if (rascunho.tabuleiro[l][c] === adversario) {
-            var grupo = grupoDe(rascunho, l, c);
+            const grupo = grupoDe(rascunho, l, c);
             if (grupo.liberdades.length === 0) {
                 removerPedras(rascunho, grupo.pedras);
-                capturadas = capturadas + grupo.pedras.length;
+                capturadas += grupo.pedras.length;
             }
         }
     }
@@ -261,8 +220,7 @@ function jogar(jogo, linha, coluna) {
 
     // Ko: a jogada não pode deixar o tabuleiro igualzinho ao que era
     // antes da última jogada do adversário.
-    var textoNovo = tabuleiroEmTexto(rascunho.tabuleiro);
-    if (jogo.posicaoAnterior !== null && textoNovo === jogo.posicaoAnterior) {
+    if (tabuleiroEmTexto(rascunho.tabuleiro) === jogo.posicaoAnterior) {
         return "Ko: não pode recapturar agora. Jogue em outro lugar primeiro.";
     }
 
@@ -271,9 +229,9 @@ function jogar(jogo, linha, coluna) {
     guardarNoHistorico(jogo);
     jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
     jogo.tabuleiro = rascunho.tabuleiro;
-    jogo.capturas[cor] = jogo.capturas[cor] + capturadas;
-    jogo.ultimaJogada = { linha: linha, coluna: coluna };
-    jogo.lances.push({ cor: cor, linha: linha, coluna: coluna });
+    jogo.capturas[cor] += capturadas;
+    jogo.ultimaJogada = { linha, coluna };
+    jogo.lances.push({ cor, linha, coluna });
     jogo.passesSeguidos = 0;
     jogo.ultimoPasse = VAZIO;
     jogo.vez = adversario;
@@ -289,17 +247,19 @@ function temJogadaPermitida(jogo) {
     if (jogo.fim) {
         return false;
     }
-    for (var linha = 0; linha < jogo.tamanho; linha++) {
-        for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
+    for (let linha = 0; linha < jogo.tamanho; linha++) {
+        for (let coluna = 0; coluna < jogo.tamanho; coluna++) {
             if (jogo.tabuleiro[linha][coluna] !== VAZIO) {
                 continue;
             }
             // Cópia só com o que a jogada precisa (sem o histórico, que
             // pode ser grande).
-            var copia = criarJogo(jogo.tamanho);
-            copia.tabuleiro = copiarTabuleiro(jogo.tabuleiro);
-            copia.vez = jogo.vez;
-            copia.posicaoAnterior = jogo.posicaoAnterior;
+            const copia = {
+                ...criarJogo(jogo.tamanho),
+                tabuleiro: copiarTabuleiro(jogo.tabuleiro),
+                vez: jogo.vez,
+                posicaoAnterior: jogo.posicaoAnterior
+            };
             if (jogar(copia, linha, coluna) === "") {
                 return true;
             }
@@ -325,7 +285,7 @@ function passar(jogo) {
     jogo.ultimaJogada = null;
     jogo.lances.push({ cor: jogo.vez, passe: true });
     jogo.ultimoPasse = jogo.vez;
-    jogo.passesSeguidos = jogo.passesSeguidos + 1;
+    jogo.passesSeguidos++;
     jogo.vez = outraCor(jogo.vez);
 
     if (jogo.passesSeguidos >= 2) {
@@ -347,29 +307,30 @@ function desistir(jogo, cor) {
     return "";
 }
 
+// Faz um lance da lista ({ cor, linha, coluna } ou { cor, passe: true })
+// com as regras de verdade. Normalmente as cores alternam; se a lista
+// tiver dois lances seguidos da mesma cor, vale a cor da lista.
+// Devolve "" quando deu certo, ou o motivo quando não pode.
+// Usado pela revisão de lances e pela leitura do .sgf.
+function fazerLance(jogo, lance) {
+    jogo.vez = lance.cor;
+    return lance.passe ? passar(jogo) : jogar(jogo, lance.linha, lance.coluna);
+}
+
 // Refaz uma partida do zero, aplicando só os "quantos" primeiros lances
 // da lista, um por um, com as regras de verdade (capturas, ko e o
 // histórico do "Desfazer" ficam certos). Usado pela revisão de lances.
 // Devolve { jogo, motivo }: motivo é "" quando deu certo, ou explica
 // qual lance não pôde ser feito (nesse caso o jogo para antes dele).
 function refazerLances(tamanho, lances, quantos) {
-    var jogo = criarJogo(tamanho);
-    for (var i = 0; i < quantos && i < lances.length; i++) {
-        var lance = lances[i];
-        // Normalmente as cores alternam; se a lista tiver dois lances
-        // seguidos da mesma cor, vale a cor da lista.
-        jogo.vez = lance.cor;
-        var motivo = "";
-        if (lance.passe) {
-            motivo = passar(jogo);
-        } else {
-            motivo = jogar(jogo, lance.linha, lance.coluna);
-        }
+    const jogo = criarJogo(tamanho);
+    for (let i = 0; i < quantos && i < lances.length; i++) {
+        const motivo = fazerLance(jogo, lances[i]);
         if (motivo !== "") {
-            return { jogo: jogo, motivo: "O lance " + (i + 1) + " não é permitido pelas regras: " + motivo };
+            return { jogo, motivo: `O lance ${i + 1} não é permitido pelas regras: ${motivo}` };
         }
     }
-    return { jogo: jogo, motivo: "" };
+    return { jogo, motivo: "" };
 }
 
 // ---------------------------------------------------------------------
@@ -389,18 +350,18 @@ function emContagem(jogo) {
 // Grupos que não passam podem estar vivos ou mortos: aí só os jogadores decidem.
 // Devolve um objeto com as pedras vivas no formato "linha,coluna" = true.
 function vidaGarantida(jogo, cor) {
-    var tamanho = jogo.tamanho;
-    var tabuleiro = jogo.tabuleiro;
+    const tamanho = jogo.tamanho;
+    const tabuleiro = jogo.tabuleiro;
 
     // 1) Grupos (cadeias) da cor: numera cada um e anota de qual grupo é cada pedra.
-    var grupoDoPonto = {};      // "linha,coluna" -> número do grupo
-    var grupos = [];            // grupos[n] = lista de pedras
-    for (var l = 0; l < tamanho; l++) {
-        for (var c = 0; c < tamanho; c++) {
-            if (tabuleiro[l][c] === cor && grupoDoPonto[l + "," + c] === undefined) {
-                var pedras = grupoDe(jogo, l, c).pedras;
-                for (var p = 0; p < pedras.length; p++) {
-                    grupoDoPonto[pedras[p][0] + "," + pedras[p][1]] = grupos.length;
+    const grupoDoPonto = {};    // "linha,coluna" -> número do grupo
+    const grupos = [];          // grupos[n] = lista de pedras
+    for (let l = 0; l < tamanho; l++) {
+        for (let c = 0; c < tamanho; c++) {
+            if (tabuleiro[l][c] === cor && grupoDoPonto[chaveDe(l, c)] === undefined) {
+                const pedras = grupoDe(jogo, l, c).pedras;
+                for (const [pl, pc] of pedras) {
+                    grupoDoPonto[chaveDe(pl, pc)] = grupos.length;
                 }
                 grupos.push(pedras);
             }
@@ -410,111 +371,77 @@ function vidaGarantida(jogo, cor) {
     // 2) Regiões: pedaços ligados de pontos que NÃO são da cor (vazios ou do
     //    adversário). Para cada região, anota os pontos vazios e os grupos
     //    da cor que encostam nela.
-    var regioes = [];
-    var vista = {};
-    for (var rl = 0; rl < tamanho; rl++) {
-        for (var rc = 0; rc < tamanho; rc++) {
-            if (tabuleiro[rl][rc] === cor || vista[rl + "," + rc]) {
+    const regioes = [];
+    const vista = {};
+    for (let l = 0; l < tamanho; l++) {
+        for (let c = 0; c < tamanho; c++) {
+            if (tabuleiro[l][c] === cor || vista[chaveDe(l, c)]) {
                 continue;
             }
-            var vazios = [];
-            var gruposVizinhos = {};
-            var aVisitar = [[rl, rc]];
-            vista[rl + "," + rc] = true;
+            const vazios = [];
+            const gruposVizinhos = new Set();
+            const aVisitar = [[l, c]];
+            vista[chaveDe(l, c)] = true;
             while (aVisitar.length > 0) {
-                var atual = aVisitar.pop();
+                const atual = aVisitar.pop();
                 if (tabuleiro[atual[0]][atual[1]] === VAZIO) {
                     vazios.push(atual);
                 }
-                var lista = vizinhos(jogo, atual[0], atual[1]);
-                for (var i = 0; i < lista.length; i++) {
-                    var chave = lista[i][0] + "," + lista[i][1];
-                    if (tabuleiro[lista[i][0]][lista[i][1]] === cor) {
-                        gruposVizinhos[grupoDoPonto[chave]] = true;
+                for (const vizinho of vizinhos(jogo, atual[0], atual[1])) {
+                    const chave = chaveDe(vizinho[0], vizinho[1]);
+                    if (tabuleiro[vizinho[0]][vizinho[1]] === cor) {
+                        gruposVizinhos.add(grupoDoPonto[chave]);
                     } else if (!vista[chave]) {
                         vista[chave] = true;
-                        aVisitar.push(lista[i]);
+                        aVisitar.push(vizinho);
                     }
                 }
             }
-            regioes.push({ vazios: vazios, gruposVizinhos: gruposVizinhos });
+            regioes.push({ vazios, gruposVizinhos, ativa: true });
         }
     }
 
     // Uma região é "vital" (um olho de verdade) para um grupo quando o grupo
     // encosta nela e TODOS os pontos vazios dela são liberdades desse grupo.
-    function regiaoVitalPara(regiao, numeroDoGrupo) {
-        if (regiao.gruposVizinhos[numeroDoGrupo] !== true) {
-            return false;
-        }
-        for (var v = 0; v < regiao.vazios.length; v++) {
-            var encosta = false;
-            var viz = vizinhos(jogo, regiao.vazios[v][0], regiao.vazios[v][1]);
-            for (var k = 0; k < viz.length; k++) {
-                if (grupoDoPonto[viz[k][0] + "," + viz[k][1]] === numeroDoGrupo) {
-                    encosta = true;
-                }
-            }
-            if (!encosta) {
-                return false;
-            }
-        }
-        return true;
-    }
+    const regiaoVitalPara = (regiao, numeroDoGrupo) =>
+        regiao.gruposVizinhos.has(numeroDoGrupo) &&
+        regiao.vazios.every(([vl, vc]) =>
+            vizinhos(jogo, vl, vc).some(([l, c]) => grupoDoPonto[chaveDe(l, c)] === numeroDoGrupo));
 
     // 3) Repete até não mudar mais:
     //    - tira os grupos com menos de 2 regiões vitais;
     //    - tira as regiões que encostam num grupo que foi tirado.
-    var grupoAtivo = [];
-    for (var g = 0; g < grupos.length; g++) {
-        grupoAtivo.push(true);
-    }
-    var regiaoAtiva = [];
-    for (var r = 0; r < regioes.length; r++) {
-        regiaoAtiva.push(true);
-    }
-
-    var mudou = true;
+    const grupoAtivo = grupos.map(() => true);
+    let mudou = true;
     while (mudou) {
         mudou = false;
-        for (var ga = 0; ga < grupos.length; ga++) {
-            if (!grupoAtivo[ga]) {
-                continue;
+        grupos.forEach((grupo, g) => {
+            if (!grupoAtivo[g]) {
+                return;
             }
-            var vitais = 0;
-            for (var ra = 0; ra < regioes.length; ra++) {
-                if (regiaoAtiva[ra] && regiaoVitalPara(regioes[ra], ga)) {
-                    vitais = vitais + 1;
-                }
-            }
+            const vitais = regioes.filter(regiao => regiao.ativa && regiaoVitalPara(regiao, g)).length;
             if (vitais < 2) {
-                grupoAtivo[ga] = false;
+                grupoAtivo[g] = false;
                 mudou = true;
             }
-        }
-        for (var rb = 0; rb < regioes.length; rb++) {
-            if (!regiaoAtiva[rb]) {
-                continue;
-            }
-            for (var numero in regioes[rb].gruposVizinhos) {
-                if (!grupoAtivo[Number(numero)]) {
-                    regiaoAtiva[rb] = false;
-                    mudou = true;
-                    break;
-                }
+        });
+        for (const regiao of regioes) {
+            if (regiao.ativa && [...regiao.gruposVizinhos].some(g => !grupoAtivo[g])) {
+                regiao.ativa = false;
+                mudou = true;
             }
         }
     }
 
     // 4) Os grupos que sobraram estão vivos com certeza.
-    var vivas = {};
-    for (var gv = 0; gv < grupos.length; gv++) {
-        if (grupoAtivo[gv]) {
-            for (var pv = 0; pv < grupos[gv].length; pv++) {
-                vivas[grupos[gv][pv][0] + "," + grupos[gv][pv][1]] = true;
+    const vivas = {};
+    grupos.forEach((grupo, g) => {
+        if (grupoAtivo[g]) {
+            for (const [l, c] of grupo) {
+                vivas[chaveDe(l, c)] = true;
             }
         }
-    }
+    });
     return vivas;
 }
 
@@ -531,25 +458,21 @@ function marcarGrupoMorto(jogo, linha, coluna) {
         return "Clique numa pedra para marcar o grupo dela.";
     }
 
-    var grupo = grupoDe(jogo, linha, coluna);
+    const grupo = grupoDe(jogo, linha, coluna);
     // Se a pedra clicada já está marcada, o grupo todo é desmarcado; senão, marcado.
-    var jaMarcado = jogo.mortas[linha + "," + coluna] === true;
+    const jaMarcado = jogo.mortas[chaveDe(linha, coluna)] === true;
 
-    if (!jaMarcado) {
-        var vivas = vidaGarantida(jogo, jogo.tabuleiro[linha][coluna]);
-        if (vivas[linha + "," + coluna] === true) {
-            return "Esse grupo está vivo com certeza (tem dois olhos) e não pode ser marcado como morto.";
-        }
+    if (!jaMarcado && vidaGarantida(jogo, jogo.tabuleiro[linha][coluna])[chaveDe(linha, coluna)] === true) {
+        return "Esse grupo está vivo com certeza (tem dois olhos) e não pode ser marcado como morto.";
     }
 
     jogo.acordo[PRETO] = false;
     jogo.acordo[BRANCO] = false;
-    for (var i = 0; i < grupo.pedras.length; i++) {
-        var chave = grupo.pedras[i][0] + "," + grupo.pedras[i][1];
+    for (const [l, c] of grupo.pedras) {
         if (jaMarcado) {
-            delete jogo.mortas[chave];
+            delete jogo.mortas[chaveDe(l, c)];
         } else {
-            jogo.mortas[chave] = true;
+            jogo.mortas[chaveDe(l, c)] = true;
         }
     }
     return "";
@@ -564,41 +487,27 @@ function marcarGrupoMorto(jogo, linha, coluna) {
 //   donos[linha][coluna] = de quem é cada ponto vazio (VAZIO = de ninguém).
 function calcularPontos(jogo) {
     // Tabuleiro sem as pedras mortas.
-    var tabuleiro = copiarTabuleiro(jogo.tabuleiro);
-    for (var chave in jogo.mortas) {
-        var partes = chave.split(",");
-        tabuleiro[Number(partes[0])][Number(partes[1])] = VAZIO;
+    const tabuleiro = copiarTabuleiro(jogo.tabuleiro);
+    for (const chave in jogo.mortas) {
+        const [l, c] = chave.split(",").map(Number);
+        tabuleiro[l][c] = VAZIO;
     }
-    var semMortas = { tamanho: jogo.tamanho, tabuleiro: tabuleiro };
+    const semMortas = { tamanho: jogo.tamanho, tabuleiro };
 
-    var pedras = {};
-    var territorio = {};
-    pedras[PRETO] = 0;
-    pedras[BRANCO] = 0;
-    territorio[PRETO] = 0;
-    territorio[BRANCO] = 0;
+    const pedras = { [PRETO]: 0, [BRANCO]: 0 };
+    const territorio = { [PRETO]: 0, [BRANCO]: 0 };
 
     // donos começa tudo VAZIO e vai sendo preenchido.
-    var donos = [];
-    var visitado = [];
-    for (var l = 0; l < jogo.tamanho; l++) {
-        var linhaDonos = [];
-        var linhaVisitado = [];
-        for (var c = 0; c < jogo.tamanho; c++) {
-            linhaDonos.push(VAZIO);
-            linhaVisitado.push(false);
-        }
-        donos.push(linhaDonos);
-        visitado.push(linhaVisitado);
-    }
+    const donos = criarGrade(jogo.tamanho, VAZIO);
+    const visitado = criarGrade(jogo.tamanho, false);
 
-    for (var linha = 0; linha < jogo.tamanho; linha++) {
-        for (var coluna = 0; coluna < jogo.tamanho; coluna++) {
-            var cor = tabuleiro[linha][coluna];
+    for (let linha = 0; linha < jogo.tamanho; linha++) {
+        for (let coluna = 0; coluna < jogo.tamanho; coluna++) {
+            const cor = tabuleiro[linha][coluna];
 
             // Pedra viva: 1 ponto para a cor dela.
             if (cor !== VAZIO) {
-                pedras[cor] = pedras[cor] + 1;
+                pedras[cor]++;
                 continue;
             }
             if (visitado[linha][coluna]) {
@@ -607,19 +516,16 @@ function calcularPontos(jogo) {
 
             // Ponto vazio ainda não visto: acha a região vazia inteira
             // (pontos vazios ligados) e as cores das pedras que encostam nela.
-            var regiao = [];
-            var tocaPreto = false;
-            var tocaBranco = false;
-            var aVisitar = [[linha, coluna]];
+            const regiao = [];
+            let tocaPreto = false;
+            let tocaBranco = false;
+            const aVisitar = [[linha, coluna]];
             visitado[linha][coluna] = true;
             while (aVisitar.length > 0) {
-                var atual = aVisitar.pop();
+                const atual = aVisitar.pop();
                 regiao.push(atual);
-                var lista = vizinhos(semMortas, atual[0], atual[1]);
-                for (var i = 0; i < lista.length; i++) {
-                    var vl = lista[i][0];
-                    var vc = lista[i][1];
-                    var corVizinho = tabuleiro[vl][vc];
+                for (const [vl, vc] of vizinhos(semMortas, atual[0], atual[1])) {
+                    const corVizinho = tabuleiro[vl][vc];
                     if (corVizinho === VAZIO) {
                         if (!visitado[vl][vc]) {
                             visitado[vl][vc] = true;
@@ -634,38 +540,29 @@ function calcularPontos(jogo) {
             }
 
             // A região é de alguém só se encosta numa cor só.
-            var dono = VAZIO;
-            if (tocaPreto && !tocaBranco) {
-                dono = PRETO;
-            } else if (tocaBranco && !tocaPreto) {
-                dono = BRANCO;
-            }
-            if (dono !== VAZIO) {
-                territorio[dono] = territorio[dono] + regiao.length;
-                for (var r = 0; r < regiao.length; r++) {
-                    donos[regiao[r][0]][regiao[r][1]] = dono;
+            if (tocaPreto !== tocaBranco) {
+                const dono = tocaPreto ? PRETO : BRANCO;
+                territorio[dono] += regiao.length;
+                for (const [rl, rc] of regiao) {
+                    donos[rl][rc] = dono;
                 }
             }
         }
     }
 
-    var total = {};
-    total[PRETO] = pedras[PRETO] + territorio[PRETO];
-    total[BRANCO] = pedras[BRANCO] + territorio[BRANCO] + KOMI;
-
-    // Com o komi de meio ponto, nunca dá empate.
-    var vencedor = BRANCO;
-    if (total[PRETO] > total[BRANCO]) {
-        vencedor = PRETO;
-    }
+    const total = {
+        [PRETO]: pedras[PRETO] + territorio[PRETO],
+        [BRANCO]: pedras[BRANCO] + territorio[BRANCO] + KOMI
+    };
 
     return {
-        pedras: pedras,
-        territorio: territorio,
-        total: total,
-        vencedor: vencedor,
+        pedras,
+        territorio,
+        total,
+        // Com o komi de meio ponto, nunca dá empate.
+        vencedor: total[PRETO] > total[BRANCO] ? PRETO : BRANCO,
         diferenca: Math.abs(total[PRETO] - total[BRANCO]),
-        donos: donos
+        donos
     };
 }
 
@@ -694,13 +591,14 @@ function continuarJogando(jogo) {
     if (!emContagem(jogo)) {
         return "Só dá para continuar jogando durante a contagem.";
     }
-    jogo.fim = false;
-    jogo.motivoFim = "";
-    jogo.mortas = {};
-    jogo.acordo[PRETO] = false;
-    jogo.acordo[BRANCO] = false;
-    jogo.passesSeguidos = 0;
-    jogo.ultimoPasse = VAZIO;
+    Object.assign(jogo, {
+        fim: false,
+        motivoFim: "",
+        mortas: {},
+        acordo: { [PRETO]: false, [BRANCO]: false },
+        passesSeguidos: 0,
+        ultimoPasse: VAZIO
+    });
     return "";
 }
 
@@ -717,27 +615,24 @@ function formatarPontos(numero) {
 
 // Devolve o nome da cor para mostrar em textos.
 function nomeDaCor(cor) {
-    if (cor === PRETO) {
-        return "Preto";
-    }
-    return "Branco";
+    return cor === PRETO ? "Preto" : "Branco";
 }
 
 // Devolve a lista de pontos de estrela (os pontinhos de referência)
 // para cada tamanho de tabuleiro.
 function pontosDeEstrela(tamanho) {
-    if (tamanho === 9) {
-        return [[2, 2], [2, 6], [4, 4], [6, 2], [6, 6]];
+    switch (tamanho) {
+        case 9:
+            return [[2, 2], [2, 6], [4, 4], [6, 2], [6, 6]];
+        case 13:
+            return [[3, 3], [3, 9], [6, 6], [9, 3], [9, 9]];
+        case 19:
+            return [
+                [3, 3], [3, 9], [3, 15],
+                [9, 3], [9, 9], [9, 15],
+                [15, 3], [15, 9], [15, 15]
+            ];
+        default:
+            return [];
     }
-    if (tamanho === 13) {
-        return [[3, 3], [3, 9], [6, 6], [9, 3], [9, 9]];
-    }
-    if (tamanho === 19) {
-        return [
-            [3, 3], [3, 9], [3, 15],
-            [9, 3], [9, 9], [9, 15],
-            [15, 3], [15, 9], [15, 15]
-        ];
-    }
-    return [];
 }

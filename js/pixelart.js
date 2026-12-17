@@ -6,7 +6,7 @@
 // =====================================================================
 
 // Paleta do jogo (as mesmas cores do css/estilo.css).
-var COR = {
+const COR = {
     contorno: "#1a1020",
     madeiraEscura: "#8a4b22",
     madeira: "#c9803a",
@@ -23,9 +23,24 @@ var COR = {
     liberdade: "#3f9a4a"
 };
 
+// Devolve uma função pintar(x, y, largura, altura, cor) que pinta
+// retângulos no contexto de canvas indicado.
+function pincel(ctx) {
+    return (x, y, largura, altura, cor) => {
+        ctx.fillStyle = cor;
+        ctx.fillRect(x, y, largura, altura);
+    };
+}
+
+// Um pixel faz parte do círculo de raio r se a distância até o centro
+// for menor que o limite (o 0.3 deixa a borda mais redondinha).
+function dentroDoCirculo(dx, dy, r) {
+    return dx * dx + dy * dy <= (r + 0.3) * (r + 0.3);
+}
+
 // Pedras já desenhadas, guardadas para não desenhar pixel por pixel de
 // novo a cada atualização (veja spriteDaPedra).
-var spritesGuardados = {};
+const spritesGuardados = {};
 
 // Devolve o desenho de uma pedra num canvas pequeno, pixel por pixel:
 // contorno escuro, brilho em cima à esquerda e (na branca) sombra
@@ -34,52 +49,41 @@ var spritesGuardados = {};
 // (pedra fantasma sob o mouse e pedras mortas).
 // Cada desenho é feito uma vez só e guardado.
 function spriteDaPedra(preta, raio, quadriculada) {
-    var chave = preta + "," + raio + "," + quadriculada;
+    const chave = `${preta},${raio},${quadriculada}`;
     if (spritesGuardados[chave]) {
         return spritesGuardados[chave];
     }
-    var lado = raio * 2 + 1;
-    var sprite = document.createElement("canvas");
-    sprite.width = lado;
-    sprite.height = lado;
-    var ctx = sprite.getContext("2d");
+    const sprite = document.createElement("canvas");
+    sprite.width = sprite.height = raio * 2 + 1;
+    const pintar = pincel(sprite.getContext("2d"));
 
-    // Um pixel faz parte do círculo se a distância até o centro for
-    // menor que o limite (o 0.3 deixa a borda mais redondinha).
-    function dentroDoCirculo(dx, dy, r) {
-        return dx * dx + dy * dy <= (r + 0.3) * (r + 0.3);
+    // Cor de cada pixel da pedra, a partir da distância (dx, dy) até o centro.
+    function corDoPixel(dx, dy) {
+        if (!dentroDoCirculo(dx, dy, raio - 1)) {
+            return COR.contorno;
+        }
+        if (preta) {
+            // Brilho: um pedacinho mais claro em cima, à esquerda.
+            const noBrilho = dx < 0 && dy < 0 && dentroDoCirculo(dx + raio / 2, dy + raio / 2, raio / 4);
+            return noBrilho ? COR.brilhoPreta : COR.pedraPreta;
+        }
+        // Brilho: um ponto branco puro em cima, à esquerda.
+        if (dentroDoCirculo(dx + raio / 2, dy + raio / 2, raio / 6)) {
+            return COR.brilho;
+        }
+        // Sombra: a parte de baixo à direita fica mais escura.
+        return dx + dy >= raio * 0.6 ? COR.sombraBranca : COR.pedraBranca;
     }
 
-    for (var dy = -raio; dy <= raio; dy++) {
-        for (var dx = -raio; dx <= raio; dx++) {
+    for (let dy = -raio; dy <= raio; dy++) {
+        for (let dx = -raio; dx <= raio; dx++) {
             if (!dentroDoCirculo(dx, dy, raio)) {
                 continue;
             }
             if (quadriculada && (dx + dy) % 2 !== 0) {
                 continue;
             }
-            var corDoPixel = "";
-            if (!dentroDoCirculo(dx, dy, raio - 1)) {
-                corDoPixel = COR.contorno;
-            } else if (preta) {
-                corDoPixel = COR.pedraPreta;
-                // Brilho: um pedacinho mais claro em cima, à esquerda.
-                if (dx < 0 && dy < 0 && dentroDoCirculo(dx + raio / 2, dy + raio / 2, raio / 4)) {
-                    corDoPixel = COR.brilhoPreta;
-                }
-            } else {
-                corDoPixel = COR.pedraBranca;
-                // Sombra: a parte de baixo à direita fica mais escura.
-                if (dx + dy >= raio * 0.6) {
-                    corDoPixel = COR.sombraBranca;
-                }
-                // Brilho: um ponto branco puro em cima, à esquerda.
-                if (dentroDoCirculo(dx + raio / 2, dy + raio / 2, raio / 6)) {
-                    corDoPixel = COR.brilho;
-                }
-            }
-            ctx.fillStyle = corDoPixel;
-            ctx.fillRect(dx + raio, dy + raio, 1, 1);
+            pintar(dx + raio, dy + raio, 1, 1, corDoPixel(dx, dy));
         }
     }
     spritesGuardados[chave] = sprite;
@@ -91,22 +95,18 @@ function spriteDaPedra(preta, raio, quadriculada) {
 // linhas. O miolo é liso de propósito: veios ali se confundiriam com as
 // linhas do tabuleiro. "moldura" é a largura da moldura.
 function desenharMadeiraPixel(ctx, lado, moldura) {
-    function pintar(x, y, largura, altura, cor) {
-        ctx.fillStyle = cor;
-        ctx.fillRect(x, y, largura, altura);
-    }
-    var dentro = lado - 2 * moldura;
+    const pintar = pincel(ctx);
+    const dentro = lado - 2 * moldura;
 
-    // Contorno e moldura: madeira escura com veios curtos mais claros.
+    // Contorno e moldura: madeira escura com veios curtos mais claros
+    // (um a cada 5 pixels).
     pintar(0, 0, lado, lado, COR.contorno);
     pintar(1, 1, lado - 2, lado - 2, COR.madeiraEscura);
-    for (var i = 2; i < lado - 3; i++) {
-        if (i % 5 === 0) {
-            pintar(i, 1, 2, moldura - 1, COR.madeira);
-            pintar(i, lado - moldura, 2, moldura - 1, COR.madeira);
-            pintar(1, i, moldura - 1, 2, COR.madeira);
-            pintar(lado - moldura, i, moldura - 1, 2, COR.madeira);
-        }
+    for (let i = 5; i < lado - 3; i += 5) {
+        pintar(i, 1, 2, moldura - 1, COR.madeira);
+        pintar(i, lado - moldura, 2, moldura - 1, COR.madeira);
+        pintar(1, i, moldura - 1, 2, COR.madeira);
+        pintar(lado - moldura, i, moldura - 1, 2, COR.madeira);
     }
     // Luz batendo em cima e à esquerda da moldura.
     pintar(1, 1, lado - 2, 1, COR.madeira);

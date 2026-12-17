@@ -12,35 +12,31 @@
 // =====================================================================
 
 // Letras usadas nas coordenadas do SGF ("a" = 0, "b" = 1, ...).
-var LETRAS_SGF = "abcdefghijklmnopqrstuvwxyz";
+const LETRAS_SGF = "abcdefghijklmnopqrstuvwxyz";
 
 // Transforma (linha, coluna) em duas letras do SGF: primeiro a coluna.
 function coordenadaSgf(linha, coluna) {
-    return LETRAS_SGF.charAt(coluna) + LETRAS_SGF.charAt(linha);
+    return LETRAS_SGF[coluna] + LETRAS_SGF[linha];
 }
 
 // Data de hoje no formato AAAA-MM-DD (o SGF usa esse formato).
 function dataDeHojeSgf() {
-    var hoje = new Date();
-    var mes = String(hoje.getMonth() + 1);
-    var dia = String(hoje.getDate());
-    if (mes.length < 2) {
-        mes = "0" + mes;
-    }
-    if (dia.length < 2) {
-        dia = "0" + dia;
-    }
-    return hoje.getFullYear() + "-" + mes + "-" + dia;
+    const hoje = new Date();
+    const mes = String(hoje.getMonth() + 1).padStart(2, "0");
+    const dia = String(hoje.getDate()).padStart(2, "0");
+    return `${hoje.getFullYear()}-${mes}-${dia}`;
+}
+
+// Letra da cor no SGF: "B" (black) para o preto, "W" (white) para o branco.
+function letraSgf(cor) {
+    return cor === PRETO ? "B" : "W";
 }
 
 // Monta o resultado no formato do SGF, quando a partida já tem um:
 // "B+R" = preto venceu por desistência, "W+3.5" = branco venceu por 3,5.
 // Devolve "" se a partida ainda não tem resultado final.
 function resultadoSgf(jogo) {
-    var letra = "W";
-    if (jogo.vencedor === PRETO) {
-        letra = "B";
-    }
+    const letra = letraSgf(jogo.vencedor);
     if (jogo.motivoFim === "desistencia") {
         return letra + "+R";
     }
@@ -52,26 +48,16 @@ function resultadoSgf(jogo) {
 
 // Gera o texto SGF da partida, com todos os lances na ordem.
 function gerarSgf(jogo) {
-    var texto = "(;GM[1]FF[4]CA[UTF-8]AP[Jogo de Go:1]";
-    texto = texto + "SZ[" + jogo.tamanho + "]";
-    texto = texto + "KM[" + KOMI + "]RU[Chinese]";
-    texto = texto + "DT[" + dataDeHojeSgf() + "]";
-    var resultado = resultadoSgf(jogo);
+    let texto = `(;GM[1]FF[4]CA[UTF-8]AP[Jogo de Go:1]SZ[${jogo.tamanho}]KM[${KOMI}]RU[Chinese]DT[${dataDeHojeSgf()}]`;
+    const resultado = resultadoSgf(jogo);
     if (resultado !== "") {
-        texto = texto + "RE[" + resultado + "]";
+        texto += `RE[${resultado}]`;
     }
 
-    for (var i = 0; i < jogo.lances.length; i++) {
-        var lance = jogo.lances[i];
-        var letraCor = "W";
-        if (lance.cor === PRETO) {
-            letraCor = "B";
-        }
-        if (lance.passe) {
-            texto = texto + "\n;" + letraCor + "[]";
-        } else {
-            texto = texto + "\n;" + letraCor + "[" + coordenadaSgf(lance.linha, lance.coluna) + "]";
-        }
+    // Cada lance numa linha. Passe fica com os colchetes vazios.
+    for (const lance of jogo.lances) {
+        const ponto = lance.passe ? "" : coordenadaSgf(lance.linha, lance.coluna);
+        texto += `\n;${letraSgf(lance.cor)}[${ponto}]`;
     }
     return texto + ")\n";
 }
@@ -86,50 +72,53 @@ function gerarSgf(jogo) {
 // primeira, que é a partida de verdade.
 // Em caso de erro, lança uma mensagem em português.
 function lerNosSgf(texto) {
-    var posicao = 0;
+    let posicao = 0;
+
+    // Letra na posição atual ("" depois do fim do texto).
+    const letraAtual = () => texto.charAt(posicao);
 
     function pularEspacos() {
-        while (posicao < texto.length && /\s/.test(texto.charAt(posicao))) {
-            posicao = posicao + 1;
+        while (posicao < texto.length && /\s/.test(letraAtual())) {
+            posicao++;
         }
     }
 
     // Lê um valor entre colchetes, tratando "\]" como um "]" de verdade.
     function lerValor() {
-        posicao = posicao + 1; // pula o "["
-        var valor = "";
-        while (posicao < texto.length && texto.charAt(posicao) !== "]") {
-            if (texto.charAt(posicao) === "\\") {
-                posicao = posicao + 1;
+        posicao++; // pula o "["
+        let valor = "";
+        while (posicao < texto.length && letraAtual() !== "]") {
+            if (letraAtual() === "\\") {
+                posicao++;
             }
-            valor = valor + texto.charAt(posicao);
-            posicao = posicao + 1;
+            valor += letraAtual();
+            posicao++;
         }
         if (posicao >= texto.length) {
             throw "Arquivo incompleto: faltou fechar um colchete.";
         }
-        posicao = posicao + 1; // pula o "]"
+        posicao++; // pula o "]"
         return valor;
     }
 
     // Lê um nó: ";" seguido de propriedades como B[ee] ou SZ[9].
     function lerNo() {
-        posicao = posicao + 1; // pula o ";"
-        var no = {};
+        posicao++; // pula o ";"
+        const no = {};
         pularEspacos();
-        while (posicao < texto.length && /[A-Za-z]/.test(texto.charAt(posicao))) {
-            var nome = "";
-            while (posicao < texto.length && /[A-Za-z]/.test(texto.charAt(posicao))) {
+        while (posicao < texto.length && /[A-Za-z]/.test(letraAtual())) {
+            let nome = "";
+            while (posicao < texto.length && /[A-Za-z]/.test(letraAtual())) {
                 // Versões antigas do SGF permitem minúsculas no nome
                 // (ex.: "AddBlack"): só as maiúsculas contam.
-                if (/[A-Z]/.test(texto.charAt(posicao))) {
-                    nome = nome + texto.charAt(posicao);
+                if (/[A-Z]/.test(letraAtual())) {
+                    nome += letraAtual();
                 }
-                posicao = posicao + 1;
+                posicao++;
             }
             pularEspacos();
-            var valores = [];
-            while (posicao < texto.length && texto.charAt(posicao) === "[") {
+            const valores = [];
+            while (posicao < texto.length && letraAtual() === "[") {
                 valores.push(lerValor());
                 pularEspacos();
             }
@@ -143,37 +132,37 @@ function lerNosSgf(texto) {
 
     // Pula uma variação inteira, com tudo o que estiver dentro dela.
     function pularVariacao() {
-        var nivel = 0;
+        let nivel = 0;
         while (posicao < texto.length) {
-            var letra = texto.charAt(posicao);
+            const letra = letraAtual();
             if (letra === "[") {
                 lerValor();
                 continue;
             }
             if (letra === "(") {
-                nivel = nivel + 1;
+                nivel++;
             } else if (letra === ")") {
-                nivel = nivel - 1;
+                nivel--;
                 if (nivel === 0) {
-                    posicao = posicao + 1;
+                    posicao++;
                     return;
                 }
             }
-            posicao = posicao + 1;
+            posicao++;
         }
         throw "Arquivo incompleto: faltou fechar um parêntese.";
     }
 
     // Lê uma árvore "( nós... variações... )" seguindo a primeira variação.
     function lerArvore(nos) {
-        posicao = posicao + 1; // pula o "("
+        posicao++; // pula o "("
         pularEspacos();
-        while (posicao < texto.length && texto.charAt(posicao) === ";") {
+        while (posicao < texto.length && letraAtual() === ";") {
             nos.push(lerNo());
             pularEspacos();
         }
-        var primeira = true;
-        while (posicao < texto.length && texto.charAt(posicao) === "(") {
+        let primeira = true;
+        while (posicao < texto.length && letraAtual() === "(") {
             if (primeira) {
                 lerArvore(nos);
                 primeira = false;
@@ -182,20 +171,20 @@ function lerNosSgf(texto) {
             }
             pularEspacos();
         }
-        if (texto.charAt(posicao) !== ")") {
+        if (letraAtual() !== ")") {
             throw "Arquivo com formato inválido.";
         }
-        posicao = posicao + 1; // pula o ")"
+        posicao++; // pula o ")"
     }
 
     pularEspacos();
     // Alguns programas põem texto antes da partida: procura o começo "(;".
-    var inicio = texto.indexOf("(", posicao);
+    const inicio = texto.indexOf("(", posicao);
     if (inicio < 0) {
         throw "Este arquivo não parece ser um SGF: não achei o começo da partida.";
     }
     posicao = inicio;
-    var nos = [];
+    const nos = [];
     lerArvore(nos);
     if (nos.length === 0) {
         throw "O arquivo não tem nenhuma partida.";
@@ -209,12 +198,12 @@ function lerCoordenadaSgf(valor, tamanho) {
     if (valor === "" || (valor === "tt" && tamanho <= 19)) {
         return null;
     }
-    var coluna = LETRAS_SGF.indexOf(valor.charAt(0));
-    var linha = LETRAS_SGF.indexOf(valor.charAt(1));
+    const coluna = LETRAS_SGF.indexOf(valor.charAt(0));
+    const linha = LETRAS_SGF.indexOf(valor.charAt(1));
     if (valor.length !== 2 || coluna < 0 || linha < 0 || coluna >= tamanho || linha >= tamanho) {
-        throw "Coordenada inválida no arquivo: \"" + valor + "\".";
+        throw `Coordenada inválida no arquivo: "${valor}".`;
     }
-    return { linha: linha, coluna: coluna };
+    return { linha, coluna };
 }
 
 // Lê um texto SGF e devolve { jogo, aviso }: o jogo refeito lance por
@@ -222,72 +211,55 @@ function lerCoordenadaSgf(valor, tamanho) {
 // funcionando), e um aviso opcional para mostrar ao jogador.
 // Se o arquivo não puder ser aberto, lança uma mensagem explicando.
 function importarSgf(texto) {
-    var nos = lerNosSgf(texto);
-    var raiz = nos[0];
-    var avisos = [];
+    const nos = lerNosSgf(texto);
+    const raiz = nos[0];
+    const avisos = [];
 
     if (raiz.GM && raiz.GM[0] !== "1") {
         throw "Este arquivo é de outro jogo, não de Go.";
     }
 
     // Tamanho do tabuleiro: o SGF usa 19 quando não informa.
-    var tamanho = 19;
-    if (raiz.SZ) {
-        tamanho = parseInt(raiz.SZ[0], 10);
-    }
-    if (tamanho !== 9 && tamanho !== 13 && tamanho !== 19) {
-        throw "Este jogo só tem tabuleiros 9x9, 13x13 e 19x19. O arquivo é de um tabuleiro " + raiz.SZ[0] + ".";
+    const tamanho = raiz.SZ ? parseInt(raiz.SZ[0], 10) : 19;
+    if (![9, 13, 19].includes(tamanho)) {
+        throw `Este jogo só tem tabuleiros 9x9, 13x13 e 19x19. O arquivo é de um tabuleiro ${raiz.SZ[0]}.`;
     }
 
     // Pedras colocadas antes da partida (handicap ou posição montada)
     // não existem neste jogo: em vez de abrir errado, recusa.
-    for (var n = 0; n < nos.length; n++) {
-        if (nos[n].AB || nos[n].AW || nos[n].AE) {
-            throw "Este arquivo começa com pedras já colocadas no tabuleiro (handicap ou posição montada), e este jogo ainda não tem essa opção.";
-        }
+    if (nos.some(no => no.AB || no.AW || no.AE)) {
+        throw "Este arquivo começa com pedras já colocadas no tabuleiro (handicap ou posição montada), e este jogo ainda não tem essa opção.";
     }
 
     // Komi: este jogo usa sempre 7,5. Se o arquivo usar outro, avisa.
     if (raiz.KM && parseFloat(raiz.KM[0]) !== KOMI) {
-        avisos.push("O arquivo usava komi " + raiz.KM[0] + "; aqui a contagem usa sempre 7,5.");
+        avisos.push(`O arquivo usava komi ${raiz.KM[0]}; aqui a contagem usa sempre 7,5.`);
     }
 
-    var jogo = criarJogo(tamanho);
-    var numeroDoLance = 0;
-    for (var i = 0; i < nos.length; i++) {
-        var no = nos[i];
-        var cor = VAZIO;
-        var valor = "";
-        if (no.B) {
-            cor = PRETO;
-            valor = no.B[0];
-        } else if (no.W) {
-            cor = BRANCO;
-            valor = no.W[0];
+    const jogo = criarJogo(tamanho);
+    let numeroDoLance = 0;
+    for (const no of nos) {
+        // Nó sem lance (comentários, informações): pula.
+        if (!no.B && !no.W) {
+            continue;
         }
-        if (cor === VAZIO) {
-            continue; // nó sem lance (comentários, informações)
-        }
-        numeroDoLance = numeroDoLance + 1;
+        const cor = no.B ? PRETO : BRANCO;
+        const valor = no.B ? no.B[0] : no.W[0];
+        numeroDoLance++;
 
         if (jogo.fim) {
-            throw "O arquivo tem lances depois do fim da partida (dois passes seguidos), no lance " + numeroDoLance + ".";
+            throw `O arquivo tem lances depois do fim da partida (dois passes seguidos), no lance ${numeroDoLance}.`;
         }
         // Normalmente as cores alternam. Se o arquivo tiver duas jogadas
-        // seguidas da mesma cor, o lance é feito pela cor do arquivo.
-        jogo.vez = cor;
-
-        var ponto = lerCoordenadaSgf(valor, tamanho);
-        var motivo = "";
-        if (ponto === null) {
-            motivo = passar(jogo);
-        } else {
-            motivo = jogar(jogo, ponto.linha, ponto.coluna);
-        }
+        // seguidas da mesma cor, o lance é feito pela cor do arquivo
+        // (fazerLance fica em regras.js).
+        const ponto = lerCoordenadaSgf(valor, tamanho);
+        const lance = ponto === null ? { cor, passe: true } : { cor, ...ponto };
+        const motivo = fazerLance(jogo, lance);
         if (motivo !== "") {
-            throw "O lance " + numeroDoLance + " do arquivo não é permitido pelas regras deste jogo: " + motivo;
+            throw `O lance ${numeroDoLance} do arquivo não é permitido pelas regras deste jogo: ${motivo}`;
         }
     }
 
-    return { jogo: jogo, aviso: avisos.join(" ") };
+    return { jogo, aviso: avisos.join(" ") };
 }
