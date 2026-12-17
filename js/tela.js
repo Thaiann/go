@@ -386,9 +386,15 @@ function atualizarTextos() {
     // Botão "Dica" (js/dica.js): apaga a dica se a posição mudou.
     atualizarBotaoDica();
 
+    // Contra o Mestre, o botão "Novo jogo" vira "Voltar às lições" (lá dá
+    // para jogar contra ele de novo, em qualquer nível).
+    const nomeDoBotao = partidaDoMestre !== null ? "Voltar às lições" : "Novo jogo";
+    elemento("botaoNovoJogo").textContent = nomeDoBotao;
+    const jogarDeNovo = `Clique em ${nomeDoBotao} para jogar de novo.`;
+
     if (jogo.motivoFim === "desistencia") {
         textoVez.textContent = "Fim de jogo";
-        textoResultado.textContent = `${nomeDaCor(outraCor(jogo.vencedor))} desistiu. ${nomeDaCor(jogo.vencedor)} venceu! Clique em Novo jogo para jogar de novo.`;
+        textoResultado.textContent = `${nomeDaCor(outraCor(jogo.vencedor))} desistiu. ${nomeDaCor(jogo.vencedor)} venceu! ${jogarDeNovo}`;
         return;
     }
 
@@ -396,7 +402,7 @@ function atualizarTextos() {
         const pontos = pontosParaMostrar();
         if (jogo.contagemConfirmada) {
             textoVez.textContent = "Fim de jogo";
-            textoResultado.textContent = `${textoDosPontos(pontos)}. ${nomeDaCor(pontos.vencedor)} venceu por ${formatarPontos(pontos.diferenca)} pontos! Clique em Novo jogo para jogar de novo.`;
+            textoResultado.textContent = `${textoDosPontos(pontos)}. ${nomeDaCor(pontos.vencedor)} venceu por ${formatarPontos(pontos.diferenca)} pontos! ${jogarDeNovo}`;
         } else {
             textoVez.textContent = "Contagem de pontos";
             textoResultado.textContent = "Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. " +
@@ -556,7 +562,9 @@ function iniciar() {
         botao.addEventListener("click", aoEscolherTamanho);
     });
     botaoCancelarNovoJogo.addEventListener("click", mostrarPartida);
-    elemento("botaoNovoJogo").addEventListener("click", mostrarTelaNovoJogo);
+    // Contra o Mestre, o mesmo botão volta para a lista de lições
+    // (abrirTelaLicoes fica em js/telalicoes.js).
+    elemento("botaoNovoJogo").addEventListener("click", () => partidaDoMestre !== null ? abrirTelaLicoes() : mostrarTelaNovoJogo());
 
     // Painel do resumo rápido das regras: abre pelo botão "Regras" e fecha
     // pelo botão do painel, pela tecla Esc ou clicando fora da caixa.
