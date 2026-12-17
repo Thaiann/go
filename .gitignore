@@ -11,6 +11,9 @@ desktop.ini
 # Configurações locais do Claude Code
 .claude/settings.local.json
 
+# Progresso interno das sessões (só local, nunca vai para o GitHub)
+PROGRESSO.md
+
 # Arquivos temporários
 *.tmp
 *.log

@@ -3,7 +3,8 @@
 Jogo de Go para jogar no navegador, duas pessoas no mesmo computador.
 
 **Público:** qualquer jogador que tiver acesso ao jogo. Escreva textos, regras e telas pensando em iniciantes em geral. As regras seguem o Go oficial (regra chinesa), sem simplificações.
-Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo clique no index.html).
+O jogo roda num servidor local (WAMP), em http://localhost/go/, ou com duplo clique no index.html.
+O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 
 ## Regras de trabalho
 
@@ -15,7 +16,9 @@ Pasta do projeto: `C:\wamp\www\go` (abre em http://localhost/go/ ou com duplo cl
 - Ao fim de cada etapa: rodar os testes, me resumir o que mudou, marcar a etapa como feita no plano e fazer commit com mensagem em português.
 - Uma etapa por vez. Ao terminar uma etapa, pare e espere eu testar antes de seguir.
 - No navegador do app, abra o jogo e os testes sempre pelo WAMP (http://localhost/go/ e http://localhost/go/testes.html), nunca como arquivo (file:///): assim os .js não carregam e os testes falham à toa.
-- Depois do commit de cada etapa, envie para o GitHub com `git push` (repositório privado https://github.com/Thaiann/go). Não mude a visibilidade do repositório nem ligue o GitHub Pages sem eu pedir.
+- Depois do commit de cada etapa, envie para o GitHub com `git push`. Não mude a visibilidade do repositório nem ligue o GitHub Pages sem eu pedir.
+- A cada etapa com algo visível, atualize o README.md (vitrine pública do projeto).
+- Não usar o operador ternário `?:` no código: use `if/else`.
 
 ## Plano
 
