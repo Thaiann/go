@@ -2,6 +2,8 @@
 
 Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as regras oficiais chinesas, sem simplificações, e foi pensado para iniciantes.
 
+**Jogue agora:** https://thaiann.github.io/go/ (funciona no computador, no tablet e no celular)
+
 ## O que já dá para fazer
 
 - Jogar em tabuleiros 9x9, 13x13 e 19x19.
@@ -27,14 +29,14 @@ Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as 
 
 ## Como rodar
 
-Não precisa instalar nada: é só HTML, CSS e JavaScript puro.
+O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu computador, não precisa instalar nada: é só HTML, CSS e JavaScript puro.
 
 1. Baixe ou clone este repositório.
 2. Abra o arquivo `index.html` no navegador (duplo clique).
 
-Também funciona servido por qualquer servidor local, por exemplo em `http://localhost/go/`, ou publicado como site estático (como no GitHub Pages), já que não tem nenhuma etapa de build.
+Também funciona servido por qualquer servidor local, por exemplo em `http://localhost/go/`, ou publicado como site estático (é assim que ele está no GitHub Pages), já que não tem nenhuma etapa de build.
 
-Os testes automáticos das regras ficam em `testes.html`: abra no navegador e veja todos em verde.
+Os testes automáticos das regras ficam em `testes.html` (também online: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde.
 
 ## Fontes
 
