@@ -1,31 +1,52 @@
 # Jogo de Go
 
-Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as regras oficiais chinesas, sem simplificações, e foi pensado para iniciantes.
+Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular, direto no navegador. Segue as regras oficiais chinesas, sem simplificações, e foi pensado para quem nunca jogou: tem lições, dicas e um Mestre em pixel art que explica tudo.
 
 **Jogue agora:** https://thaiann.github.io/go/ (funciona no computador, no tablet e no celular)
 
-## O que já dá para fazer
+![Tela de abertura: pergaminho com 围棋 e o título "Jogo de Go" sobre uma paisagem chinesa em pixel art ao anoitecer](imagens/abertura.png)
 
-- Jogar em tabuleiros 9x9, 13x13 e 19x19.
-- Visual pixel art estilo 8/16 bits, todo desenhado por código (sem imagens): tabuleiro de madeira, pedras com brilho, botões que afundam ao clicar.
-- Destaque do ponto sob o mouse (uma pedra "fantasma" da cor de quem joga) e marca na última jogada.
-- Capturas, proibição de suicídio e regra do ko aplicadas automaticamente. Quando o jogador não tem nenhuma jogada permitida, o jogo avisa que ele deve passar a vez.
-- Passar a vez, desistir e desfazer jogadas.
-- Contagem de pontos por área (regra chinesa) com komi de 7,5, marcando os grupos mortos por acordo entre os dois jogadores.
-- Página com todas as regras explicadas, com diagramas, e um resumo rápido durante a partida.
+## Telas
+
+| | |
+|---|---|
+| ![Tela inicial com o Mestre dando as boas-vindas e os tamanhos de tabuleiro](imagens/inicio.png) | ![Partida 9x9 com os personagens dos dois jogadores ao lado do tabuleiro](imagens/partida.png) |
+| **Tela inicial:** o Mestre dá as boas-vindas e o jogador escolhe o tabuleiro. | **Partida:** os personagens dos jogadores reagem às jogadas. |
+| ![O Mestre mostra a dica no tabuleiro: a região e o ponto para tirar um grupo do atari](imagens/dica.png) | ![Revisão de lances com o comentário do Mestre sobre uma captura](imagens/revisao.png) |
+| **Dica:** primeiro a região, depois o ponto, sempre com o porquê. | **Revisão:** lance por lance, com comentários do Mestre. |
+| ![Lição 2, Capturar: o Mestre explica e o exercício pede para capturar a pedra branca](imagens/licao.png) | ![Página de regras com diagramas das liberdades e o Mestre explicando](imagens/regras.png) |
+| **Lições:** 6 lições com exercícios conferidos pelas regras. | **Regras:** tudo explicado com diagramas. |
+
+<p align="center"><img src="imagens/celular.png" alt="Partida no celular: personagens lado a lado, tabuleiro na largura da tela e botões embaixo" width="300"><br><b>No celular</b></p>
+
+## Funcionalidades
+
+**As regras do Go, completas**
+- Tabuleiros 9x9, 13x13 e 19x19.
+- Capturas, suicídio proibido e ko aplicados automaticamente. Se o jogador da vez não tem nenhuma jogada permitida, o jogo avisa que ele deve passar.
+- Passar a vez, desistir (com a pergunta na própria página) e desfazer jogadas.
+- Fim com dois passes seguidos e contagem por área (regra chinesa) com komi de 7,5. Os grupos mortos são marcados por acordo entre os jogadores; se eles discordarem, a partida continua. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados como mortos: o jogo só bloqueia o que consegue provar.
+
+**Para aprender**
+- **Lições do Mestre:** 6 lições com exercícios no tabuleiro (pedras e liberdades, capturar, suicídio, ko, olhos e grupos vivos, passar e contar pontos). O Mestre explica, confere cada jogada com as regras de verdade e corrige os erros. Os textos ficam num arquivo de dados separado (`js/licoes.js`), fácil de editar.
+- **Partida contra o Mestre**, liberada depois das lições: o jogador joga de Preto no 9x9, em dois níveis (aprendiz e de verdade).
+- **Dica:** o Mestre mostra a região e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio).
+- **Revisão de lances** com comentários do Mestre (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), que dá para ligar e desligar. Dá para continuar jogando de qualquer ponto.
+- **Página de regras** com 19 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
+- O Mestre é chinês e solta de vez em quando uma palavra em mandarim, sempre com a tradução logo depois ("Xiǎoxīn, cuidado!").
+- Ele só afirma o que as regras provam: não há IA de rede neural, e nada de palpites.
+
+**Visual e som, tudo gerado por código** (sem nenhuma imagem nem arquivo de áudio)
+- Pixel art estilo 8/16 bits: tabuleiro de madeira, pedras com brilho, botões que afundam ao clicar.
+- O Mestre e 4 personagens para os jogadores (jovem espadachim, monge, princesa guerreira e raposa espírito), com expressões, poses e reações a capturas, vitória e derrota.
+- Fundo animado: paisagem chinesa ao anoitecer, com lua, montanhas na névoa, lago com barquinho, pétalas ao vento e garças passando.
+- Tela de abertura com 围棋 em caligrafia de pincel num pergaminho que se desenrola.
+- Sons 8 bits para cada ação e música de fundo: uma flauta chinesa na escala pentatônica, com cítara e eco, que inventa frases novas o tempo todo. Os dois podem ser desligados, e a escolha fica salva.
+
+**No dia a dia**
 - A partida é salva sozinha no navegador e pode ser continuada depois.
-- Exportar a partida em .sgf (formato padrão de Go) e revisar partidas lance por lance.
-- O Mestre, um velhinho sábio em pixel art (desenhado e animado por código), dá as boas-vindas na tela inicial num balão de fala com o texto aparecendo letra por letra, e comenta os exemplos da página de regras com poses e expressões diferentes. A página `mestre.html` mostra todas as poses.
-- Botão "Dica": o Mestre aparece num canto e mostra primeiro a região do tabuleiro e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio). Ele só afirma o que as regras provam, sem palpites de IA.
-- Comentários do Mestre na revisão de lances (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), com o ponto marcado no tabuleiro e um botão para ligar e desligar. No fim da partida, ele dá os parabéns a quem venceu.
-- Lições do Mestre: 6 lições com exercícios no tabuleiro (pedras e liberdades, capturar, suicídio proibido, ko, olhos e grupos vivos, passar e contar pontos). O Mestre explica, confere cada jogada com as regras de verdade e corrige os erros. O progresso fica salvo, e os textos das lições ficam num arquivo de dados separado (`js/licoes.js`), fácil de editar.
-- Partida contra o Mestre, liberada depois das lições: o jogador joga de Preto no 9x9 e o Mestre joga de Branco, em dois níveis (aprendiz e de verdade), avisando quando vê perigo nos lances. Ele joga por prioridades que as regras provam (capturar, salvar, dar atari, ocupar cantos), sem IA de rede neural.
-- Personagens dos jogadores: antes da partida, cada jogador digita o nome e escolhe um entre 4 personagens em pixel art no mesmo estilo do Mestre (jovem espadachim, monge, princesa guerreira e raposa espírito). Eles ficam ao lado do tabuleiro: o da vez fica em destaque, pensando com a mão no queixo e um balão de reticências; eles comemoram as capturas, levam susto quando perdem pedras e reagem à vitória e à derrota. A escolha fica guardada para as próximas partidas.
-- Fundo animado: uma paisagem chinesa em pixel art ao anoitecer, no estilo das pinturas a tinta (lua, montanhas na névoa, lago com barquinho, pinheiro, ameixeira em flor e chorão), com pétalas caindo ao vento, névoa andando, galhos balançando e garças passando de vez em quando. Tudo desenhado por código.
-- Sons curtos estilo 8 bits, gerados por código (sem arquivos de áudio): início da partida, pedra colocada, captura, jogada proibida, passe, fim de jogo e resultado. Botão "Efeitos" para desligar esses sons, e a escolha fica salva. Na revisão de lances, cada lance toca o seu som.
-- Música de fundo em todas as telas: uma flauta chinesa tocando frases calmas na escala pentatônica, com notas de cítara (guzheng) e eco, inventadas na hora por código (sem arquivos de áudio, as frases nunca se repetem). Um botão com o alto-falante no canto de cima à direita liga e desliga, e a escolha fica salva.
-- Tela de abertura com 围棋 (Go em chinês) em caligrafia de pincel num pergaminho que se desenrola, o título sobre a paisagem e "Clique ou toque para começar", como nos jogos antigos: esse clique libera o som no navegador, e a música começa junto.
-- Funciona no celular e no tablet: com o celular em pé, o tabuleiro ocupa a largura da tela, o Mestre fica em cima do balão de fala e os personagens aparecem dois por linha. Quando as casas ficam pequenas para o dedo (como no 13x13 e no 19x19 num celular), o primeiro toque mostra a pedra fantasma e o segundo toque no mesmo ponto confirma a jogada, para o dedo não errar a casa.
+- Exportar e abrir partidas em .sgf, o formato padrão dos programas de Go.
+- No celular e no tablet, o tabuleiro ocupa a largura da tela. Quando as casas ficam pequenas para o dedo, o primeiro toque mostra a pedra e o segundo confirma a jogada.
 
 ## Como rodar
 
@@ -34,14 +55,36 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 1. Baixe ou clone este repositório.
 2. Abra o arquivo `index.html` no navegador (duplo clique).
 
-Também funciona servido por qualquer servidor local, por exemplo em `http://localhost/go/`, ou publicado como site estático (é assim que ele está no GitHub Pages), já que não tem nenhuma etapa de build.
+Também funciona em qualquer servidor local (por exemplo em `http://localhost/go/`) ou como site estático, que é como ele está publicado no GitHub Pages. Não tem nenhuma etapa de build.
 
-Os testes automáticos das regras ficam em `testes.html` (também online: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde.
+Os 134 testes automáticos ficam em `testes.html` (também online: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde.
+
+## Como foi feito
+
+O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude-code), o assistente de programação da Anthropic, como exercício para aprender a criar um projeto do zero com ele. Eu descrevia cada etapa, o Claude Code escrevia o código e os testes, e eu testava no navegador antes de seguir para a próxima.
+
+- **Uma etapa por vez:** o jogo cresceu em cerca de 20 etapas, do tabuleiro vazio às regras completas, e depois visual, sons, o Mestre, as lições, os personagens e o celular. Cada etapa terminava com os testes verdes, um commit em português e a minha aprovação.
+- **Regras no `CLAUDE.md`:** o arquivo [`CLAUDE.md`](CLAUDE.md) guarda o plano e as regras de trabalho que o Claude Code segue em toda sessão: só HTML, CSS e JavaScript puro, sem frameworks e sem build; lógica das regras separada do desenho na tela; toda regra nova com teste; comentários em português; e o jeito de falar do Mestre.
+- **Lógica testada, tela separada:** as regras do Go (`js/regras.js`), a análise da dica (`js/analise.js`), as lições (`js/tutorial.js`) e até partes do fundo, da música e dos personagens são funções puras com testes. O que desenha na tela fica em outros arquivos.
+- **Arte e som em código:** sprites em grades de letras, pinturas em canvas e sons montados com a Web Audio API, sem nenhum arquivo de imagem ou áudio.
+- **Conferido no navegador:** o Claude Code abria o jogo num navegador embutido para conferir cada tela, inclusive no tamanho de celular. Os prints deste README foram tirados por ele com o Chrome sem janela (headless).
+
+## Estrutura
+
+| Arquivo | O que faz |
+|---|---|
+| `index.html` | O jogo: abertura, tela inicial, partida, lições e revisão |
+| `regras.html` | Página com as regras explicadas |
+| `testes.html` | Testes automáticos |
+| `mestre.html` | Vitrine do sprite do Mestre (poses, expressões e balão de fala) |
+| `js/regras.js` | Regras do Go (só lógica) |
+| `js/tela.js` | Desenho do tabuleiro e cliques |
+| `js/analise.js`, `js/dica.js` | Dica e comentários do Mestre |
+| `js/licoes.js`, `js/tutorial.js`, `js/telalicoes.js` | Lições (dados, lógica e tela) |
+| `js/mestre.js`, `js/personagens.js`, `js/jogadores.js` | Mestre e personagens |
+| `js/fundo.js`, `js/musica.js`, `js/sons.js`, `js/abertura.js` | Paisagem, música, efeitos sonoros e abertura |
+| `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Arquivos .sgf, salvamento e revisão de lances |
 
 ## Fontes
 
 As fontes pixel [Press Start 2P](https://github.com/google/fonts/tree/main/ofl/pressstart2p) e [VT323](https://github.com/google/fonts/tree/main/ofl/vt323) e a fonte de pincel [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng) (reduzida aos caracteres 围棋 do pergaminho da abertura) têm licença livre (SIL Open Font License). Os arquivos e as licenças estão na pasta `fontes/`.
-
-## Em desenvolvimento
-
-Ainda vem por aí: a revisão final do projeto, com imagens das telas.
