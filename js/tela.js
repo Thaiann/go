@@ -53,13 +53,20 @@ let jogo = null;
 // No toque, é o ponto tocado que espera confirmação (pedra fantasma).
 let pontoMouse = null;
 
-// Toque (celular e tablet). Nos tabuleiros 13x13 e 19x19 as casas ficam
-// pequenas para o dedo, então o 1º toque só mostra a pedra fantasma e o
-// 2º toque no MESMO ponto joga. No 9x9 o toque joga direto.
+// Toque (celular e tablet). Quando a casa fica pequena para o dedo na
+// tela (menos de CASA_MINIMA_PARA_O_DEDO pixels da página entre dois
+// cruzamentos), o 1º toque só mostra a pedra fantasma e o 2º toque no
+// MESMO ponto joga. Com casa grande o toque joga direto. Assim vale o
+// tamanho real na tela, não o do tabuleiro: no celular em pé o 9x9 joga
+// direto e o 13x13/19x19 pedem confirmação; num tablet, nem o 19x19 pede.
 // tipoDoUltimoToque guarda o pointerType do último pointerdown ("mouse",
 // "touch" ou "pen"), porque nem todo navegador o põe no evento click.
 let tipoDoUltimoToque = "mouse";
 let pontoTocado = null;
+
+// A ponta do dedo cobre uns 40-50 px; abaixo de 30 px entre cruzamentos,
+// um toque um pouco torto já cai no ponto vizinho.
+const CASA_MINIMA_PARA_O_DEDO = 30;
 
 // Elementos da página que vamos usar (preenchidos em iniciar()).
 let canvas = null;
@@ -563,12 +570,18 @@ function aoClicar(evento) {
     atualizarTudo();
 }
 
-// No toque, num tabuleiro maior que 9x9, um ponto vazio só recebe a
+// Distância entre dois cruzamentos, em pixels da página, do jeito que o
+// tabuleiro aparece agora na tela.
+function casaNaTela() {
+    return canvas.getBoundingClientRect().width / LADO_ARTE * CASA;
+}
+
+// No toque, com a casa pequena para o dedo, um ponto vazio só recebe a
 // pedra no 2º toque seguido nele (o 1º mostra a pedra fantasma).
 // Na contagem (marcar grupos mortos) e com o mouse, joga direto.
 function precisaConfirmarToque({ linha, coluna }) {
-    if (tipoDoUltimoToque === "mouse" || jogo.tamanho <= 9 || jogo.fim
-        || jogo.tabuleiro[linha][coluna] !== VAZIO) {
+    if (tipoDoUltimoToque === "mouse" || casaNaTela() >= CASA_MINIMA_PARA_O_DEDO
+        || jogo.fim || jogo.tabuleiro[linha][coluna] !== VAZIO) {
         return false;
     }
     return pontoTocado?.linha !== linha || pontoTocado?.coluna !== coluna;
