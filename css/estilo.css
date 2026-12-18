@@ -1214,3 +1214,13 @@ button,
         overflow-wrap: break-word;
     }
 }
+
+/* Só no computador: some no celular (tela de toque sem mouse, pequena
+   em pé ou deitada). Hoje: "Revisar partida de um arquivo .sgf" na tela
+   inicial; no celular fica só a revisão da partida atual. */
+@media (hover: none) and (pointer: coarse) and (max-width: 560px),
+       (hover: none) and (pointer: coarse) and (max-height: 560px) {
+    .soNoComputador {
+        display: none;
+    }
+}
