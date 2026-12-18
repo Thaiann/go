@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>O Mestre - página de teste do sprite</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect width='16' height='16' fill='%231a1020'/><rect x='1' y='1' width='14' height='14' fill='%23e8b05a'/><path fill='%235a2e14' d='M4 1h1v14H4zM11 1h1v14h-1zM1 4h14v1H1zM1 11h14v1H1z'/><path fill='%2326222e' d='M3 1h3v1H3zM2 2h5v1H2zM1 3h7v3H1zM2 6h5v1H2zM3 7h3v1H3z'/><path fill='%235b5670' d='M3 2h2v1H3zM2 3h1v1H2z'/><path fill='%23eae6dc' d='M10 8h3v1h-3zM9 9h5v1H9zM8 10h7v3H8zM9 13h5v1H9zM10 14h3v1h-3z'/><path fill='%23b8b0a0' d='M14 11h1v2h-1zM13 12h1v2h-1zM12 13h1v1h-1zM11 14h2v1h-2z'/><path fill='%23ffffff' d='M10 9h2v1h-2zM9 10h1v1H9z'/></svg>">
-    <link rel="stylesheet" href="css/fontes.css?v=20261218x">
-    <link rel="stylesheet" href="css/estilo.css?v=20261218x">
+    <link rel="stylesheet" href="css/fontes.css?v=20261218zh">
+    <link rel="stylesheet" href="css/estilo.css?v=20261218zh">
     <style>
         /* Estilos só desta página de teste */
         .vitrine { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin: 12px 0; }
@@ -17,6 +17,42 @@
         .controles button { font-size: 10px; margin: 5px; }
         .pagina { max-width: 980px; margin: 0 auto; }
     </style>
+    <!-- Módulos ES: o import map dá a cada arquivo de js/ a versão atual
+         (?v=), para o navegador não usar a cópia velha do cache. Ele é
+         refeito sozinho pelo hook trocar-versao do Claude Code. -->
+    <script type="importmap">
+    {
+      "imports": {
+        "./js/abertura.js": "./js/abertura.js?v=20261218zh",
+        "./js/analise.js": "./js/analise.js?v=20261218zh",
+        "./js/app.js": "./js/app.js?v=20261218zh",
+        "./js/boasvindas.js": "./js/boasvindas.js?v=20261218zh",
+        "./js/diagramas.js": "./js/diagramas.js?v=20261218zh",
+        "./js/dica.js": "./js/dica.js?v=20261218zh",
+        "./js/dom.js": "./js/dom.js?v=20261218zh",
+        "./js/fundo.js": "./js/fundo.js?v=20261218zh",
+        "./js/jogadores.js": "./js/jogadores.js?v=20261218zh",
+        "./js/licoes.js": "./js/licoes.js?v=20261218zh",
+        "./js/mestre.js": "./js/mestre.js?v=20261218zh",
+        "./js/musica.js": "./js/musica.js?v=20261218zh",
+        "./js/paginamestre.js": "./js/paginamestre.js?v=20261218zh",
+        "./js/paginaregras.js": "./js/paginaregras.js?v=20261218zh",
+        "./js/personagens.js": "./js/personagens.js?v=20261218zh",
+        "./js/pixelart.js": "./js/pixelart.js?v=20261218zh",
+        "./js/principal.js": "./js/principal.js?v=20261218zh",
+        "./js/regras.js": "./js/regras.js?v=20261218zh",
+        "./js/relogio.js": "./js/relogio.js?v=20261218zh",
+        "./js/revisao.js": "./js/revisao.js?v=20261218zh",
+        "./js/salvar.js": "./js/salvar.js?v=20261218zh",
+        "./js/sgf.js": "./js/sgf.js?v=20261218zh",
+        "./js/sons.js": "./js/sons.js?v=20261218zh",
+        "./js/tela.js": "./js/tela.js?v=20261218zh",
+        "./js/telalicoes.js": "./js/telalicoes.js?v=20261218zh",
+        "./js/tutorial.js": "./js/tutorial.js?v=20261218zh"
+      }
+    }
+    </script>
+    <script type="module" src="./js/paginamestre.js?v=20261218zh"></script>
 </head>
 <body>
     <div class="pagina">
@@ -44,86 +80,5 @@
         <p><a class="botaoLink" href="index.html">Voltar para o jogo</a></p>
     </div>
 
-    <script src="js/pixelart.js?v=20261218x"></script>
-    <!-- Fundo: paisagem chinesa animada, desenhada por código -->
-    <script src="js/fundo.js?v=20261218x"></script>
-    <script src="js/sons.js?v=20261218x"></script>
-    <script src="js/musica.js?v=20261218x"></script>
-    <script src="js/mestre.js?v=20261218x"></script>
-    <script>
-        // Cria um <figure> com um canvas e uma legenda dentro de "lugar".
-        const novaFigura = (lugar, legenda) => {
-            const figura = document.createElement("figure");
-            const canvas = document.createElement("canvas");
-            canvas.className = "mestre";
-            const texto = document.createElement("figcaption");
-            texto.textContent = legenda;
-            figura.append(canvas, texto);
-            document.getElementById(lugar).append(figura);
-            return canvas;
-        };
-
-        // 1. Conversa: o Mestre muda de pose e expressão a cada fala.
-        const falasDeBoasVindas = [
-            { texto: "Nǐ hǎo! Seja bem-vindo. Eu sou o Mestre, o Shīfu, e vou acompanhar você no caminho do Go.", expressao: "feliz" },
-            { texto: "O Go, o wéiqí, tem poucas regras: cada jogador coloca uma pedra por vez e tenta cercar mais área do tabuleiro.", pose: "explicando" },
-            { texto: "Se for sua primeira vez, comece pelo tabuleiro 9x9. É pequeno e a partida é rápida.", pose: "apontando" },
-            { texto: "Ficou com dúvida? As regras estão no botão \"Regras do Go\". Vamos para a partida?", expressao: "feliz" }
-        ];
-        const mestreConversa = new Mestre(document.getElementById("mestreConversa"), { escala: 4 });
-        const balao = new BalaoDeFala(document.getElementById("balao"), { mestre: mestreConversa });
-        balao.abrir(falasDeBoasVindas);
-        document.getElementById("botaoRecomecar").addEventListener("click", () => balao.abrir(falasDeBoasVindas));
-
-        // 2. Três tamanhos animados e botões para trocar pose e expressão.
-        const animados = [2, 4, 6].map(escala => new Mestre(novaFigura("tamanhos", `${escala}x`), { escala }));
-        const opcoesDosBotoes = [
-            ["Mãos nas mangas", { pose: "maos" }],
-            ["Explicando", { pose: "explicando" }],
-            ["Apontando", { pose: "apontando", espelhar: false }],
-            ["Apontando (outro lado)", { pose: "apontando", espelhar: true }],
-            ["Neutro", { expressao: "neutro" }],
-            ["Feliz", { expressao: "feliz" }],
-            ["Preocupado", { expressao: "preocupado" }]
-        ];
-        for (const [nome, opcoes] of opcoesDosBotoes) {
-            const botao = document.createElement("button");
-            botao.type = "button";
-            botao.textContent = nome;
-            botao.addEventListener("click", () => animados.forEach(mestre => mestre.mudar({ espelhar: false, ...opcoes })));
-            document.getElementById("controles").append(botao);
-        }
-        let falandoAgora = false;
-        const botaoFalar = document.createElement("button");
-        botaoFalar.type = "button";
-        botaoFalar.textContent = "Falar: não";
-        botaoFalar.addEventListener("click", () => {
-            falandoAgora = !falandoAgora;
-            animados.forEach(mestre => mestre.falar(falandoAgora));
-            botaoFalar.textContent = `Falar: ${falandoAgora ? "sim" : "não"}`;
-        });
-        document.getElementById("controles").append(botaoFalar);
-
-        // 3. Cada quadro parado, para conferir pixel por pixel.
-        const quadrosParados = [
-            ["Parado", {}],
-            ["Piscando", { piscando: true }],
-            ["Barba balançando", { barba: true }],
-            ["Falando", { falando: true }],
-            ["Feliz", { expressao: "feliz" }],
-            ["Preocupado", { expressao: "preocupado" }],
-            ["Explicando", { pose: "explicando" }],
-            ["Apontando", { pose: "apontando" }]
-        ];
-        for (const [nome, opcoes] of quadrosParados) {
-            desenharMestre(novaFigura("quadros", nome), opcoes, 3);
-        }
-
-        // 4. Amostras das cores do Mestre.
-        const nomesDasCores = { p: "pele", q: "sombra da pele", w: "barba", c: "sombra da barba", r: "túnica", R: "túnica clara", s: "túnica escura", y: "dourado", Y: "dourado escuro", m: "boca" };
-        document.getElementById("paleta").innerHTML = Object.entries(nomesDasCores)
-            .map(([letra, nome]) => `<span class="amostra" style="background:${COR_MESTRE[letra]}"></span>${nome}`)
-            .join(" ");
-    </script>
 </body>
 </html>

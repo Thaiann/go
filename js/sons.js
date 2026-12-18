@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // sons.js - Sons curtos estilo 8 bits, gerados por código com a Web
 // Audio API (sem arquivos de áudio), e o botão de mudo.
@@ -6,19 +7,25 @@
 // página, para os testes poderem usá-la.
 // =====================================================================
 
+import { BRANCO, PRETO } from "./regras.js";
+
+/** @typedef {import("./regras.js").Jogo} Jogo */
+
 // Gaveta do localStorage onde fica a escolha do mudo.
-const CHAVE_MUDO = "jogoDeGo.mudo";
+export const CHAVE_MUDO = "jogoDeGo.mudo";
 
 // Volume geral (0 a 1). Ondas quadradas são fortes: fica baixo.
-const VOLUME_GERAL = 0.25;
+export const VOLUME_GERAL = 0.25;
 
 // Contexto de áudio, criado só no primeiro som: os navegadores só deixam
-// tocar depois de um clique do jogador. null se o navegador não tiver Web Audio.
-let contextoAudio = null;
-let saidaAudio = null;
+// tocar depois de um clique do jogador. null enquanto não for criado.
+/** @type {AudioContext | null} */
+export let contextoAudio = null;
+/** @type {GainNode | null} */
+export let saidaAudio = null;
 
 // Liga ou desliga todos os sons (lido do localStorage ao carregar).
-let mudo = lerMudo();
+export let mudo = lerMudo();
 
 // ---------------------------------------------------------------------
 // Qual som tocar
@@ -26,7 +33,9 @@ let mudo = lerMudo();
 
 // Resumo do jogo com só o que importa para escolher o som. tela.js tira
 // um resumo antes e outro depois de cada ação e compara os dois.
-function resumoParaSom(jogo) {
+/** @typedef {ReturnType<typeof resumoParaSom>} ResumoParaSom */
+/** @param {Jogo} jogo */
+export function resumoParaSom(jogo) {
     return {
         lances: jogo.lances.length,
         ultimoFoiPasse: jogo.lances.at(-1)?.passe === true,
@@ -40,7 +49,13 @@ function resumoParaSom(jogo) {
 // Escolhe o som de uma ação comparando o jogo antes e depois dela.
 // "motivo" é o que a ação devolveu: "" quando deu certo, ou o motivo de
 // ela ser proibida. Devolve o nome do som (uma chave de SONS).
-function somDaAcao(antes, depois, motivo) {
+/**
+ * @param {ResumoParaSom} antes
+ * @param {ResumoParaSom} depois
+ * @param {string} motivo
+ * @returns {NomeDoSom}
+ */
+export function somDaAcao(antes, depois, motivo) {
     if (motivo !== "") {
         return "proibida";
     }
@@ -71,13 +86,12 @@ function somDaAcao(antes, depois, motivo) {
 
 // Cria o contexto de áudio na primeira vez. Devolve false se o
 // navegador não tiver Web Audio.
-function prepararAudio() {
+export function prepararAudio() {
     if (contextoAudio === null) {
-        const Contexto = window.AudioContext ?? window.webkitAudioContext;
-        if (!Contexto) {
+        if (typeof AudioContext === "undefined") {
             return false;
         }
-        contextoAudio = new Contexto();
+        contextoAudio = new AudioContext();
         saidaAudio = contextoAudio.createGain();
         saidaAudio.gain.value = VOLUME_GERAL;
         saidaAudio.connect(contextoAudio.destination);
@@ -89,22 +103,52 @@ function prepararAudio() {
     return true;
 }
 
-// Envelope de volume: começa em "volume" e some até quase zero em
-// "duracao" segundos (o "plim" curto dos jogos antigos).
-function envelope(inicio, duracao, volume) {
-    const ganho = contextoAudio.createGain();
+/**
+ * O contexto e a saída de áudio já preparados (só se chama depois de
+ * prepararAudio() dar certo; tocarSom garante isso).
+ * @returns {{ contexto: AudioContext, saida: GainNode }}
+ */
+function audioPronto() {
+    if (!contextoAudio || !saidaAudio) {
+        throw new Error("O áudio ainda não foi preparado.");
+    }
+    return { contexto: contextoAudio, saida: saidaAudio };
+}
+
+/**
+ * Envelope de volume: começa em "volume" e some até quase zero em
+ * "duracao" segundos (o "plim" curto dos jogos antigos).
+ * @param {number} inicio Hora no relógio do áudio (segundos).
+ * @param {number} duracao
+ * @param {number} volume
+ */
+export function envelope(inicio, duracao, volume) {
+    const { contexto, saida } = audioPronto();
+    const ganho = contexto.createGain();
     ganho.gain.setValueAtTime(volume, inicio);
     ganho.gain.exponentialRampToValueAtTime(0.001, inicio + duracao);
-    ganho.connect(saidaAudio);
+    ganho.connect(saida);
     return ganho;
 }
+
+/**
+ * @typedef {object} Nota
+ * @property {number} freq Frequência em Hz.
+ * @property {number} [atraso] Segundos depois de agora.
+ * @property {number} [duracao] Segundos.
+ * @property {OscillatorType} [tipo] Forma da onda.
+ * @property {number} [volume] 0 a 1.
+ * @property {number} [freqFinal] A nota escorrega até essa frequência.
+ */
 
 // Uma nota: onda "tipo" (square = quadrada, a cara do 8 bits; triangle =
 // mais suave) na frequência "freq" (Hz), começando "atraso" segundos
 // depois de agora. Com "freqFinal", a nota escorrega até essa frequência.
-function nota({ freq, atraso = 0, duracao = 0.08, tipo = "square", volume = 0.3, freqFinal }) {
-    const inicio = contextoAudio.currentTime + atraso;
-    const oscilador = contextoAudio.createOscillator();
+/** @param {Nota} nota */
+export function nota({ freq, atraso = 0, duracao = 0.08, tipo = "square", volume = 0.3, freqFinal }) {
+    const { contexto } = audioPronto();
+    const inicio = contexto.currentTime + atraso;
+    const oscilador = contexto.createOscillator();
     oscilador.type = tipo;
     oscilador.frequency.setValueAtTime(freq, inicio);
     if (freqFinal) {
@@ -116,32 +160,34 @@ function nota({ freq, atraso = 0, duracao = 0.08, tipo = "square", volume = 0.3,
 }
 
 // Um chiado curto (ruído filtrado): o "toc" da pedra batendo na madeira.
-function ruido({ atraso = 0, duracao = 0.03, volume = 0.5, freq = 1800 }) {
-    const inicio = contextoAudio.currentTime + atraso;
-    const amostras = Math.ceil(contextoAudio.sampleRate * duracao);
-    const buffer = contextoAudio.createBuffer(1, amostras, contextoAudio.sampleRate);
+/** @param {{ atraso?: number, duracao?: number, volume?: number, freq?: number }} ruido */
+export function ruido({ atraso = 0, duracao = 0.03, volume = 0.5, freq = 1800 }) {
+    const { contexto } = audioPronto();
+    const inicio = contexto.currentTime + atraso;
+    const amostras = Math.ceil(contexto.sampleRate * duracao);
+    const buffer = contexto.createBuffer(1, amostras, contexto.sampleRate);
     const dados = buffer.getChannelData(0);
     for (let i = 0; i < amostras; i++) {
         dados[i] = Math.random() * 2 - 1;
     }
-    const fonte = contextoAudio.createBufferSource();
+    const fonte = contexto.createBufferSource();
     fonte.buffer = buffer;
-    const filtro = contextoAudio.createBiquadFilter();
+    const filtro = contexto.createBiquadFilter();
     filtro.type = "bandpass";
     filtro.frequency.value = freq;
     fonte.connect(filtro).connect(envelope(inicio, duracao, volume));
     fonte.start(inicio);
 }
 
-// O "toc" da pedra: chiado curto mais uma nota grave que cai.
-function tocPedra(atraso = 0) {
+/** O "toc" da pedra: chiado curto mais uma nota grave que cai. */
+export function tocPedra(atraso = 0) {
     ruido({ atraso });
     nota({ freq: 320, freqFinal: 140, atraso, duracao: 0.06, volume: 0.25 });
 }
 
 // Cada som do jogo. As notas usam frequências da escala de dó
 // (523 Hz = dó, 659 = mi, 784 = sol, 1047 = dó agudo).
-const SONS = {
+export const SONS = {
     // Início de partida (nova ou continuada): escadinha suave subindo
     // e um "plim" no fim, como a abertura de um jogo antigo.
     inicio: () => {
@@ -186,9 +232,12 @@ const SONS = {
     letra: () => nota({ freq: 520 + Math.random() * 160, duracao: 0.03, volume: 0.07 })
 };
 
+/** @typedef {keyof typeof SONS} NomeDoSom */
+
 // Toca o som "nome" (uma chave de SONS), a não ser que esteja no mudo.
 // Se o navegador não tiver Web Audio, fica em silêncio sem dar erro.
-function tocarSom(nome) {
+/** @param {NomeDoSom} nome */
+export function tocarSom(nome) {
     if (mudo || !SONS[nome]) {
         return;
     }
@@ -199,7 +248,7 @@ function tocarSom(nome) {
         return;
     }
     try {
-        if (!prepararAudio()) {
+        if (!prepararAudio() || !contextoAudio) {
             return;
         }
         // Contexto ainda "acordando": toca assim que ele estiver rodando,
@@ -227,13 +276,13 @@ function tocarSom(nome) {
 // página saía com um atrasinho: o navegador só liga o áudio depois de
 // uma ação do jogador, e ligar leva um tempo. Um som mudo de 1 amostra
 // "destrava" a saída de áudio. No mudo não prepara nada.
-function aquecerAudio() {
+export function aquecerAudio() {
     // No mudo, ou com o áudio já rodando, não há o que preparar.
     if (mudo || contextoAudio?.state === "running") {
         return;
     }
     try {
-        if (prepararAudio()) {
+        if (prepararAudio() && contextoAudio) {
             const fonte = contextoAudio.createBufferSource();
             fonte.buffer = contextoAudio.createBuffer(1, 1, contextoAudio.sampleRate);
             fonte.connect(contextoAudio.destination);
@@ -254,7 +303,7 @@ for (const tipo of ["pointerdown", "keydown", "touchstart"]) {
 
 // Lê a escolha do mudo salva (false se não houver ou se o localStorage
 // estiver bloqueado).
-function lerMudo() {
+export function lerMudo() {
     try {
         return localStorage.getItem(CHAVE_MUDO) === "sim";
     } catch {
@@ -262,8 +311,11 @@ function lerMudo() {
     }
 }
 
-// Liga ou desliga o mudo e guarda a escolha.
-function definirMudo(valor) {
+/**
+ * Liga ou desliga o mudo e guarda a escolha.
+ * @param {boolean} valor
+ */
+export function definirMudo(valor) {
     mudo = valor;
     try {
         localStorage.setItem(CHAVE_MUDO, valor ? "sim" : "nao");
@@ -274,7 +326,7 @@ function definirMudo(valor) {
 }
 
 // Atualiza o texto do botão de som (se a página tiver um).
-function mostrarBotaoSom() {
+export function mostrarBotaoSom() {
     const botao = document.getElementById("botaoSom");
     if (botao) {
         // "Efeitos" para não confundir com a música de fundo (js/musica.js),
@@ -284,12 +336,13 @@ function mostrarBotaoSom() {
 }
 
 // Botão de som: alterna o mudo. Ao ligar, toca um tique para confirmar.
-function aoAlternarSom() {
+export function aoAlternarSom() {
     definirMudo(!mudo);
     tocarSom("marcar");
 }
 
-window.addEventListener("load", () => {
+/** Liga o botão "Efeitos" da página (se houver). */
+export function iniciarSons() {
     document.getElementById("botaoSom")?.addEventListener("click", aoAlternarSom);
     mostrarBotaoSom();
-});
+}

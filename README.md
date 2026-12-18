@@ -53,11 +53,11 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu computador, não precisa instalar nada: é só HTML, CSS e JavaScript puro.
 
 1. Baixe ou clone este repositório.
-2. Abra o arquivo `index.html` no navegador (duplo clique).
+2. Sirva a pasta por qualquer servidor local (por exemplo o WAMP, em `http://localhost/go/`) e abra no navegador. O jogo usa módulos JavaScript (ES modules), que o navegador só carrega por um servidor, não com duplo clique no `index.html`.
 
-Também funciona em qualquer servidor local (por exemplo em `http://localhost/go/`) ou como site estático, que é como ele está publicado no GitHub Pages. Não tem nenhuma etapa de build.
+Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 134 testes automáticos ficam em `testes.html` (também online: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde.
+Os 146 testes automáticos ficam em `testes.html` (também online: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 
@@ -76,7 +76,7 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 |---|---|
 | `index.html` | O jogo: abertura, tela inicial, partida, lições e revisão |
 | `regras.html` | Página com as regras explicadas |
-| `testes.html` | Testes automáticos |
+| `testes.html`, `testes/testes.js` | Testes automáticos |
 | `mestre.html` | Vitrine do sprite do Mestre (poses, expressões e balão de fala) |
 | `js/regras.js` | Regras do Go (só lógica) |
 | `js/tela.js` | Desenho do tabuleiro e cliques |
@@ -85,6 +85,9 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/mestre.js`, `js/personagens.js`, `js/jogadores.js` | Mestre e personagens |
 | `js/fundo.js`, `js/musica.js`, `js/sons.js`, `js/abertura.js` | Paisagem, música, efeitos sonoros e abertura |
 | `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Arquivos .sgf, salvamento e revisão de lances |
+| `js/principal.js`, `js/paginaregras.js`, `js/paginamestre.js` | Entrada de cada página (módulos ES com import map) |
+| `js/app.js`, `js/dom.js`, `js/relogio.js` | Estado compartilhado, busca de elementos com tipo e um relógio único de animação |
+| `ferramentas/` | Scripts para rodar os testes e a checagem de tipos sem instalar nada |
 | `.claude/` | Automações do Claude Code: hooks, a skill `/fechar-etapa` e os subagentes revisores |
 
 ## Fontes

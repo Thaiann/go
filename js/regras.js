@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // regras.js - Lógica das regras do Go.
 // Este arquivo NÃO desenha nada na tela: só guarda o estado do jogo
@@ -5,61 +6,157 @@
 // =====================================================================
 
 // Valores possíveis de cada cruzamento do tabuleiro.
-const VAZIO = 0;
-const PRETO = 1;
-const BRANCO = 2;
+export const VAZIO = 0;
+export const PRETO = 1;
+export const BRANCO = 2;
 
-// Pontos extras do branco por começar depois. O meio ponto evita empate.
-const KOMI = 7.5;
+/** Pontos extras do branco por começar depois. O meio ponto evita empate. */
+export const KOMI = 7.5;
 
-// Cria uma grade tamanho x tamanho com o mesmo valor em todos os pontos.
-function criarGrade(tamanho, valor) {
+// ---------------------------------------------------------------------
+// Tipos (JSDoc): conferidos pelo TypeScript, não mudam o código.
+// ---------------------------------------------------------------------
+
+/** @typedef {typeof PRETO | typeof BRANCO} Cor Cor de uma pedra (ou de um jogador). */
+/** @typedef {Cor | typeof VAZIO} Casa O que há num cruzamento: uma pedra ou nada. */
+/** @typedef {Casa[][]} Tabuleiro `tabuleiro[linha][coluna]`. */
+/** @typedef {[linha: number, coluna: number]} Coordenada Um ponto como par `[linha, coluna]`. */
+/** @typedef {{ linha: number, coluna: number }} PontoDoTabuleiro Um ponto com nomes. */
+
+/**
+ * Qualquer coisa que tenha um tamanho e um tabuleiro: o jogo inteiro ou só
+ * um rascunho para testar jogadas.
+ * @typedef {object} Posicao
+ * @property {number} tamanho Número de linhas (e de colunas).
+ * @property {Tabuleiro} tabuleiro As pedras.
+ */
+
+/**
+ * Um valor para cada cor: `{ [PRETO]: ..., [BRANCO]: ... }`.
+ * @template T
+ * @typedef {Record<Cor, T>} PorCor
+ */
+
+/**
+ * Um lance da partida, na ordem em que foi jogado (vai para o .sgf).
+ * @typedef {{ cor: Cor, linha: number, coluna: number, passe?: undefined }
+ *         | { cor: Cor, passe: true, linha?: undefined, coluna?: undefined }} Lance
+ */
+
+/** @typedef {"" | "passes" | "desistencia"} MotivoDoFim */
+
+/**
+ * O resultado da contagem (regra chinesa, por área).
+ * @typedef {object} Pontos
+ * @property {PorCor<number>} pedras Pedras vivas de cada cor.
+ * @property {PorCor<number>} territorio Pontos vazios cercados por cada cor.
+ * @property {PorCor<number>} total Pedras + território (+ komi para o branco).
+ * @property {Cor} vencedor Quem fez mais pontos (com o komi não há empate).
+ * @property {number} diferenca Por quantos pontos.
+ * @property {Casa[][]} donos De quem é cada ponto vazio (VAZIO = de ninguém).
+ */
+
+/**
+ * O estado completo de uma partida.
+ * @typedef {object} Jogo
+ * @property {number} tamanho Número de linhas e de colunas.
+ * @property {Tabuleiro} tabuleiro As pedras: `tabuleiro[linha][coluna]`.
+ * @property {Cor} vez De quem é a vez (o preto sempre começa).
+ * @property {PontoDoTabuleiro | null} ultimaJogada A última pedra colocada.
+ * @property {PorCor<number>} capturas Pedras capturadas por cada um.
+ * @property {string | null} posicaoAnterior O tabuleiro (em texto) de antes da última jogada, para a regra do ko.
+ * @property {number} passesSeguidos Passes seguidos (2 encerram a partida).
+ * @property {Casa} ultimoPasse Cor de quem acabou de passar (VAZIO se a última ação foi uma jogada).
+ * @property {boolean} fim A partida acabou (ou está na contagem).
+ * @property {MotivoDoFim} motivoFim Como a partida acabou.
+ * @property {Casa} vencedor Quem ganhou (na desistência ou depois da contagem).
+ * @property {Record<string, true>} mortas Pedras marcadas como mortas na contagem ("linha,coluna").
+ * @property {PorCor<boolean>} acordo Quem já concordou com a contagem.
+ * @property {boolean} contagemConfirmada Os dois concordaram.
+ * @property {Pontos | null} resultado Os pontos finais, guardados quando os dois concordam.
+ * @property {CopiaDoJogo[]} historico Cópias de antes de cada jogada ou passe, para o "Desfazer".
+ * @property {Lance[]} lances Os lances na ordem (para a revisão e o .sgf).
+ */
+
+/** @typedef {Omit<Jogo, "historico" | "lances">} CopiaDoJogo Uma foto do jogo no histórico. */
+
+/**
+ * Cria uma grade tamanho x tamanho com o mesmo valor em todos os pontos.
+ * @template T
+ * @param {number} tamanho
+ * @param {T} valor
+ * @returns {T[][]}
+ */
+export function criarGrade(tamanho, valor) {
     return Array.from({ length: tamanho }, () => Array(tamanho).fill(valor));
 }
 
-// Chave de texto de um ponto ("linha,coluna"), usada nos objetos que
-// guardam pontos (pedras mortas, pontos já visitados...).
-function chaveDe(linha, coluna) {
-    return linha + "," + coluna;
+/**
+ * Chave de texto de um ponto ("linha,coluna"), usada nos objetos que
+ * guardam pontos (pedras mortas, pontos já visitados...).
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {string}
+ */
+export function chaveDe(linha, coluna) {
+    return `${linha},${coluna}`;
 }
 
-// Cria um jogo novo, com o tabuleiro vazio e o preto começando.
-// "tamanho" é o número de linhas (9 para o tabuleiro 9x9).
-function criarJogo(tamanho) {
+/**
+ * Cria um jogo novo, com o tabuleiro vazio e o preto começando.
+ * @param {number} tamanho Número de linhas (9 para o tabuleiro 9x9).
+ * @returns {Jogo}
+ */
+export function criarJogo(tamanho) {
     return {
-        tamanho,                         // número de linhas e de colunas
-        tabuleiro: criarGrade(tamanho, VAZIO), // tabuleiro[linha][coluna] = VAZIO, PRETO ou BRANCO
-        vez: PRETO,                      // de quem é a vez: o preto sempre começa
-        ultimaJogada: null,              // { linha, coluna } da última pedra colocada
-        capturas: { [PRETO]: 0, [BRANCO]: 0 }, // pedras capturadas por cada um
-        posicaoAnterior: null,           // o tabuleiro (em texto) de antes da última jogada, para a regra do ko
-        passesSeguidos: 0,               // quantos passes seguidos aconteceram (2 encerra a partida)
-        ultimoPasse: VAZIO,              // cor de quem acabou de passar (VAZIO se a última ação foi uma jogada)
-        fim: false,                      // true quando a partida acabou
-        motivoFim: "",                   // "passes" (dois passes seguidos) ou "desistencia"
-        vencedor: VAZIO,                 // a cor de quem ganhou (na desistência ou depois da contagem)
-        mortas: {},                      // pedras marcadas como mortas na contagem, no formato "linha,coluna"
-        acordo: { [PRETO]: false, [BRANCO]: false }, // true quando aquele jogador concordou com a contagem
-        contagemConfirmada: false,       // true quando os dois concordaram
-        resultado: null,                 // os pontos finais, guardados quando os dois concordam
-        historico: [],                   // cópias do jogo de antes de cada jogada ou passe, para o "Desfazer"
-        lances: []                       // lista de lances na ordem: { cor, linha, coluna } ou { cor, passe: true } (para o .sgf)
+        tamanho,
+        tabuleiro: criarGrade(tamanho, /** @type {Casa} */ (VAZIO)),
+        vez: PRETO,
+        ultimaJogada: null,
+        capturas: { [PRETO]: 0, [BRANCO]: 0 },
+        posicaoAnterior: null,
+        passesSeguidos: 0,
+        ultimoPasse: VAZIO,
+        fim: false,
+        motivoFim: "",
+        vencedor: VAZIO,
+        mortas: {},
+        acordo: { [PRETO]: false, [BRANCO]: false },
+        contagemConfirmada: false,
+        resultado: null,
+        historico: [],
+        lances: []
     };
 }
 
-// Devolve a cor do adversário.
-function outraCor(cor) {
+/**
+ * Devolve a cor do adversário.
+ * @param {Cor} cor
+ * @returns {Cor}
+ */
+export function outraCor(cor) {
     return cor === PRETO ? BRANCO : PRETO;
 }
 
-// Diz se o ponto (linha, coluna) está dentro do tabuleiro.
-function dentroDoTabuleiro(jogo, linha, coluna) {
+/**
+ * Diz se o ponto (linha, coluna) está dentro do tabuleiro.
+ * @param {Posicao} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ */
+export function dentroDoTabuleiro(jogo, linha, coluna) {
     return linha >= 0 && linha < jogo.tamanho && coluna >= 0 && coluna < jogo.tamanho;
 }
 
-// Confere se a jogada é permitida.
-// Devolve "" (texto vazio) quando pode, ou o motivo quando não pode.
-function motivoJogadaProibida(jogo, linha, coluna) {
+/**
+ * Confere se a jogada é permitida (sem olhar suicídio nem ko, que
+ * dependem das capturas: isso fica em `jogar`).
+ * @param {Jogo} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {string} "" quando pode, ou o motivo quando não pode.
+ */
+export function motivoJogadaProibida(jogo, linha, coluna) {
     if (jogo.fim) {
         return "A partida acabou.";
     }
@@ -72,9 +169,16 @@ function motivoJogadaProibida(jogo, linha, coluna) {
     return "";
 }
 
-// Devolve os vizinhos de um ponto: cima, baixo, esquerda e direita.
-// Diagonal não conta. Pontos fora do tabuleiro ficam de fora da lista.
-function vizinhos(jogo, linha, coluna) {
+/**
+ * Devolve os vizinhos de um ponto: cima, baixo, esquerda e direita.
+ * Diagonal não conta. Pontos fora do tabuleiro ficam de fora da lista.
+ * @param {Posicao} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {Coordenada[]}
+ */
+export function vizinhos(jogo, linha, coluna) {
+    /** @type {Coordenada[]} */
     const candidatos = [
         [linha - 1, coluna],
         [linha + 1, coluna],
@@ -84,20 +188,35 @@ function vizinhos(jogo, linha, coluna) {
     return candidatos.filter(([l, c]) => dentroDoTabuleiro(jogo, l, c));
 }
 
-// Acha o grupo da pedra em (linha, coluna): todas as pedras da mesma cor
-// ligadas a ela na horizontal ou vertical, e as liberdades do grupo
-// (os pontos vazios vizinhos de qualquer pedra do grupo, sem repetir).
-// Devolve { pedras: [[linha, coluna], ...], liberdades: [[linha, coluna], ...] }.
-function grupoDe(jogo, linha, coluna) {
+/**
+ * Um grupo de pedras ligadas e as liberdades dele.
+ * @typedef {object} Grupo
+ * @property {Coordenada[]} pedras Todas as pedras do grupo.
+ * @property {Coordenada[]} liberdades Os pontos vazios vizinhos do grupo, sem repetir.
+ */
+
+/**
+ * Acha o grupo da pedra em (linha, coluna): todas as pedras da mesma cor
+ * ligadas a ela na horizontal ou vertical, e as liberdades do grupo
+ * (os pontos vazios vizinhos de qualquer pedra do grupo, sem repetir).
+ * @param {Posicao} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {Grupo}
+ */
+export function grupoDe(jogo, linha, coluna) {
     const cor = jogo.tabuleiro[linha][coluna];
+    /** @type {Coordenada[]} */
     const pedras = [];
+    /** @type {Coordenada[]} */
     const liberdades = [];
+    /** @type {Record<string, true>} */
     const visitado = { [chaveDe(linha, coluna)]: true }; // pontos já olhados
+    /** @type {Coordenada[]} */
     const aVisitar = [[linha, coluna]];
 
     // Vai "espalhando" a partir da primeira pedra, como tinta escorrendo.
-    while (aVisitar.length > 0) {
-        const atual = aVisitar.pop();
+    for (let atual = aVisitar.pop(); atual; atual = aVisitar.pop()) {
         pedras.push(atual);
 
         for (const [l, c] of vizinhos(jogo, atual[0], atual[1])) {
@@ -120,8 +239,12 @@ function grupoDe(jogo, linha, coluna) {
     return { pedras, liberdades };
 }
 
-// Tira do tabuleiro todas as pedras de um grupo.
-function removerPedras(jogo, pedras) {
+/**
+ * Tira do tabuleiro todas as pedras de um grupo.
+ * @param {Posicao} jogo
+ * @param {Coordenada[]} pedras
+ */
+export function removerPedras(jogo, pedras) {
     for (const [l, c] of pedras) {
         jogo.tabuleiro[l][c] = VAZIO;
     }
@@ -131,58 +254,81 @@ function removerPedras(jogo, pedras) {
 // Histórico e "Desfazer"
 // ---------------------------------------------------------------------
 
-// Guarda no histórico uma cópia completa do jogo como está agora
-// (tabuleiro, vez, capturas, situação do ko, passes...).
-// O próprio histórico e a lista de lances ficam de fora da cópia
-// (a lista de lances só cresce no fim, então o "Desfazer" só tira o último).
-function guardarNoHistorico(jogo) {
+/**
+ * Guarda no histórico uma cópia completa do jogo como está agora
+ * (tabuleiro, vez, capturas, situação do ko, passes...).
+ * O próprio histórico e a lista de lances ficam de fora da cópia
+ * (a lista de lances só cresce no fim, então o "Desfazer" só tira o último).
+ * @param {Jogo} jogo
+ */
+export function guardarNoHistorico(jogo) {
     const { historico, lances, ...resto } = jogo;
-    historico.push(JSON.parse(JSON.stringify(resto)));
+    historico.push(structuredClone(resto));
 }
 
-// Diz se dá para desfazer agora: precisa ter algo no histórico, e a
-// partida não pode ter acabado de vez (desistência ou contagem aceita
-// pelos dois). Na contagem ainda em andamento, dá para desfazer o
-// último passe e voltar a jogar.
-function podeDesfazer(jogo) {
+/**
+ * Diz se dá para desfazer agora: precisa ter algo no histórico, e a
+ * partida não pode ter acabado de vez (desistência ou contagem aceita
+ * pelos dois). Na contagem ainda em andamento, dá para desfazer o
+ * último passe e voltar a jogar.
+ * @param {Jogo} jogo
+ */
+export function podeDesfazer(jogo) {
     return jogo.historico.length > 0 && jogo.motivoFim !== "desistencia" && !jogo.contagemConfirmada;
 }
 
-// Volta o jogo para como estava antes da última jogada ou passe.
-// Pode ser usado várias vezes seguidas, até o início da partida.
-// Devolve "" quando deu certo, ou o motivo quando não pode.
-function desfazer(jogo) {
-    if (jogo.historico.length === 0) {
+/**
+ * Volta o jogo para como estava antes da última jogada ou passe.
+ * Pode ser usado várias vezes seguidas, até o início da partida.
+ * @param {Jogo} jogo
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function desfazer(jogo) {
+    const anterior = jogo.historico.at(-1);
+    if (!anterior) {
         return "Não há jogada para desfazer.";
     }
     if (!podeDesfazer(jogo)) {
         return "A partida acabou.";
     }
+    jogo.historico.pop();
     // "historico" e "lances" continuam os mesmos. (A cópia não tem esses
     // dois, mas partidas salvas por versões antigas têm, com null.)
-    const { historico, lances, ...anterior } = jogo.historico.pop();
-    Object.assign(jogo, anterior);
+    const { historico, lances, ...semListas } = /** @type {CopiaDoJogo & Partial<Pick<Jogo, "historico" | "lances">>} */ (anterior);
+    Object.assign(jogo, semListas);
     // Cada cópia do histórico corresponde a um lance: tira o último.
     jogo.lances.pop();
     return "";
 }
 
-// Faz uma cópia do tabuleiro, para testar uma jogada sem mexer no original.
-function copiarTabuleiro(tabuleiro) {
+/**
+ * Faz uma cópia do tabuleiro, para testar uma jogada sem mexer no original.
+ * @param {Tabuleiro} tabuleiro
+ * @returns {Tabuleiro}
+ */
+export function copiarTabuleiro(tabuleiro) {
     return tabuleiro.map(linha => linha.slice());
 }
 
-// Transforma o tabuleiro num texto, para comparar duas posições facilmente.
-function tabuleiroEmTexto(tabuleiro) {
+/**
+ * Transforma o tabuleiro num texto, para comparar duas posições facilmente.
+ * @param {Tabuleiro} tabuleiro
+ */
+export function tabuleiroEmTexto(tabuleiro) {
     return tabuleiro.map(linha => linha.join("")).join("/");
 }
 
-// Tenta colocar uma pedra da cor da vez no ponto (linha, coluna).
-// Se puder, coloca a pedra, captura os grupos do adversário que ficaram
-// sem liberdades, passa a vez e devolve "".
-// Se não puder, não muda nada e devolve o motivo.
-// A pedra colocada nunca se move: só existe a ação de colocar.
-function jogar(jogo, linha, coluna) {
+/**
+ * Tenta colocar uma pedra da cor da vez no ponto (linha, coluna).
+ * Se puder, coloca a pedra, captura os grupos do adversário que ficaram
+ * sem liberdades e passa a vez. Se não puder, não muda nada.
+ * A pedra colocada nunca se move: só existe a ação de colocar.
+ * @param {Jogo} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function jogar(jogo, linha, coluna) {
     const motivo = motivoJogadaProibida(jogo, linha, coluna);
     if (motivo !== "") {
         return motivo;
@@ -193,6 +339,7 @@ function jogar(jogo, linha, coluna) {
 
     // A jogada é feita primeiro num rascunho (cópia do tabuleiro).
     // Só passa para o jogo de verdade se não for suicídio nem ko.
+    /** @type {Posicao} */
     const rascunho = { tamanho: jogo.tamanho, tabuleiro: copiarTabuleiro(jogo.tabuleiro) };
     rascunho.tabuleiro[linha][coluna] = cor;
 
@@ -238,12 +385,15 @@ function jogar(jogo, linha, coluna) {
     return "";
 }
 
-// Diz se o jogador da vez tem pelo menos uma jogada permitida.
-// Testa cada ponto vazio numa cópia do jogo (o jogo de verdade não muda).
-// Quando devolve false, todas as jogadas seriam suicídio ou ko: a única
-// saída do jogador é passar a vez. (Isso não encerra a partida sozinho:
-// ela só acaba com dois passes seguidos.)
-function temJogadaPermitida(jogo) {
+/**
+ * Diz se o jogador da vez tem pelo menos uma jogada permitida.
+ * Testa cada ponto vazio numa cópia do jogo (o jogo de verdade não muda).
+ * Quando devolve false, todas as jogadas seriam suicídio ou ko: a única
+ * saída do jogador é passar a vez. (Isso não encerra a partida sozinho:
+ * ela só acaba com dois passes seguidos.)
+ * @param {Jogo} jogo
+ */
+export function temJogadaPermitida(jogo) {
     if (jogo.fim) {
         return false;
     }
@@ -268,10 +418,13 @@ function temJogadaPermitida(jogo) {
     return false;
 }
 
-// O jogador da vez passa (não coloca pedra).
-// Dois passes seguidos encerram a partida.
-// Devolve "" quando deu certo, ou o motivo quando não pode passar.
-function passar(jogo) {
+/**
+ * O jogador da vez passa (não coloca pedra).
+ * Dois passes seguidos encerram a partida.
+ * @param {Jogo} jogo
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function passar(jogo) {
     if (jogo.fim) {
         return "A partida acabou.";
     }
@@ -295,9 +448,13 @@ function passar(jogo) {
     return "";
 }
 
-// O jogador da cor indicada desiste: a partida acaba e o outro ganha.
-// Devolve "" quando deu certo, ou o motivo quando não pode.
-function desistir(jogo, cor) {
+/**
+ * O jogador da cor indicada desiste: a partida acaba e o outro ganha.
+ * @param {Jogo} jogo
+ * @param {Cor} cor
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function desistir(jogo, cor) {
     if (jogo.fim) {
         return "A partida acabou.";
     }
@@ -307,22 +464,50 @@ function desistir(jogo, cor) {
     return "";
 }
 
-// Faz um lance da lista ({ cor, linha, coluna } ou { cor, passe: true })
-// com as regras de verdade. Normalmente as cores alternam; se a lista
-// tiver dois lances seguidos da mesma cor, vale a cor da lista.
-// Devolve "" quando deu certo, ou o motivo quando não pode.
-// Usado pela revisão de lances e pela leitura do .sgf.
-function fazerLance(jogo, lance) {
+/**
+ * Faz um lance da lista com as regras de verdade. Normalmente as cores
+ * alternam; se a lista tiver dois lances seguidos da mesma cor, vale a
+ * cor da lista. Uma pedra jogada durante a contagem (depois de dois
+ * passes) quer dizer que os jogadores discordaram e a partida continuou,
+ * como no "Continuar jogando". Se o lance não pode ser feito, o jogo
+ * fica exatamente como estava.
+ * Usado pela revisão de lances e pela leitura do .sgf.
+ * @param {Jogo} jogo
+ * @param {Lance} lance
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function fazerLance(jogo, lance) {
+    // O que o "Continuar jogando" muda, para devolver se o lance for recusado.
+    const { fim, motivoFim, mortas, acordo, passesSeguidos, ultimoPasse } = jogo;
+    const retomou = !lance.passe && emContagem(jogo);
+    if (retomou) {
+        continuarJogando(jogo);
+    }
+    const vezAntes = jogo.vez;
     jogo.vez = lance.cor;
-    return lance.passe ? passar(jogo) : jogar(jogo, lance.linha, lance.coluna);
+    const motivo = lance.passe ? passar(jogo) : jogar(jogo, lance.linha, lance.coluna);
+    if (motivo !== "") {
+        jogo.vez = vezAntes;
+        if (retomou) {
+            // continuarJogando trocou mortas e acordo por objetos novos:
+            // os de antes estão intactos.
+            Object.assign(jogo, { fim, motivoFim, mortas, acordo, passesSeguidos, ultimoPasse });
+        }
+    }
+    return motivo;
 }
 
-// Refaz uma partida do zero, aplicando só os "quantos" primeiros lances
-// da lista, um por um, com as regras de verdade (capturas, ko e o
-// histórico do "Desfazer" ficam certos). Usado pela revisão de lances.
-// Devolve { jogo, motivo }: motivo é "" quando deu certo, ou explica
-// qual lance não pôde ser feito (nesse caso o jogo para antes dele).
-function refazerLances(tamanho, lances, quantos) {
+/**
+ * Refaz uma partida do zero, aplicando só os "quantos" primeiros lances
+ * da lista, um por um, com as regras de verdade (capturas, ko e o
+ * histórico do "Desfazer" ficam certos). Usado pela revisão de lances.
+ * @param {number} tamanho
+ * @param {Lance[]} lances
+ * @param {number} quantos
+ * @returns {{ jogo: Jogo, motivo: string }} motivo é "" quando deu certo,
+ *   ou explica qual lance não pôde ser feito (nesse caso o jogo para antes dele).
+ */
+export function refazerLances(tamanho, lances, quantos) {
     const jogo = criarJogo(tamanho);
     for (let i = 0; i < quantos && i < lances.length; i++) {
         const motivo = fazerLance(jogo, lances[i]);
@@ -337,25 +522,34 @@ function refazerLances(tamanho, lances, quantos) {
 // Contagem de pontos (regra chinesa, por área)
 // ---------------------------------------------------------------------
 
-// Diz se a partida está na fase de contagem: acabou por dois passes
-// e a contagem ainda não foi confirmada.
-function emContagem(jogo) {
+/**
+ * Diz se a partida está na fase de contagem: acabou por dois passes
+ * e a contagem ainda não foi confirmada.
+ * @param {Jogo} jogo
+ */
+export function emContagem(jogo) {
     return jogo.fim && jogo.motivoFim === "passes" && !jogo.contagemConfirmada;
 }
 
-// Acha as pedras de uma cor que estão vivas COM CERTEZA, pelo algoritmo
-// de Benson. Não é palpite: é uma prova. Um grupo que passa nesse teste
-// não pode ser capturado nem que o adversário jogue quantas vezes quiser
-// (o caso típico é um grupo com dois "olhos" separados).
-// Grupos que não passam podem estar vivos ou mortos: aí só os jogadores decidem.
-// Devolve um objeto com as pedras vivas no formato "linha,coluna" = true.
-function vidaGarantida(jogo, cor) {
+/**
+ * Acha as pedras de uma cor que estão vivas COM CERTEZA, pelo algoritmo
+ * de Benson. Não é palpite: é uma prova. Um grupo que passa nesse teste
+ * não pode ser capturado nem que o adversário jogue quantas vezes quiser
+ * (o caso típico é um grupo com dois "olhos" separados).
+ * Grupos que não passam podem estar vivos ou mortos: aí só os jogadores decidem.
+ * @param {Posicao} jogo
+ * @param {Cor} cor
+ * @returns {Record<string, true>} As pedras vivas, no formato "linha,coluna".
+ */
+export function vidaGarantida(jogo, cor) {
     const tamanho = jogo.tamanho;
     const tabuleiro = jogo.tabuleiro;
 
     // 1) Grupos (cadeias) da cor: numera cada um e anota de qual grupo é cada pedra.
-    const grupoDoPonto = {};    // "linha,coluna" -> número do grupo
-    const grupos = [];          // grupos[n] = lista de pedras
+    /** @type {Record<string, number>} "linha,coluna" -> número do grupo */
+    const grupoDoPonto = {};
+    /** @type {Coordenada[][]} grupos[n] = lista de pedras */
+    const grupos = [];
     for (let l = 0; l < tamanho; l++) {
         for (let c = 0; c < tamanho; c++) {
             if (tabuleiro[l][c] === cor && grupoDoPonto[chaveDe(l, c)] === undefined) {
@@ -371,19 +565,23 @@ function vidaGarantida(jogo, cor) {
     // 2) Regiões: pedaços ligados de pontos que NÃO são da cor (vazios ou do
     //    adversário). Para cada região, anota os pontos vazios e os grupos
     //    da cor que encostam nela.
+    /** @type {{ vazios: Coordenada[], gruposVizinhos: Set<number>, ativa: boolean }[]} */
     const regioes = [];
+    /** @type {Record<string, true>} */
     const vista = {};
     for (let l = 0; l < tamanho; l++) {
         for (let c = 0; c < tamanho; c++) {
             if (tabuleiro[l][c] === cor || vista[chaveDe(l, c)]) {
                 continue;
             }
+            /** @type {Coordenada[]} */
             const vazios = [];
+            /** @type {Set<number>} */
             const gruposVizinhos = new Set();
+            /** @type {Coordenada[]} */
             const aVisitar = [[l, c]];
             vista[chaveDe(l, c)] = true;
-            while (aVisitar.length > 0) {
-                const atual = aVisitar.pop();
+            for (let atual = aVisitar.pop(); atual; atual = aVisitar.pop()) {
                 if (tabuleiro[atual[0]][atual[1]] === VAZIO) {
                     vazios.push(atual);
                 }
@@ -401,8 +599,12 @@ function vidaGarantida(jogo, cor) {
         }
     }
 
-    // Uma região é "vital" (um olho de verdade) para um grupo quando o grupo
-    // encosta nela e TODOS os pontos vazios dela são liberdades desse grupo.
+    /**
+     * Uma região é "vital" (um olho de verdade) para um grupo quando o grupo
+     * encosta nela e TODOS os pontos vazios dela são liberdades desse grupo.
+     * @param {typeof regioes[number]} regiao
+     * @param {number} numeroDoGrupo
+     */
     const regiaoVitalPara = (regiao, numeroDoGrupo) =>
         regiao.gruposVizinhos.has(numeroDoGrupo) &&
         regiao.vazios.every(([vl, vc]) =>
@@ -415,7 +617,7 @@ function vidaGarantida(jogo, cor) {
     let mudou = true;
     while (mudou) {
         mudou = false;
-        grupos.forEach((grupo, g) => {
+        grupos.forEach((_, g) => {
             if (!grupoAtivo[g]) {
                 return;
             }
@@ -434,6 +636,7 @@ function vidaGarantida(jogo, cor) {
     }
 
     // 4) Os grupos que sobraram estão vivos com certeza.
+    /** @type {Record<string, true>} */
     const vivas = {};
     grupos.forEach((grupo, g) => {
         if (grupoAtivo[g]) {
@@ -445,16 +648,22 @@ function vidaGarantida(jogo, cor) {
     return vivas;
 }
 
-// Marca como morto o grupo inteiro da pedra clicada.
-// Se o grupo já estava marcado, desmarca.
-// Grupos com vida garantida (vidaGarantida) não podem ser marcados.
-// Qualquer mudança apaga os acordos: os dois precisam concordar de novo.
-// Devolve "" quando deu certo, ou o motivo quando não pode.
-function marcarGrupoMorto(jogo, linha, coluna) {
+/**
+ * Marca como morto o grupo inteiro da pedra clicada.
+ * Se o grupo já estava marcado, desmarca.
+ * Grupos com vida garantida (vidaGarantida) não podem ser marcados.
+ * Qualquer mudança apaga os acordos: os dois precisam concordar de novo.
+ * @param {Jogo} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function marcarGrupoMorto(jogo, linha, coluna) {
     if (!emContagem(jogo)) {
         return "Só dá para marcar grupos mortos na contagem, depois de dois passes.";
     }
-    if (!dentroDoTabuleiro(jogo, linha, coluna) || jogo.tabuleiro[linha][coluna] === VAZIO) {
+    const cor = dentroDoTabuleiro(jogo, linha, coluna) ? jogo.tabuleiro[linha][coluna] : VAZIO;
+    if (cor === VAZIO) {
         return "Clique numa pedra para marcar o grupo dela.";
     }
 
@@ -462,7 +671,7 @@ function marcarGrupoMorto(jogo, linha, coluna) {
     // Se a pedra clicada já está marcada, o grupo todo é desmarcado; senão, marcado.
     const jaMarcado = jogo.mortas[chaveDe(linha, coluna)] === true;
 
-    if (!jaMarcado && vidaGarantida(jogo, jogo.tabuleiro[linha][coluna])[chaveDe(linha, coluna)] === true) {
+    if (!jaMarcado && vidaGarantida(jogo, cor)[chaveDe(linha, coluna)] === true) {
         return "Esse grupo está vivo com certeza (tem dois olhos) e não pode ser marcado como morto.";
     }
 
@@ -478,27 +687,29 @@ function marcarGrupoMorto(jogo, linha, coluna) {
     return "";
 }
 
-// Calcula os pontos de cada jogador pela regra chinesa (área):
-// pedras vivas no tabuleiro + pontos vazios cercados só por pedras suas.
-// As pedras marcadas como mortas saem antes da conta, e o lugar delas
-// vira território de quem as cercou. O branco ganha o komi.
-// Devolve um objeto com tudo o que a tela precisa mostrar:
-//   pedras[cor], territorio[cor], total[cor], vencedor, diferenca,
-//   donos[linha][coluna] = de quem é cada ponto vazio (VAZIO = de ninguém).
-function calcularPontos(jogo) {
+/**
+ * Calcula os pontos de cada jogador pela regra chinesa (área):
+ * pedras vivas no tabuleiro + pontos vazios cercados só por pedras suas.
+ * As pedras marcadas como mortas saem antes da conta, e o lugar delas
+ * vira território de quem as cercou. O branco ganha o komi.
+ * @param {Pick<Jogo, "tamanho" | "tabuleiro" | "mortas">} jogo
+ * @returns {Pontos} Tudo o que a tela precisa mostrar.
+ */
+export function calcularPontos(jogo) {
     // Tabuleiro sem as pedras mortas.
     const tabuleiro = copiarTabuleiro(jogo.tabuleiro);
     for (const chave in jogo.mortas) {
         const [l, c] = chave.split(",").map(Number);
         tabuleiro[l][c] = VAZIO;
     }
+    /** @type {Posicao} */
     const semMortas = { tamanho: jogo.tamanho, tabuleiro };
 
     const pedras = { [PRETO]: 0, [BRANCO]: 0 };
     const territorio = { [PRETO]: 0, [BRANCO]: 0 };
 
     // donos começa tudo VAZIO e vai sendo preenchido.
-    const donos = criarGrade(jogo.tamanho, VAZIO);
+    const donos = criarGrade(jogo.tamanho, /** @type {Casa} */ (VAZIO));
     const visitado = criarGrade(jogo.tamanho, false);
 
     for (let linha = 0; linha < jogo.tamanho; linha++) {
@@ -516,13 +727,14 @@ function calcularPontos(jogo) {
 
             // Ponto vazio ainda não visto: acha a região vazia inteira
             // (pontos vazios ligados) e as cores das pedras que encostam nela.
+            /** @type {Coordenada[]} */
             const regiao = [];
             let tocaPreto = false;
             let tocaBranco = false;
+            /** @type {Coordenada[]} */
             const aVisitar = [[linha, coluna]];
             visitado[linha][coluna] = true;
-            while (aVisitar.length > 0) {
-                const atual = aVisitar.pop();
+            for (let atual = aVisitar.pop(); atual; atual = aVisitar.pop()) {
                 regiao.push(atual);
                 for (const [vl, vc] of vizinhos(semMortas, atual[0], atual[1])) {
                     const corVizinho = tabuleiro[vl][vc];
@@ -566,11 +778,15 @@ function calcularPontos(jogo) {
     };
 }
 
-// O jogador da cor indicada concorda com as marcações da contagem.
-// Quando os dois concordam, a contagem é confirmada: o resultado final
-// e o vencedor ficam guardados.
-// Devolve "" quando deu certo, ou o motivo quando não pode.
-function concordar(jogo, cor) {
+/**
+ * O jogador da cor indicada concorda com as marcações da contagem.
+ * Quando os dois concordam, a contagem é confirmada: o resultado final
+ * e o vencedor ficam guardados.
+ * @param {Jogo} jogo
+ * @param {Cor} cor
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function concordar(jogo, cor) {
     if (!emContagem(jogo)) {
         return "Não há contagem para concordar.";
     }
@@ -583,11 +799,14 @@ function concordar(jogo, cor) {
     return "";
 }
 
-// Os jogadores não chegaram a um acordo sobre os grupos mortos:
-// as marcações são apagadas e a partida volta, para resolver no tabuleiro.
-// Joga quem jogaria em seguida (o adversário de quem passou por último).
-// Devolve "" quando deu certo, ou o motivo quando não pode.
-function continuarJogando(jogo) {
+/**
+ * Os jogadores não chegaram a um acordo sobre os grupos mortos:
+ * as marcações são apagadas e a partida volta, para resolver no tabuleiro.
+ * Joga quem jogaria em seguida (o adversário de quem passou por último).
+ * @param {Jogo} jogo
+ * @returns {string} "" quando deu certo, ou o motivo quando não pode.
+ */
+export function continuarJogando(jogo) {
     if (!emContagem(jogo)) {
         return "Só dá para continuar jogando durante a contagem.";
     }
@@ -608,19 +827,29 @@ function continuarJogando(jogo) {
 // os testes usam. Ficam aqui para os testes poderem usá-los sem a tela.
 // ---------------------------------------------------------------------
 
-// Mostra pontos com vírgula, do jeito brasileiro (7.5 vira "7,5").
-function formatarPontos(numero) {
+/**
+ * Mostra pontos com vírgula, do jeito brasileiro (7.5 vira "7,5").
+ * @param {number} numero
+ */
+export function formatarPontos(numero) {
     return String(numero).replace(".", ",");
 }
 
-// Devolve o nome da cor para mostrar em textos.
-function nomeDaCor(cor) {
+/**
+ * Devolve o nome da cor para mostrar em textos.
+ * @param {Casa} cor
+ */
+export function nomeDaCor(cor) {
     return cor === PRETO ? "Preto" : "Branco";
 }
 
-// Devolve a lista de pontos de estrela (os pontinhos de referência)
-// para cada tamanho de tabuleiro.
-function pontosDeEstrela(tamanho) {
+/**
+ * Devolve a lista de pontos de estrela (os pontinhos de referência)
+ * para cada tamanho de tabuleiro.
+ * @param {number} tamanho
+ * @returns {Coordenada[]}
+ */
+export function pontosDeEstrela(tamanho) {
     switch (tamanho) {
         case 9:
             return [[2, 2], [2, 6], [4, 4], [6, 2], [6, 6]];

@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // musica.js - Música de fundo: uma flauta chinesa (parecida com a dízi)
 // tocando frases calmas na escala pentatônica, com notas de cítara
@@ -14,27 +15,47 @@
 // duracaoDaFrase) é pura, sem som, e tem testes no testes.html.
 // =====================================================================
 
+/** @typedef {() => number} Sortear Devolve um número de 0 a 1. */
+
+/**
+ * Uma nota da flauta.
+ * @typedef {object} NotaDaFlauta
+ * @property {number} grau Grau da escala (veja frequenciaDoGrau).
+ * @property {number} batidas Quanto dura.
+ * @property {boolean} deslizar Escorrega da nota anterior até ela.
+ * @property {boolean} enfeite Notinha rápida um grau acima antes dela.
+ */
+
+/**
+ * As peças fixas do áudio, criadas no primeiro gesto.
+ * @typedef {object} AudioDaMusica
+ * @property {AudioContext} contexto
+ * @property {GainNode} saida Volume geral (faz o "fade" ao ligar/desligar).
+ * @property {ConvolverNode} eco Reverberação (o som num salão de madeira).
+ * @property {AudioBuffer} ruido Ruído para o sopro da flauta.
+ */
+
 // Gaveta do localStorage com a escolha ("sim" = ligada, "nao" = desligada).
-const CHAVE_MUSICA = "jogoDeGo.musica";
+export const CHAVE_MUSICA = "jogoDeGo.musica";
 
 // Volume geral da música (0 a 1): bem baixinho, só para dar o clima.
-const VOLUME_MUSICA = 0.1;
+export const VOLUME_MUSICA = 0.1;
 
 // Escala pentatônica chinesa no modo yǔ (o "menor" das cinco notas):
 // lá, dó, ré, mi, sol. Cada número é a distância em semitons do lá.
-const SEMITONS_DA_ESCALA = [0, 3, 5, 7, 10];
+export const SEMITONS_DA_ESCALA = [0, 3, 5, 7, 10];
 
 // Nota mais grave da flauta: lá 440 Hz. Os graus vão de 0 (esse lá) até
 // GRAU_MAIS_AGUDO, duas oitavas acima.
-const FREQUENCIA_BASE = 440;
-const GRAU_MAIS_AGUDO = 10;
+export const FREQUENCIA_BASE = 440;
+export const GRAU_MAIS_AGUDO = 10;
 
 // Graus de "repouso", onde uma frase pode terminar: lá e mi, em qualquer
 // oitava. Terminar neles soa como fim de frase, e não como pergunta.
-const GRAUS_DE_REPOUSO = [0, 3, 5, 8, 10];
+export const GRAUS_DE_REPOUSO = [0, 3, 5, 8, 10];
 
 // Duração de uma batida, em segundos (andamento bem calmo).
-const SEGUNDOS_POR_BATIDA = 0.62;
+export const SEGUNDOS_POR_BATIDA = 0.62;
 
 // ---------------------------------------------------------------------
 // Parte pura: inventar as frases
@@ -43,14 +64,25 @@ const SEGUNDOS_POR_BATIDA = 0.62;
 // Frequência (Hz) de um grau da escala. Grau 0 = lá 440; cada 5 graus
 // sobem uma oitava (o dobro da frequência). Aceita graus negativos (as
 // notas graves da cítara).
-function frequenciaDoGrau(grau, base = FREQUENCIA_BASE) {
+/**
+ * @param {number} grau
+ * @param {number} [base]
+ * @returns {number}
+ */
+export function frequenciaDoGrau(grau, base = FREQUENCIA_BASE) {
     const oitava = Math.floor(grau / 5);
     const passo = SEMITONS_DA_ESCALA[grau - oitava * 5];
     return base * 2 ** ((oitava * 12 + passo) / 12);
 }
 
 // Sorteia um item de uma lista com pesos: [[valor, peso], ...].
-function sortearComPeso(opcoes, sortear) {
+/**
+ * @template T
+ * @param {[valor: T, peso: number][]} opcoes
+ * @param {Sortear} sortear
+ * @returns {T}
+ */
+export function sortearComPeso(opcoes, sortear) {
     const total = opcoes.reduce((soma, [, peso]) => soma + peso, 0);
     let alvo = sortear() * total;
     for (const [valor, peso] of opcoes) {
@@ -59,11 +91,12 @@ function sortearComPeso(opcoes, sortear) {
             return valor;
         }
     }
-    return opcoes.at(-1)[0];
+    return opcoes[opcoes.length - 1][0];
 }
 
 // Mantém um grau dentro da extensão da flauta (0 a GRAU_MAIS_AGUDO).
-const limitarGrau = grau => Math.max(0, Math.min(GRAU_MAIS_AGUDO, grau));
+/** @type {(grau: number) => number} */
+export const limitarGrau = grau => Math.max(0, Math.min(GRAU_MAIS_AGUDO, grau));
 
 // Inventa uma frase da flauta. "sortear" devolve números entre 0 e 1
 // (Math.random no jogo; um sorteador com semente nos testes). "inicio" é
@@ -74,26 +107,33 @@ const limitarGrau = grau => Math.max(0, Math.min(GRAU_MAIS_AGUDO, grau));
 // - enfeite: uma notinha rápida logo acima, antes da nota (ornamento).
 // Regras: passos de no máximo 2 graus, sem sair da extensão, e a última
 // nota é longa e cai num grau de repouso.
-function criarFrase(sortear, inicio = 5) {
+/**
+ * @param {Sortear} sortear
+ * @param {number} [inicio]
+ * @returns {NotaDaFlauta[]}
+ */
+export function criarFrase(sortear, inicio = 5) {
     const quantas = 4 + Math.floor(sortear() * 5); // de 4 a 8 notas
+    /** @type {NotaDaFlauta[]} */
     const notas = [];
     let grau = limitarGrau(inicio);
     for (let i = 0; i < quantas; i++) {
         if (i > 0) {
-            const passo = sortearComPeso([[-2, 1], [-1, 3], [0, 0.5], [1, 3], [2, 1]], sortear);
+            const passo = sortearComPeso(/** @type {[number, number][]} */ ([[-2, 1], [-1, 3], [0, 0.5], [1, 3], [2, 1]]), sortear);
             // Perto das pontas, a melodia volta para o meio.
             grau = limitarGrau(grau <= 1 ? grau + Math.abs(passo) : grau >= GRAU_MAIS_AGUDO - 1 ? grau - Math.abs(passo) : grau + passo);
         }
         const anterior = notas.at(-1);
         notas.push({
             grau,
-            batidas: sortearComPeso([[0.5, 2], [1, 4], [1.5, 2], [2, 1]], sortear),
+            batidas: sortearComPeso(/** @type {[number, number][]} */ ([[0.5, 2], [1, 4], [1.5, 2], [2, 1]]), sortear),
             deslizar: anterior !== undefined && Math.abs(anterior.grau - grau) === 1 && sortear() < 0.3,
             enfeite: grau < GRAU_MAIS_AGUDO && sortear() < 0.15
         });
     }
     // Fim da frase: o grau de repouso mais perto da última nota, longo.
-    const ultima = notas.at(-1);
+    // (Sempre há pelo menos 4 notas.)
+    const ultima = notas[notas.length - 1];
     const repouso = GRAUS_DE_REPOUSO.reduce((melhor, g) => Math.abs(g - ultima.grau) < Math.abs(melhor - ultima.grau) ? g : melhor);
     if (repouso === ultima.grau) {
         ultima.batidas = 3 + Math.floor(sortear() * 2);
@@ -112,28 +152,30 @@ function criarFrase(sortear, inicio = 5) {
 }
 
 // Quanto tempo (em batidas) a frase dura.
-const duracaoDaFrase = frase => frase.reduce((soma, { batidas }) => soma + batidas, 0);
+/** @type {(frase: NotaDaFlauta[]) => number} */
+export const duracaoDaFrase = frase => frase.reduce((soma, { batidas }) => soma + batidas, 0);
 
 // ---------------------------------------------------------------------
 // Som: a flauta e a cítara
 // ---------------------------------------------------------------------
 
 // Estado da música na página.
-const musica = {
+// (Agenda as frases com setTimeout, e não com o relógio das animações:
+// o som segue o relógio do áudio, que não depende dos quadros da tela.)
+export const musica = {
     ligada: lerMusicaLigada(),
-    contexto: null,      // AudioContext (criado no primeiro gesto)
-    saida: null,         // volume geral (faz o "fade" ao ligar/desligar)
-    eco: null,           // reverberação (o som num salão de madeira)
-    ruido: null,         // buffer de ruído para o sopro da flauta
+    /** @type {AudioDaMusica | null} Criado no primeiro gesto. */
+    audio: null,
     tocando: false,      // se as frases estão sendo agendadas
     timer: 0,            // setTimeout da próxima frase
     proximoInicio: 0,    // quando (no relógio do áudio) começa a próxima frase
     ultimoGrau: 5,       // onde a última frase terminou
-    fontes: new Set()    // osciladores ainda tocando, para parar ao desligar
+    /** @type {Set<AudioScheduledSourceNode>} Fontes ainda tocando, para parar ao desligar. */
+    fontes: new Set()
 };
 
 // Lê a escolha salva. Sem escolha, a música começa ligada.
-function lerMusicaLigada() {
+export function lerMusicaLigada() {
     try {
         return localStorage.getItem(CHAVE_MUSICA) !== "nao";
     } catch {
@@ -143,7 +185,11 @@ function lerMusicaLigada() {
 
 // Reverberação feita na hora: um "eco" de ruído que vai sumindo, em
 // estéreo (cada lado diferente), como um salão grande e calmo.
-function criarEco(contexto) {
+/**
+ * @param {BaseAudioContext} contexto
+ * @returns {ConvolverNode}
+ */
+export function criarEco(contexto) {
     const segundos = 2.8;
     const tamanho = Math.ceil(contexto.sampleRate * segundos);
     const resposta = contexto.createBuffer(2, tamanho, contexto.sampleRate);
@@ -159,16 +205,16 @@ function criarEco(contexto) {
 }
 
 // Cria o contexto de áudio e as ligações fixas, na primeira vez.
-// Devolve false se o navegador não tiver Web Audio.
-function prepararMusica() {
-    if (musica.contexto) {
-        return true;
+// Devolve null se o navegador não tiver Web Audio.
+/** @returns {AudioDaMusica | null} */
+export function prepararMusica() {
+    if (musica.audio) {
+        return musica.audio;
     }
-    const Contexto = window.AudioContext ?? window.webkitAudioContext;
-    if (!Contexto) {
-        return false;
+    if (typeof AudioContext !== "function") {
+        return null;
     }
-    const contexto = new Contexto();
+    const contexto = new AudioContext();
     const saida = contexto.createGain();
     saida.gain.value = 0;
     saida.connect(contexto.destination);
@@ -183,19 +229,28 @@ function prepararMusica() {
     for (let i = 0; i < dados.length; i++) {
         dados[i] = Math.random() * 2 - 1;
     }
-    Object.assign(musica, { contexto, saida, eco, ruido });
-    return true;
+    musica.audio = { contexto, saida, eco, ruido };
+    return musica.audio;
 }
 
 // Liga um nó ao som seco e ao eco.
-function ligarNaSaida(no) {
-    no.connect(musica.saida);
-    no.connect(musica.eco);
+/**
+ * @param {AudioDaMusica} audio
+ * @param {AudioNode} no
+ */
+export function ligarNaSaida({ saida, eco }, no) {
+    no.connect(saida);
+    no.connect(eco);
 }
 
 // Começa e agenda o fim de uma fonte de som, guardando-a para poder
 // parar tudo de uma vez ao desligar a música.
-function tocarFonte(fonte, inicio, fim) {
+/**
+ * @param {AudioScheduledSourceNode} fonte
+ * @param {number} inicio
+ * @param {number} fim
+ */
+export function tocarFonte(fonte, inicio, fim) {
     musica.fontes.add(fonte);
     fonte.onended = () => musica.fontes.delete(fonte);
     fonte.start(inicio);
@@ -206,8 +261,14 @@ function tocarFonte(fonte, inicio, fim) {
 // relógio do áudio). É uma voz só, em legato: os mesmos osciladores
 // mudam de nota, e o volume dá uma "respirada" curta entre as notas,
 // como a língua do flautista. Devolve a duração em segundos.
-function tocarFrase(frase, inicio) {
-    const { contexto } = musica;
+/**
+ * @param {AudioDaMusica} audio
+ * @param {NotaDaFlauta[]} frase
+ * @param {number} inicio
+ * @returns {number}
+ */
+export function tocarFrase(audio, frase, inicio) {
+    const { contexto } = audio;
     const batida = SEGUNDOS_POR_BATIDA;
     const duracao = duracaoDaFrase(frase) * batida;
     const fim = inicio + duracao;
@@ -237,7 +298,7 @@ function tocarFrase(frase, inicio) {
 
     // Sopro: ruído com filtro em volta de 2,5 kHz, bem baixinho.
     const sopro = contexto.createBufferSource();
-    sopro.buffer = musica.ruido;
+    sopro.buffer = audio.ruido;
     sopro.loop = true;
     const filtroSopro = contexto.createBiquadFilter();
     filtroSopro.type = "bandpass";
@@ -253,13 +314,17 @@ function tocarFrase(frase, inicio) {
     brilho.connect(volumeBrilho).connect(folego);
     oitava.connect(volumeOitava).connect(folego);
     sopro.connect(filtroSopro).connect(volumeSopro).connect(folego);
-    ligarNaSaida(folego);
+    ligarNaSaida(audio, folego);
 
     // Agenda cada nota: afinação, ataque, vibrato.
     let tempo = inicio;
+    /** @type {number | null} */
     let freqAnterior = null;
+    /** @type {[OscillatorNode, number][]} */
+    const vozes = [[corpo, 1], [brilho, 1], [oitava, 2]];
+    /** @type {(freq: number, quando: number, escorregar: boolean) => void} */
     const mudarNota = (freq, quando, escorregar) => {
-        for (const [osc, multiplo] of [[corpo, 1], [brilho, 1], [oitava, 2]]) {
+        for (const [osc, multiplo] of vozes) {
             if (escorregar && freqAnterior) {
                 osc.frequency.setValueAtTime(freqAnterior * multiplo, quando);
                 osc.frequency.exponentialRampToValueAtTime(freq * multiplo, quando + 0.14);
@@ -306,8 +371,14 @@ function tocarFrase(frase, inicio) {
 
 // Uma nota de cítara (guzheng): corda beliscada, que começa forte e vai
 // sumindo, com a afinação caindo de leve no ataque.
-function tocarCitara(grau, inicio, volume = 0.22) {
-    const { contexto } = musica;
+/**
+ * @param {AudioDaMusica} audio
+ * @param {number} grau
+ * @param {number} inicio
+ * @param {number} [volume]
+ */
+export function tocarCitara(audio, grau, inicio, volume = 0.22) {
+    const { contexto } = audio;
     const freq = frequenciaDoGrau(grau);
     const corda = contexto.createOscillator();
     corda.type = "triangle";
@@ -322,38 +393,39 @@ function tocarCitara(grau, inicio, volume = 0.22) {
     ganho.gain.exponentialRampToValueAtTime(volume, inicio + 0.008);
     ganho.gain.exponentialRampToValueAtTime(0.0001, inicio + 2.6);
     corda.connect(filtro).connect(ganho);
-    ligarNaSaida(ganho);
+    ligarNaSaida(audio, ganho);
     tocarFonte(corda, inicio, inicio + 2.7);
 }
 
 // Agenda a próxima frase (e as notas de cítara que a acompanham) e
 // marca a hora de agendar a seguinte. Só agenda com a página visível e o
 // áudio rodando, para não acumular frases enquanto a aba está escondida.
-function agendarProximaFrase() {
-    const { contexto } = musica;
-    if (!musica.tocando || document.hidden || contexto.state !== "running") {
+export function agendarProximaFrase() {
+    const { audio } = musica;
+    if (!audio || !musica.tocando || document.hidden || audio.contexto.state !== "running") {
         musica.timer = 0;
         return;
     }
+    const { contexto } = audio;
     const sortear = Math.random;
     const inicio = Math.max(contexto.currentTime + 0.1, musica.proximoInicio);
     // A frase nova começa perto de onde a outra parou (às vezes salta).
     const comeco = sortear() < 0.25 ? 2 + Math.floor(sortear() * 6) : musica.ultimoGrau + Math.round(sortear() * 2 - 1);
     const frase = criarFrase(sortear, comeco);
-    const duracao = tocarFrase(frase, inicio);
-    musica.ultimoGrau = frase.at(-1).grau;
+    const duracao = tocarFrase(audio, frase, inicio);
+    musica.ultimoGrau = frase[frase.length - 1].grau;
     // Cítara: a nota de repouso grave no começo da frase e, às vezes,
     // a quinta acima dela logo depois (como um acorde dedilhado).
     const grave = (frase[0].grau % 5 < 3 ? 0 : 3) - 10;
-    tocarCitara(grave, inicio);
+    tocarCitara(audio, grave, inicio);
     if (sortear() < 0.5) {
-        tocarCitara(grave + 3, inicio + SEGUNDOS_POR_BATIDA, 0.14);
+        tocarCitara(audio, grave + 3, inicio + SEGUNDOS_POR_BATIDA, 0.14);
     }
     // Pausa entre frases: de 2,5 a 6 segundos de silêncio (só o eco).
     const pausa = 2.5 + sortear() * 3.5;
     // Na pausa, às vezes uma notinha solta de cítara.
     if (sortear() < 0.4) {
-        tocarCitara(musica.ultimoGrau - 5, inicio + duracao + pausa * 0.5, 0.12);
+        tocarCitara(audio, musica.ultimoGrau - 5, inicio + duracao + pausa * 0.5, 0.12);
     }
     musica.proximoInicio = inicio + duracao + pausa;
     // Agenda a seguinte um pouco antes da hora, para não atrasar.
@@ -364,15 +436,16 @@ function agendarProximaFrase() {
 // Começa a tocar (com o volume subindo devagar). Precisa ser chamado a
 // partir de um gesto do jogador (clique, toque, tecla), senão o
 // navegador não deixa o áudio começar.
-function comecarMusica() {
+export function comecarMusica() {
     if (!musica.ligada || document.hidden) {
         return;
     }
     try {
-        if (!prepararMusica()) {
+        const audio = prepararMusica();
+        if (!audio) {
             return;
         }
-        const { contexto, saida } = musica;
+        const { contexto, saida } = audio;
         const continuar = () => {
             saida.gain.cancelScheduledValues(contexto.currentTime);
             saida.gain.setTargetAtTime(VOLUME_MUSICA, contexto.currentTime, 0.8);
@@ -397,14 +470,15 @@ function comecarMusica() {
 // Para de tocar: o volume desce em meio segundo e depois os sons que já
 // estavam agendados são cortados. "suspender" também pausa o áudio
 // (página escondida), para não gastar processamento.
-function pararMusica(suspender = false) {
+/** @param {boolean} [suspender] */
+export function pararMusica(suspender = false) {
     musica.tocando = false;
     clearTimeout(musica.timer);
     musica.timer = 0;
-    const { contexto, saida } = musica;
-    if (!contexto) {
+    if (!musica.audio) {
         return;
     }
+    const { contexto, saida } = musica.audio;
     const agora = contexto.currentTime;
     saida.gain.cancelScheduledValues(agora);
     saida.gain.setTargetAtTime(0, agora, 0.15);
@@ -430,7 +504,7 @@ function pararMusica(suspender = false) {
 
 // Desenho do alto-falante em pixels (12x10): "#" = pintado. As ondas
 // aparecem com a música ligada; o "X", com ela desligada.
-const ALTO_FALANTE = [
+export const ALTO_FALANTE = [
     "...#........",
     "..##........",
     "###.#.......",
@@ -442,7 +516,7 @@ const ALTO_FALANTE = [
     "..##........",
     "...#........"
 ];
-const ONDAS = [
+export const ONDAS = [
     "............",
     "........#...",
     "......#..#..",
@@ -454,7 +528,7 @@ const ONDAS = [
     "........#...",
     "............"
 ];
-const XIS = [
+export const XIS = [
     "............",
     "............",
     "......#...#.",
@@ -468,7 +542,11 @@ const XIS = [
 ];
 
 // Monta um SVG com os pixels "#" das camadas dadas.
-function desenhoDoBotao(ligada) {
+/**
+ * @param {boolean} ligada
+ * @returns {string}
+ */
+export function desenhoDoBotao(ligada) {
     const camadas = [ALTO_FALANTE, ligada ? ONDAS : XIS];
     const quadrados = camadas.flatMap(camada => camada.flatMap((linha, y) =>
         [...linha].flatMap((letra, x) => letra === "#" ? [`<rect x="${x}" y="${y}" width="1" height="1"/>`] : [])));
@@ -476,7 +554,7 @@ function desenhoDoBotao(ligada) {
 }
 
 // Atualiza o desenho e os textos do botão.
-function mostrarBotaoMusica() {
+export function mostrarBotaoMusica() {
     const botao = document.getElementById("botaoMusica");
     if (!botao) {
         return;
@@ -491,21 +569,26 @@ function mostrarBotaoMusica() {
 }
 
 // Clique no botão: liga ou desliga e guarda a escolha.
-function aoAlternarMusica() {
+export function aoAlternarMusica() {
     musica.ligada = !musica.ligada;
     try {
         localStorage.setItem(CHAVE_MUSICA, musica.ligada ? "sim" : "nao");
     } catch {
         // Sem localStorage: vale só até fechar a página.
     }
-    musica.ligada ? comecarMusica() : pararMusica();
+    if (musica.ligada) {
+        comecarMusica();
+    } else {
+        pararMusica();
+    }
     mostrarBotaoMusica();
 }
 
 // Primeiro gesto na página (clique, toque, tecla): a música começa.
 // Gestos no próprio botão ficam para o clique dele.
-function aoPrimeiroGesto(evento) {
-    if (evento.target?.closest?.("#botaoMusica")) {
+/** @param {Event} evento */
+export function aoPrimeiroGesto(evento) {
+    if (evento.target instanceof Element && evento.target.closest("#botaoMusica")) {
         return;
     }
     if (musica.ligada && !musica.tocando) {
@@ -514,17 +597,17 @@ function aoPrimeiroGesto(evento) {
 }
 
 // Aba escondida: a música pausa; ao voltar, continua.
-function aoMudarVisibilidade() {
+export function aoMudarVisibilidade() {
     if (document.hidden) {
         if (musica.tocando) {
             pararMusica(true);
         }
-    } else if (musica.ligada && navigator.userActivation?.hasBeenActive !== false && musica.contexto) {
+    } else if (musica.ligada && navigator.userActivation?.hasBeenActive !== false && musica.audio) {
         comecarMusica();
     }
 }
 
-window.addEventListener("load", () => {
+export function iniciarMusica() {
     if (document.body.hasAttribute("data-sem-musica")) {
         return;
     }
@@ -543,4 +626,4 @@ window.addEventListener("load", () => {
     if (navigator.userActivation?.hasBeenActive) {
         comecarMusica();
     }
-});
+}

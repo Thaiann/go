@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // pixelart.js - Peças do visual pixel art usadas em mais de uma página:
 // a paleta de cores, o desenho das pedras e a madeira do tabuleiro.
@@ -5,8 +6,28 @@
 // Não tem nada da lógica do jogo: só desenho.
 // =====================================================================
 
+/** Contexto 2D de um canvas comum ou de um OffscreenCanvas (Workers). */
+/** @typedef {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D} Contexto2D */
+
+/** @typedef {(x: number, y: number, largura: number, altura: number, cor: string) => void} Pintar */
+
+/**
+ * Pega o contexto 2D de um canvas. O navegador só devolve null se o
+ * canvas já tiver outro tipo de contexto (WebGL): aí é erro de programação.
+ * @param {HTMLCanvasElement} canvas
+ * @param {CanvasRenderingContext2DSettings} [opcoes]
+ * @returns {CanvasRenderingContext2D}
+ */
+export function contexto2d(canvas, opcoes) {
+    const contexto = canvas.getContext("2d", opcoes);
+    if (!contexto) {
+        throw new Error("Este canvas não aceita desenho 2D.");
+    }
+    return contexto;
+}
+
 // Paleta do jogo (as mesmas cores do css/estilo.css).
-const COR = {
+export const COR = Object.freeze({
     contorno: "#1a1020",
     madeiraEscura: "#8a4b22",
     madeira: "#c9803a",
@@ -21,11 +42,15 @@ const COR = {
     destaque: "#ffd23f",
     erro: "#e04848",
     liberdade: "#3f9a4a"
-};
+});
 
 // Devolve uma função pintar(x, y, largura, altura, cor) que pinta
 // retângulos no contexto de canvas indicado.
-function pincel(ctx) {
+/**
+ * @param {Contexto2D} ctx
+ * @returns {Pintar}
+ */
+export function pincel(ctx) {
     return (x, y, largura, altura, cor) => {
         ctx.fillStyle = cor;
         ctx.fillRect(x, y, largura, altura);
@@ -34,13 +59,19 @@ function pincel(ctx) {
 
 // Um pixel faz parte do círculo de raio r se a distância até o centro
 // for menor que o limite (o 0.3 deixa a borda mais redondinha).
-function dentroDoCirculo(dx, dy, r) {
+/**
+ * @param {number} dx
+ * @param {number} dy
+ * @param {number} r
+ */
+export function dentroDoCirculo(dx, dy, r) {
     return dx * dx + dy * dy <= (r + 0.3) * (r + 0.3);
 }
 
 // Pedras já desenhadas, guardadas para não desenhar pixel por pixel de
 // novo a cada atualização (veja spriteDaPedra).
-const spritesGuardados = {};
+/** @type {Map<string, HTMLCanvasElement>} */
+export const spritesGuardados = new Map();
 
 // Devolve o desenho de uma pedra num canvas pequeno, pixel por pixel:
 // contorno escuro, brilho em cima à esquerda e (na branca) sombra
@@ -48,16 +79,27 @@ const spritesGuardados = {};
 // branca. "quadriculada" desenha só metade dos pixels, como um xadrez
 // (pedra fantasma sob o mouse e pedras mortas).
 // Cada desenho é feito uma vez só e guardado.
-function spriteDaPedra(preta, raio, quadriculada) {
+/**
+ * @param {boolean} preta
+ * @param {number} raio
+ * @param {boolean} [quadriculada]
+ * @returns {HTMLCanvasElement}
+ */
+export function spriteDaPedra(preta, raio, quadriculada = false) {
     const chave = `${preta},${raio},${quadriculada}`;
-    if (spritesGuardados[chave]) {
-        return spritesGuardados[chave];
+    const guardado = spritesGuardados.get(chave);
+    if (guardado) {
+        return guardado;
     }
     const sprite = document.createElement("canvas");
     sprite.width = sprite.height = raio * 2 + 1;
-    const pintar = pincel(sprite.getContext("2d"));
+    const pintar = pincel(contexto2d(sprite));
 
     // Cor de cada pixel da pedra, a partir da distância (dx, dy) até o centro.
+    /**
+     * @param {number} dx
+     * @param {number} dy
+     */
     function corDoPixel(dx, dy) {
         if (!dentroDoCirculo(dx, dy, raio - 1)) {
             return COR.contorno;
@@ -86,7 +128,7 @@ function spriteDaPedra(preta, raio, quadriculada) {
             pintar(dx + raio, dy + raio, 1, 1, corDoPixel(dx, dy));
         }
     }
-    spritesGuardados[chave] = sprite;
+    spritesGuardados.set(chave, sprite);
     return sprite;
 }
 
@@ -94,7 +136,12 @@ function spriteDaPedra(preta, raio, quadriculada) {
 // contorno, moldura com veios curtos e o miolo liso, onde ficam as
 // linhas. O miolo é liso de propósito: veios ali se confundiriam com as
 // linhas do tabuleiro. "moldura" é a largura da moldura.
-function desenharMadeiraPixel(ctx, lado, moldura) {
+/**
+ * @param {Contexto2D} ctx
+ * @param {number} lado
+ * @param {number} moldura
+ */
+export function desenharMadeiraPixel(ctx, lado, moldura) {
     const pintar = pincel(ctx);
     const dentro = lado - 2 * moldura;
 

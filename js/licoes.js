@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // licoes.js - Os DADOS das lições do Mestre (só textos e posições).
 // Pode editar à vontade: as falas, os objetivos e as posições ficam
@@ -70,7 +71,61 @@
 // o mesmo em português ("Duì le, isso mesmo!").
 // =====================================================================
 
-const LICOES = [
+// Os tipos abaixo (JSDoc) descrevem o mesmo formato para o TypeScript:
+// se um texto ou posição for escrito no formato errado, a checagem de
+// tipos avisa.
+
+/** @typedef {import("./mestre.js").Fala} FalaCompleta */
+/** @typedef {string | FalaCompleta} Fala Um texto, ou { texto, pose, expressao }. */
+/** @typedef {[linha: number, coluna: number]} Ponto */
+
+/**
+ * O que o jogador precisa fazer num passo.
+ * @typedef {{ tipo: "jogar" }
+ *   | { tipo: "pontos", pontos: Ponto[] }
+ *   | { tipo: "capturar", pedras: number }
+ *   | { tipo: "proibida", ponto: Ponto, motivo: "suicida" | "Ko" }
+ *   | { tipo: "vida" }
+ *   | { tipo: "passar" }
+ *   | { tipo: "marcarMortos", pedras: Ponto[] }
+ *   | { tipo: "placar" }} Meta
+ */
+
+
+/**
+ * @typedef {object} Passo
+ * @property {string} objetivo O texto que fica embaixo do tabuleiro.
+ * @property {Fala[]} [falas] O que o Mestre explica quando o passo começa.
+ * @property {Meta} meta
+ * @property {Fala[]} acerto Falas do Mestre quando o jogador consegue.
+ * @property {Fala} [erro] Fala do Mestre quando o jogador erra.
+ * @property {Record<string, Fala>} [errosEm] Falas para erros em pontos específicos ("linha,coluna").
+ * @property {"passe" | Ponto[]} [resposta] O que o Mestre joga depois do acerto.
+ * @property {Ponto | "passe" | "certa"} solucao Um jeito de cumprir o passo (só para os testes):
+ *   um ponto para jogar, "passe", ou "certa" (a opção certa do placar).
+ */
+
+/**
+ * @typedef {object} Exercicio
+ * @property {string[]} desenho O tabuleiro 9x9: "X" preta, "O" branca, "." vazio.
+ * @property {"preto" | "branco"} [vez] Quem joga primeiro (padrão: "preto").
+ * @property {Ponto[]} [lancesAntes] Lances feitos antes do exercício começar.
+ * @property {Ponto} [marcar] Ponto marcado com o quadrado dourado.
+ * @property {Ponto} [liberdades] Pedra cujas liberdades aparecem como pontinhos.
+ * @property {Fala[]} falas O que o Mestre diz ao começar o exercício.
+ * @property {Passo[]} passos
+ */
+
+/**
+ * @typedef {object} Licao
+ * @property {string} id Nome curto e único (guardado no progresso; não mude depois).
+ * @property {string} titulo
+ * @property {string} resumo
+ * @property {Exercicio[]} exercicios
+ */
+
+/** @type {Licao[]} */
+export const LICOES = [
     // -----------------------------------------------------------------
     {
         id: "liberdades",
@@ -427,7 +482,11 @@ const LICOES = [
 
 // Falas da partida contra o Mestre, que é liberada depois de todas as
 // lições. O jogador joga de Preto, no 9x9, e o Mestre de Branco.
-const PARTIDA_DO_MESTRE = {
+/**
+ * Falas da partida contra o Mestre (depois das lições).
+ * @type {{ titulo: string, trancada: string, inicio: Fala[], vitoria: Fala[], derrota: Fala[], passe: string }}
+ */
+export const PARTIDA_DO_MESTRE = {
     titulo: "Partida contra o Mestre",
     trancada: "Complete as 6 lições para liberar.",
     inicio: [

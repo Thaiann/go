@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // dica.js - O Mestre no canto da partida.
 // 1. Botão "Dica": o 1º clique mostra a região (cantoneiras douradas no
@@ -9,29 +10,53 @@
 //    e desliga, e a escolha fica salva.
 // A lógica (o que dá para provar) fica em js/analise.js; o desenho das
 // marcas no tabuleiro fica em js/tela.js (desenharMarcasDoMestre).
-// Precisa de regras.js, analise.js, tela.js, revisao.js e mestre.js.
 // =====================================================================
 
+import { app } from "./app.js";
+import { comentarLance, dicaPara } from "./analise.js";
+import { elemento } from "./dom.js";
+import { PARTIDA_DO_MESTRE } from "./licoes.js";
+import { BalaoDeFala, Mestre } from "./mestre.js";
+import { nomeDoJogador } from "./personagens.js";
+import { VAZIO, formatarPontos, nomeDaCor, outraCor, refazerLances, tabuleiroEmTexto } from "./regras.js";
+import { desenhar } from "./tela.js";
+import { marcasDaLicao } from "./telalicoes.js";
+
+/** @typedef {import("./regras.js").Jogo} Jogo */
+/** @typedef {import("./analise.js").Dica} Dica */
+/** @typedef {import("./licoes.js").Fala} Fala */
+/** @typedef {import("./tela.js").MarcasDoMestre} MarcasDoMestre */
+/** @typedef {"" | "dica" | "revisao" | "licao" | "partida" | "parabens"} AssuntoDoCanto */
+
+/**
+ * A dica pedida e até onde ela já foi mostrada.
+ * @typedef {object} DicaPedida
+ * @property {Dica} dica
+ * @property {0 | 1 | 2} nivel 1 = região mostrada, 2 = ponto mostrado.
+ * @property {string} chave A posição em que a dica foi pedida (chaveDaPosicao).
+ */
+
 // Gaveta do localStorage com a escolha dos comentários na revisão.
-const CHAVE_COMENTARIOS = "jogoDeGo.comentariosDoMestre";
+export const CHAVE_COMENTARIOS = "jogoDeGo.comentariosDoMestre";
 
 // Dica pedida: null, ou { dica, nivel, chave }. "nivel" é 1 (região) ou
 // 2 (ponto); "chave" identifica a posição em que a dica foi pedida.
-let dicaAtual = null;
-
-// Ponto marcado pelo comentário da revisão ([linha, coluna]) ou null.
-let pontoDoComentario = null;
+/** @type {DicaPedida | null} */
+export let dicaAtual = null;
 
 // Comentários da revisão ligados? Começam ligados.
-let comentariosLigados = lerComentariosLigados();
+export let comentariosLigados = lerComentariosLigados();
 
 // O Mestre e o balão do canto (criados quando a página carrega), e quem
-// abriu o balão agora: "dica" ou "revisao".
-let mestreDoCanto = null;
-let balaoDoCanto = null;
-let assuntoDoCanto = "";
+// abriu o balão agora.
+/** @type {Mestre | null} */
+export let mestreDoCanto = null;
+/** @type {BalaoDeFala | null} */
+export let balaoDoCanto = null;
+/** @type {AssuntoDoCanto} */
+export let assuntoDoCanto = "";
 
-function lerComentariosLigados() {
+export function lerComentariosLigados() {
     try {
         return localStorage.getItem(CHAVE_COMENTARIOS) !== "desligados";
     } catch {
@@ -39,7 +64,7 @@ function lerComentariosLigados() {
     }
 }
 
-function salvarComentariosLigados() {
+export function salvarComentariosLigados() {
     try {
         localStorage.setItem(CHAVE_COMENTARIOS, comentariosLigados ? "ligados" : "desligados");
     } catch {
@@ -50,29 +75,43 @@ function salvarComentariosLigados() {
 // Identifica uma posição: o tabuleiro, de quem é a vez e quantos lances
 // já foram feitos (assim desfazer e refazer o mesmo lance também conta
 // como mudança).
-const chaveDaPosicao = jogo => `${tabuleiroEmTexto(jogo.tabuleiro)}|${jogo.vez}|${jogo.lances.length}`;
+/** @type {(jogo: Jogo) => string} */
+export const chaveDaPosicao = jogo => `${tabuleiroEmTexto(jogo.tabuleiro)}|${jogo.vez}|${jogo.lances.length}`;
+
+// A dica pedida, se ela ainda vale para a posição de agora (senão, null).
+/** @returns {DicaPedida | null} */
+export const dicaDeAgora = () => dicaAtual !== null && app.revisao === null && dicaAtual.chave === chaveDaPosicao(app.jogo) ? dicaAtual : null;
 
 // A dica pedida ainda vale para a posição de agora?
-const dicaValida = () => dicaAtual !== null && revisao === null && dicaAtual.chave === chaveDaPosicao(jogo);
+export const dicaValida = () => dicaDeAgora() !== null;
 
 // O que desenhar no tabuleiro: { regiao, ponto, cor } (cada um pode ser
 // null). Usado por desenharMarcasDoMestre, em tela.js.
-function marcasDoMestre() {
-    if (licao !== null) {
-        return marcasDaLicao(); // js/telalicoes.js
+/** @returns {MarcasDoMestre} */
+export function marcasDoMestre() {
+    if (app.licao !== null) {
+        return marcasDaLicao(app.licao); // js/telalicoes.js
     }
-    if (revisao !== null) {
-        return { regiao: null, ponto: comentariosLigados ? pontoDoComentario : null, cor: VAZIO };
+    if (app.revisao !== null) {
+        return { regiao: null, ponto: comentariosLigados ? app.pontoDoComentario : null, cor: VAZIO };
     }
-    if (!dicaValida()) {
+    const pedida = dicaDeAgora();
+    if (pedida === null) {
         return { regiao: null, ponto: null, cor: VAZIO };
     }
-    const { dica, nivel } = dicaAtual;
-    return { regiao: dica.regiao, ponto: nivel === 2 ? dica.ponto : null, cor: jogo.vez };
+    const { dica, nivel } = pedida;
+    return { regiao: dica.regiao, ponto: nivel === 2 ? dica.ponto : null, cor: app.jogo.vez };
 }
 
 // Mostra o Mestre no canto falando as falas indicadas.
-function abrirMestreDoCanto(falas, assunto) {
+/**
+ * @param {Fala[]} falas
+ * @param {AssuntoDoCanto} assunto
+ */
+export function abrirMestreDoCanto(falas, assunto) {
+    if (mestreDoCanto === null || balaoDoCanto === null) {
+        return; // a página ainda não chamou iniciarDica()
+    }
     assuntoDoCanto = assunto;
     elemento("mestreCanto").hidden = false;
     mestreDoCanto.continuar();
@@ -80,7 +119,7 @@ function abrirMestreDoCanto(falas, assunto) {
 }
 
 // Fecha o balão (se estiver aberto) e esconde o Mestre do canto.
-function esconderMestreDoCanto() {
+export function esconderMestreDoCanto() {
     if (balaoDoCanto?.aberto) {
         balaoDoCanto.pular(); // aoTerminar esconde o Mestre
     }
@@ -91,17 +130,28 @@ function esconderMestreDoCanto() {
 // ---------------------------------------------------------------------
 
 // Botão "Dica" / "Mostrar o ponto".
-function aoPedirDica() {
-    if (jogo.fim || revisao !== null) {
+export function aoPedirDica() {
+    if (app.jogo.fim || app.revisao !== null) {
         return;
     }
-    if (!dicaValida()) {
-        dicaAtual = { dica: dicaPara(jogo), nivel: 0, chave: chaveDaPosicao(jogo) };
+    let pedida = dicaDeAgora();
+    if (pedida === null) {
+        const dica = dicaPara(app.jogo);
+        if (dica === null) {
+            return; // a partida acabou
+        }
+        pedida = { dica, nivel: 0, chave: chaveDaPosicao(app.jogo) };
     }
-    const { dica } = dicaAtual;
+    dicaAtual = pedida;
+    const { dica } = pedida;
     // Sem região (nada urgente), a dica já vai direto para a fala final.
-    dicaAtual.nivel = dicaAtual.nivel === 0 && dica.falaRegiao !== null ? 1 : 2;
-    abrirMestreDoCanto([dicaAtual.nivel === 1 ? dica.falaRegiao : dica.falaPonto], "dica");
+    if (pedida.nivel === 0 && dica.falaRegiao !== null) {
+        pedida.nivel = 1;
+        abrirMestreDoCanto([dica.falaRegiao], "dica");
+    } else {
+        pedida.nivel = 2;
+        abrirMestreDoCanto([dica.falaPonto], "dica");
+    }
     desenhar();
     atualizarBotaoDica();
 }
@@ -109,43 +159,48 @@ function aoPedirDica() {
 // Atualiza o botão da dica. Chamado por tela.js a cada mudança na
 // partida: se a posição mudou, a dica antiga é apagada (e o Mestre, se
 // estava falando dela, se cala).
-function atualizarBotaoDica() {
-    const botao = elemento("botaoDica");
+export function atualizarBotaoDica() {
+    const botao = elemento("botaoDica", HTMLButtonElement);
     if (dicaAtual !== null && !dicaValida()) {
         dicaAtual = null;
         if (assuntoDoCanto === "dica") {
             esconderMestreDoCanto();
         }
     }
-    botao.disabled = jogo.fim;
-    botao.textContent = dicaValida() && dicaAtual.nivel === 1 ? "Mostrar o ponto" : "Dica";
+    botao.disabled = app.jogo.fim;
+    botao.textContent = dicaDeAgora()?.nivel === 1 ? "Mostrar o ponto" : "Dica";
     darParabens();
 }
 
 // Partida para a qual o Mestre já deu os parabéns (para não repetir a
 // cada redesenho).
-let partidaComParabens = null;
+/** @type {Jogo | null} */
+export let partidaComParabens = null;
 
 // Quando a partida acaba de vez (contagem aceita ou desistência), o
 // Mestre aparece para dar os parabéns a quem venceu.
-function darParabens() {
-    const acabou = jogo.contagemConfirmada || jogo.motivoFim === "desistencia";
-    if (!acabou || partidaComParabens === jogo || !mestreDoCanto) {
+export function darParabens() {
+    const acabou = app.jogo.contagemConfirmada || app.jogo.motivoFim === "desistencia";
+    if (!acabou || partidaComParabens === app.jogo || !mestreDoCanto) {
         return;
     }
-    partidaComParabens = jogo;
+    partidaComParabens = app.jogo;
     // Contra o Mestre, ele fala da vitória ou da derrota do jogador.
-    if (partidaDoMestre !== null) {
+    if (app.partidaDoMestre !== null) {
         const { vitoria, derrota } = PARTIDA_DO_MESTRE;
-        abrirMestreDoCanto(jogo.vencedor === partidaDoMestre.cor ? derrota : vitoria, "parabens");
+        abrirMestreDoCanto(app.jogo.vencedor === app.partidaDoMestre.cor ? derrota : vitoria, "parabens");
         return;
     }
     // Com os nomes digitados na escolha dos jogadores (js/jogadores.js).
-    const vencedor = nomeDoJogador(jogadores, jogo.vencedor);
-    const perdedor = jogadores[outraCor(jogo.vencedor)].nome || `O ${nomeDaCor(outraCor(jogo.vencedor))}`;
-    const comoFoi = jogo.motivoFim === "desistencia"
+    const corDoVencedor = app.jogo.vencedor;
+    if (corDoVencedor === VAZIO) {
+        return;
+    }
+    const vencedor = nomeDoJogador(app.jogadores, corDoVencedor);
+    const perdedor = app.jogadores[outraCor(corDoVencedor)].nome || `O ${nomeDaCor(outraCor(corDoVencedor))}`;
+    const comoFoi = app.jogo.motivoFim === "desistencia"
         ? `${perdedor} desistiu. Saber a hora de desistir também faz parte do Go.`
-        : `Venceu por ${formatarPontos(jogo.resultado.diferenca)} pontos.`;
+        : `Venceu por ${formatarPontos(app.jogo.resultado?.diferenca ?? 0)} pontos.`;
     abrirMestreDoCanto([
         { texto: `Gōngxǐ huòshèng, ${vencedor}! Parabéns pela vitória! ${comoFoi}`, pose: "explicando", expressao: "feliz" },
         { texto: "Quer entender a partida? Clique em Revisar lances e eu comento cada jogada.", pose: "apontando" }
@@ -158,11 +213,12 @@ function darParabens() {
 
 // Comenta o lance mostrado agora na revisão (chamado por revisao.js a
 // cada mudança de lance, antes de redesenhar).
-function comentarNaRevisao() {
-    pontoDoComentario = null;
-    const n = revisao.posicao;
-    const comentarios = comentariosLigados && n > 0
-        ? comentarLance(refazerLances(revisao.tamanho, revisao.lances, n - 1).jogo, jogo, revisao.lances[n - 1])
+export function comentarNaRevisao() {
+    app.pontoDoComentario = null;
+    const { revisao } = app;
+    const n = revisao?.posicao ?? 0;
+    const comentarios = revisao !== null && comentariosLigados && n > 0
+        ? comentarLance(refazerLances(revisao.tamanho, revisao.lances, n - 1).jogo, app.jogo, revisao.lances[n - 1])
         : [];
     if (comentarios.length === 0) {
         // Nada a dizer: o Mestre se cala (e uma dica aberta antes de
@@ -170,36 +226,37 @@ function comentarNaRevisao() {
         esconderMestreDoCanto();
         return;
     }
-    pontoDoComentario = comentarios.find(comentario => comentario.ponto)?.ponto ?? null;
+    app.pontoDoComentario = comentarios.find(comentario => comentario.ponto)?.ponto ?? null;
     abrirMestreDoCanto(comentarios, "revisao");
 }
 
 // Mostra no botão se os comentários estão ligados.
-function atualizarBotaoComentarios() {
+export function atualizarBotaoComentarios() {
     elemento("botaoComentarios").textContent = `Comentários do Mestre: ${comentariosLigados ? "ligados" : "desligados"}`;
 }
 
 // Botão que liga e desliga os comentários.
-function aoTrocarComentarios() {
+export function aoTrocarComentarios() {
     comentariosLigados = !comentariosLigados;
     salvarComentariosLigados();
     atualizarBotaoComentarios();
-    if (revisao !== null) {
+    if (app.revisao !== null) {
         comentarNaRevisao();
         desenhar();
     }
 }
 
-window.addEventListener("load", () => {
+export function iniciarDica() {
     const cena = elemento("mestreCanto");
-    mestreDoCanto = new Mestre(elemento("mestreCantoDesenho"), { escala: 2 });
-    mestreDoCanto.parar(); // só se mexe quando aparece
+    const mestre = new Mestre(elemento("mestreCantoDesenho", HTMLCanvasElement), { escala: 2 });
+    mestre.parar(); // só se mexe quando aparece
+    mestreDoCanto = mestre;
     balaoDoCanto = new BalaoDeFala(elemento("balaoCanto"), {
-        mestre: mestreDoCanto,
+        mestre,
         aoTerminar: () => {
             cena.hidden = true;
             assuntoDoCanto = "";
-            mestreDoCanto.parar();
+            mestre.parar();
         }
     });
 
@@ -214,4 +271,4 @@ window.addEventListener("load", () => {
             esconderMestreDoCanto();
         }
     }).observe(elemento("areaJogo"), { attributes: true, attributeFilter: ["hidden"] });
-});
+}

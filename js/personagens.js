@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // personagens.js - Os 4 personagens dos jogadores (etapa 14), no mesmo
 // estilo do Mestre: pixel art feita por código a partir de grades de
@@ -17,24 +18,85 @@
 // js/jogadores.js.
 // =====================================================================
 
+import { contexto2d, pincel } from "./pixelart.js";
+import { BRANCO, PRETO, nomeDaCor, outraCor } from "./regras.js";
+import { aCada, depoisDe } from "./relogio.js";
+
+/** @typedef {import("./regras.js").Cor} Cor */
+/** @typedef {import("./regras.js").Jogo} Jogo */
+/** @typedef {import("./mestre.js").PixelSolto} PixelSolto */
+/** @typedef {import("./relogio.js").Cancelar} Cancelar */
+/**
+ * @template T
+ * @typedef {import("./regras.js").PorCor<T>} PorCor
+ */
+
+/**
+ * O desenho de um personagem (veja PERSONAGENS).
+ * @typedef {object} DesenhoDoPersonagem
+ * @property {string} nome Nome na tela de escolha.
+ * @property {string} descricao Frase curta na tela de escolha.
+ * @property {string[]} cabeca Linhas 0 a 17 da metade esquerda.
+ * @property {Record<string, string>} cores Cor de cada letra própria do personagem.
+ * @property {PixelSolto[]} [espelhados] Pixels pintados dos dois lados.
+ * @property {PixelSolto[]} [atras] Pixels pintados só onde não há nada.
+ */
+
+/** @typedef {"abertos" | "fechados" | "felizes" | "paraCima"} OlhosDoPersonagem */
+/** @typedef {"neutra" | "sorriso" | "aberta" | "triste" | "deLado"} BocaDoPersonagem */
+/** @typedef {"neutro" | "feliz" | "susto" | "triste" | "pensando"} ExpressaoDoPersonagem */
+/** @typedef {"comemorar" | "susto" | "vitoria" | "derrota" | "escolhido"} TipoDeReacao */
+
+/**
+ * Linhas que substituem o lado direito do corpo a partir de `linha`.
+ * @typedef {{ linha: number, linhas: string[] }} PoseDoPersonagem
+ */
+
+/**
+ * @typedef {object} RostoDoPersonagem
+ * @property {OlhosDoPersonagem} olhos
+ * @property {BocaDoPersonagem} boca
+ * @property {PixelSolto[]} [sobrancelhas]
+ * @property {PoseDoPersonagem} [pose]
+ */
+
+/** @typedef {{ expressao?: ExpressaoDoPersonagem, piscando?: boolean }} OpcoesDoPersonagem */
+/** @typedef {{ x?: number, y?: number }} Deslocamento Em pixels de arte. */
+
+/**
+ * Nome e personagem de um jogador.
+ * @typedef {{ personagem: string, nome: string }} Jogador
+ */
+/** @typedef {PorCor<Jogador>} Jogadores A escolha das duas cores. */
+
+/**
+ * O que os personagens precisam saber do jogo para reagir.
+ * @typedef {object} ResumoParaPersonagens
+ * @property {PorCor<number>} capturas
+ * @property {boolean} acabou
+ * @property {Cor | null} vencedor
+ * @property {Cor | null} vez De quem é a vez, ou null na contagem e no fim.
+ */
+
 // ---------------------------------------------------------------------
 // 1. Desenhos
 // ---------------------------------------------------------------------
 
 // Tamanho do corpo em pixels de arte (a metade tem 16 colunas). O canvas
 // tem 2 colunas a mais de cada lado para a espada e a cauda.
-const CORPO_LARGURA = 32;
-const MARGEM_PERSONAGEM = 2;
-const PERSONAGEM_LARGURA = CORPO_LARGURA + 2 * MARGEM_PERSONAGEM;
-const PERSONAGEM_ALTURA = 36;
+export const CORPO_LARGURA = 32;
+export const MARGEM_PERSONAGEM = 2;
+export const PERSONAGEM_LARGURA = CORPO_LARGURA + 2 * MARGEM_PERSONAGEM;
+export const PERSONAGEM_ALTURA = 36;
 // Espaço livre em cima para o pulo de alegria.
-const ALTURA_DO_PULO = 3;
+export const ALTURA_DO_PULO = 3;
 
 // Cores iguais para todos. As outras letras mudam de personagem:
 //  p/q pele (e sombra), f pele perto da boca, h cabelo, n sobrancelhas,
 //  e/E/s roupa (normal, clara, sombra), a/A acabamento da roupa,
 //  x detalhe (fita, coroa...), z sapatos e cabo da espada.
-const CORES_COMUNS = {
+/** @type {Readonly<Record<string, string>>} */
+export const CORES_COMUNS = {
     k: "#1a1020", // contorno
     m: "#7a2a2a", // boca
     b: "#ffffff", // brilho
@@ -47,7 +109,7 @@ const CORES_COMUNS = {
 
 // Corpo comum (linhas 18 a 35, metade esquerda): túnica com gola em V,
 // mangas largas, mãos para fora, faixa na cintura e os pés.
-const CORPO_DO_PERSONAGEM = [
+export const CORPO_DO_PERSONAGEM = [
     "......kkkkkkkapp", // 18 ombros e gola
     ".....keeeeeeeeap",
     "....keEEeeeeeeea",
@@ -70,9 +132,15 @@ const CORPO_DO_PERSONAGEM = [
 
 // Transforma uma grade pequena de letras em pixels soltos
 // [coluna, linha, letra], começando na coluna e linha indicadas.
-function pixelsDaGrade(coluna, linha, linhas) {
+/**
+ * @param {number} coluna
+ * @param {number} linha
+ * @param {string[]} linhas
+ * @returns {PixelSolto[]}
+ */
+export function pixelsDaGrade(coluna, linha, linhas) {
     return linhas.flatMap((texto, i) => [...texto].flatMap((letra, j) =>
-        letra === "." ? [] : [[coluna + j, linha + i, letra]]));
+        letra === "." ? [] : [/** @type {PixelSolto} */ ([coluna + j, linha + i, letra])]));
 }
 
 // Os personagens. Cada um tem:
@@ -82,7 +150,8 @@ function pixelsDaGrade(coluna, linha, linhas) {
 //  espelhados: pixels pintados dos dois lados (por cima do corpo)
 //  atras: pixels pintados só onde não há nada (ficam atrás do corpo)
 // As colunas vão de 0 a 31 no corpo (podem passar um pouco para fora).
-const PERSONAGENS = {
+/** @type {Readonly<Record<string, DesenhoDoPersonagem>>} */
+export const PERSONAGENS = {
     espadachim: {
         nome: "Jovem espadachim",
         descricao: "Rápido e corajoso",
@@ -238,10 +307,11 @@ const PERSONAGENS = {
 };
 
 // Ordem dos personagens na tela de escolha.
-const IDS_DOS_PERSONAGENS = Object.keys(PERSONAGENS);
+export const IDS_DOS_PERSONAGENS = Object.keys(PERSONAGENS);
 
 // Camadas do rosto, iguais para todos (o rosto fica no mesmo lugar).
-const OLHOS_DO_PERSONAGEM = {
+/** @type {Readonly<Record<OlhosDoPersonagem, PixelSolto[]>>} */
+export const OLHOS_DO_PERSONAGEM = {
     abertos: [
         [11, 11, "k"], [12, 11, "b"], [11, 12, "k"], [12, 12, "k"],
         [19, 11, "k"], [20, 11, "b"], [19, 12, "k"], [20, 12, "k"]
@@ -255,7 +325,8 @@ const OLHOS_DO_PERSONAGEM = {
     paraCima: [[11, 11, "k"], [12, 11, "k"], [19, 11, "k"], [20, 11, "k"]]
 };
 
-const BOCAS_DO_PERSONAGEM = {
+/** @type {Readonly<Record<BocaDoPersonagem, PixelSolto[]>>} */
+export const BOCAS_DO_PERSONAGEM = {
     neutra: [],
     // Sorriso em "U".
     sorriso: [[14, 15, "m"], [15, 15, "f"], [16, 15, "f"], [17, 15, "m"], [15, 16, "m"], [16, 16, "m"]],
@@ -268,10 +339,12 @@ const BOCAS_DO_PERSONAGEM = {
 };
 
 // Sobrancelhas levantadas no meio (susto e tristeza).
-const SOBRANCELHAS_ERGUIDAS = [[13, 9, "n"], [13, 10, "p"], [18, 9, "n"], [18, 10, "p"]];
+/** @type {PixelSolto[]} */
+export const SOBRANCELHAS_ERGUIDAS = [[13, 9, "n"], [13, 10, "p"], [18, 9, "n"], [18, 10, "p"]];
 
 // Só a sobrancelha esquerda erguida inteira (pensando).
-const SOBRANCELHA_DESCONFIADA = [
+/** @type {PixelSolto[]} */
+export const SOBRANCELHA_DESCONFIADA = [
     [11, 9, "n"], [12, 9, "n"], [13, 9, "n"],
     [11, 10, "p"], [12, 10, "p"], [13, 10, "p"]
 ];
@@ -280,7 +353,8 @@ const SOBRANCELHA_DESCONFIADA = [
 // (colunas 16 a 31) a partir da linha 17. "." deixa o pixel como está e
 // "_" apaga. O antebraço sobe do cotovelo, que fica junto da manga, e a
 // mão caída daquele lado some.
-const POSE_MAO_NO_QUEIXO = {
+/** @type {PoseDoPersonagem} */
+export const POSE_MAO_NO_QUEIXO = {
     linha: 17,
     linhas: [
         "..kppk..........", // 17 mão fechada no queixo
@@ -300,7 +374,8 @@ const POSE_MAO_NO_QUEIXO = {
 };
 
 // Cada expressão: olhos, boca e, se tiver, sobrancelhas e pose do braço.
-const EXPRESSOES_DO_PERSONAGEM = {
+/** @type {Readonly<Record<ExpressaoDoPersonagem, RostoDoPersonagem>>} */
+export const EXPRESSOES_DO_PERSONAGEM = {
     neutro: { olhos: "abertos", boca: "neutra" },
     feliz: { olhos: "felizes", boca: "sorriso" },
     susto: { olhos: "abertos", boca: "aberta", sobrancelhas: SOBRANCELHAS_ERGUIDAS },
@@ -310,7 +385,12 @@ const EXPRESSOES_DO_PERSONAGEM = {
 
 // Balão de pensamento (desenhado num canvas à parte, em cima da cabeça):
 // nuvem com 0 a 3 reticências e bolinhas descendo até a cabeça.
-function gradeDaBolha(pontos) {
+/**
+ * @param {number} pontos
+ * @returns {string[]}
+ */
+export function gradeDaBolha(pontos) {
+    /** @param {number} n */
     const ponto = n => pontos >= n ? "k" : "w";
     return [
         "...kkkkkkkkk...",
@@ -333,10 +413,17 @@ function gradeDaBolha(pontos) {
 
 // Grade final (PERSONAGEM_ALTURA linhas de PERSONAGEM_LARGURA letras) de
 // um personagem com a expressão pedida. "piscando" fecha os olhos.
-function gradeDoPersonagem(id, { expressao = "neutro", piscando = false } = {}) {
+/**
+ * @param {string} id
+ * @param {OpcoesDoPersonagem} [opcoes]
+ * @returns {string[][]}
+ */
+export function gradeDoPersonagem(id, { expressao = "neutro", piscando = false } = {}) {
     const personagem = PERSONAGENS[id] ?? PERSONAGENS.espadachim;
+    /** @type {string[][]} */
     const grade = Array.from({ length: PERSONAGEM_ALTURA }, () => Array(PERSONAGEM_LARGURA).fill("."));
     // Pinta um pixel do corpo (coluna 0 a 31) na grade, que tem margem.
+    /** @type {(coluna: number, linha: number, letra: string, soOndeVazio?: boolean) => void} */
     const pintar = (coluna, linha, letra, soOndeVazio = false) => {
         const x = coluna + MARGEM_PERSONAGEM;
         const celula = grade[linha]?.[x];
@@ -344,6 +431,7 @@ function gradeDoPersonagem(id, { expressao = "neutro", piscando = false } = {}) 
             grade[linha][x] = letra;
         }
     };
+    /** @param {number} coluna */
     const espelho = coluna => CORPO_LARGURA - 1 - coluna;
 
     [...personagem.cabeca, ...CORPO_DO_PERSONAGEM].forEach((texto, linha) => {
@@ -363,7 +451,7 @@ function gradeDoPersonagem(id, { expressao = "neutro", piscando = false } = {}) 
     }
 
     const { olhos, boca, sobrancelhas = [], pose } = EXPRESSOES_DO_PERSONAGEM[expressao] ?? EXPRESSOES_DO_PERSONAGEM.neutro;
-    pose?.linhas.forEach((texto, i) => {
+    if (pose) pose.linhas.forEach((texto, i) => {
         [...texto].forEach((letra, j) => {
             if (letra !== ".") {
                 pintar(16 + j, pose.linha + i, letra === "_" ? "." : letra);
@@ -379,12 +467,19 @@ function gradeDoPersonagem(id, { expressao = "neutro", piscando = false } = {}) 
 }
 
 // Cor de cada letra para um personagem.
-const coresDoPersonagem = id => ({ ...CORES_COMUNS, ...(PERSONAGENS[id] ?? PERSONAGENS.espadachim).cores });
+/** @type {(id: string) => Record<string, string>} */
+export const coresDoPersonagem = id => ({ ...CORES_COMUNS, ...(PERSONAGENS[id] ?? PERSONAGENS.espadachim).cores });
 
 // Desenhos prontos (1 pixel por pixel de arte), guardados por combinação.
-const spritesDosPersonagens = new Map();
+/** @type {Map<string, HTMLCanvasElement>} */
+export const spritesDosPersonagens = new Map();
 
-function spriteDoPersonagem(id, opcoes = {}) {
+/**
+ * @param {string} id
+ * @param {OpcoesDoPersonagem} [opcoes]
+ * @returns {HTMLCanvasElement}
+ */
+export function spriteDoPersonagem(id, opcoes = {}) {
     const chave = `${id}|${opcoes.expressao ?? "neutro"}|${opcoes.piscando === true}`;
     let sprite = spritesDosPersonagens.get(chave);
     if (sprite) {
@@ -393,7 +488,7 @@ function spriteDoPersonagem(id, opcoes = {}) {
     sprite = document.createElement("canvas");
     sprite.width = PERSONAGEM_LARGURA;
     sprite.height = PERSONAGEM_ALTURA;
-    const pintar = pincel(sprite.getContext("2d"));
+    const pintar = pincel(contexto2d(sprite));
     const cores = coresDoPersonagem(id);
     gradeDoPersonagem(id, opcoes).forEach((linha, y) => {
         linha.forEach((letra, x) => {
@@ -409,7 +504,14 @@ function spriteDoPersonagem(id, opcoes = {}) {
 // Desenha o personagem num canvas da página, ampliado em pixels FÍSICOS
 // inteiros (como o Mestre e o tabuleiro). "deslocamento" move o desenho
 // em pixels de arte: { x } para tremer e { y } (para cima) para pular.
-function desenharPersonagem(canvas, id, opcoes = {}, escala = 3, { x = 0, y = 0 } = {}) {
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {string} id
+ * @param {OpcoesDoPersonagem} [opcoes]
+ * @param {number} [escala]
+ * @param {Deslocamento} [deslocamento]
+ */
+export function desenharPersonagem(canvas, id, opcoes = {}, escala = 3, { x = 0, y = 0 } = {}) {
     const escalaTela = window.devicePixelRatio || 1;
     const ampliacao = Math.max(1, Math.round(escala * escalaTela));
     const largura = PERSONAGEM_LARGURA * ampliacao;
@@ -420,7 +522,7 @@ function desenharPersonagem(canvas, id, opcoes = {}, escala = 3, { x = 0, y = 0 
         canvas.style.width = `${largura / escalaTela}px`;
         canvas.style.height = `${altura / escalaTela}px`;
     }
-    const ctx = canvas.getContext("2d");
+    const ctx = contexto2d(canvas);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, largura, altura);
     ctx.drawImage(spriteDoPersonagem(id, opcoes),
@@ -429,7 +531,12 @@ function desenharPersonagem(canvas, id, opcoes = {}, escala = 3, { x = 0, y = 0 
 }
 
 // Desenha o balão de pensamento com "pontos" reticências (0 a 3).
-function desenharBolha(canvas, pontos, escala = 3) {
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {number} pontos
+ * @param {number} [escala]
+ */
+export function desenharBolha(canvas, pontos, escala = 3) {
     const escalaTela = window.devicePixelRatio || 1;
     const ampliacao = Math.max(1, Math.round(escala * escalaTela));
     const grade = gradeDaBolha(pontos);
@@ -437,7 +544,7 @@ function desenharBolha(canvas, pontos, escala = 3) {
     canvas.height = grade.length * ampliacao;
     canvas.style.width = `${canvas.width / escalaTela}px`;
     canvas.style.height = `${canvas.height / escalaTela}px`;
-    const pintar = pincel(canvas.getContext("2d"));
+    const pintar = pincel(contexto2d(canvas));
     grade.forEach((linha, y) => {
         [...linha].forEach((letra, x) => {
             if (letra !== ".") {
@@ -452,22 +559,24 @@ function desenharBolha(canvas, pontos, escala = 3) {
 // ---------------------------------------------------------------------
 
 // Tempos, em milissegundos.
-const PERSONAGEM_PISCADA = 140;
-const PERSONAGEM_PISCADA_MINIMO = 1800;
-const PERSONAGEM_PISCADA_MAXIMO = 4800;
-const PERSONAGEM_QUADRO = 90; // cada quadro do pulo ou do tremor
-const PERSONAGEM_RETICENCIAS = 450; // cada pontinho do balão de pensamento
+export const PERSONAGEM_PISCADA = 140;
+export const PERSONAGEM_PISCADA_MINIMO = 1800;
+export const PERSONAGEM_PISCADA_MAXIMO = 4800;
+export const PERSONAGEM_QUADRO = 90; // cada quadro do pulo ou do tremor
+export const PERSONAGEM_RETICENCIAS = 450; // cada pontinho do balão de pensamento
 
 // Sequências de deslocamento (em pixels de arte) de cada reação.
-const PULOS = [1, 2, 3, 2, 1, 0];
-const MOVIMENTOS = {
+export const PULOS = [1, 2, 3, 2, 1, 0];
+/** @type {Readonly<Record<"pular" | "tremer", Deslocamento[]>>} */
+export const MOVIMENTOS = {
     pular: PULOS.map(y => ({ y })),
     tremer: [-1, 1, -1, 1, -1, 1, 0].map(x => ({ x }))
 };
 
 // Reações: que expressão mostrar, que movimento fazer e quantas vezes.
 // Depois da reação, volta para a expressão de base (veja mudar).
-const REACOES = {
+/** @type {Readonly<Record<TipoDeReacao, { expressao: ExpressaoDoPersonagem, movimento: keyof MOVIMENTOS, vezes: number }>>} */
+export const REACOES = {
     comemorar: { expressao: "feliz", movimento: "pular", vezes: 2 },
     susto: { expressao: "susto", movimento: "tremer", vezes: 1 },
     vitoria: { expressao: "feliz", movimento: "pular", vezes: 4 },
@@ -481,18 +590,31 @@ const REACOES = {
 //      p.reagir("comemorar");            // reação curta, depois volta
 // "bolha" (opcional) é o canvas do balão de pensamento: aparece, com as
 // reticências animadas, enquanto a expressão for "pensando".
-class Personagem {
+export class Personagem {
+    /** @type {HTMLCanvasElement} */
     #canvas;
+    /** @type {HTMLCanvasElement | null} */
     #bolha;
+    /** @type {string} */
     #id;
+    /** @type {number} */
     #escala;
+    /** @type {ExpressaoDoPersonagem} */
     #expressao;
-    #reacao = null; // { expressao, quadros, indice }
+    /** @type {{ expressao: ExpressaoDoPersonagem, quadros: Deslocamento[], indice: number } | null} */
+    #reacao = null;
     #piscando = false;
     #pontos = 0;
+    /** Tarefas no relógio único (relogio.js), para cancelar. */
+    /** @type {{ piscada?: Cancelar, reacao?: Cancelar, bolha?: Cancelar }} */
     #relogios = {};
     #ligado = false;
 
+    /**
+     * @param {HTMLCanvasElement} canvas
+     * @param {string} id
+     * @param {{ escala?: number, expressao?: ExpressaoDoPersonagem, bolha?: HTMLCanvasElement | null }} [opcoes]
+     */
     constructor(canvas, id, { escala = 3, expressao = "neutro", bolha = null } = {}) {
         this.#canvas = canvas;
         this.#bolha = bolha;
@@ -508,6 +630,7 @@ class Personagem {
     }
 
     // Troca o personagem, a expressão de base ou a escala.
+    /** @param {{ id?: string, expressao?: ExpressaoDoPersonagem, escala?: number }} [mudanca] */
     mudar({ id = this.#id, expressao = this.#expressao, escala = this.#escala } = {}) {
         if (id === this.#id && expressao === this.#expressao && escala === this.#escala) {
             return;
@@ -519,30 +642,33 @@ class Personagem {
     }
 
     // Faz uma reação curta (uma chave de REACOES).
+    /** @param {TipoDeReacao} tipo */
     reagir(tipo) {
         const reacao = REACOES[tipo];
         if (!reacao) {
             return;
         }
-        clearInterval(this.#relogios.reacao);
+        this.#relogios.reacao?.();
         const quadros = Array.from({ length: reacao.vezes }, () => MOVIMENTOS[reacao.movimento]).flat();
-        this.#reacao = { expressao: reacao.expressao, quadros, indice: 0 };
+        const atual = { expressao: reacao.expressao, quadros, indice: 0 };
+        this.#reacao = atual;
         this.#desenhar();
-        this.#relogios.reacao = setInterval(() => {
-            this.#reacao.indice++;
-            if (this.#reacao.indice >= quadros.length) {
-                clearInterval(this.#relogios.reacao);
+        this.#relogios.reacao = aCada(PERSONAGEM_QUADRO, () => {
+            atual.indice++;
+            if (atual.indice >= quadros.length) {
+                this.#relogios.reacao?.();
+                delete this.#relogios.reacao;
                 this.#reacao = null;
             }
             this.#desenhar();
-        }, PERSONAGEM_QUADRO);
+        });
     }
 
     // Para as animações (quando sai da tela).
     parar() {
-        clearTimeout(this.#relogios.piscada);
-        clearInterval(this.#relogios.reacao);
-        clearInterval(this.#relogios.bolha);
+        for (const cancelar of Object.values(this.#relogios)) {
+            cancelar();
+        }
         this.#relogios = {};
         this.#reacao = null;
         this.#piscando = false;
@@ -572,37 +698,38 @@ class Personagem {
     // Mostra o balão de pensamento enquanto pensa (e não está no meio de
     // uma reação); as reticências aparecem uma a uma.
     #atualizarBolha() {
-        if (!this.#bolha) {
+        const bolha = this.#bolha;
+        if (!bolha) {
             return;
         }
         const pensando = this.#ligado && this.#reacao === null && this.#expressao === "pensando";
-        this.#bolha.hidden = !pensando;
+        bolha.hidden = !pensando;
         if (!pensando) {
-            clearInterval(this.#relogios.bolha);
+            this.#relogios.bolha?.();
             delete this.#relogios.bolha;
             return;
         }
         if (this.#relogios.bolha === undefined) {
             this.#pontos = 0;
-            desenharBolha(this.#bolha, this.#pontos, this.#escala);
-            this.#relogios.bolha = setInterval(() => {
+            desenharBolha(bolha, this.#pontos, this.#escala);
+            this.#relogios.bolha = aCada(PERSONAGEM_RETICENCIAS, () => {
                 this.#pontos = (this.#pontos + 1) % 4;
-                desenharBolha(this.#bolha, this.#pontos, this.#escala);
-            }, PERSONAGEM_RETICENCIAS);
+                desenharBolha(bolha, this.#pontos, this.#escala);
+            });
         }
     }
 
     #agendarPiscada() {
         const espera = PERSONAGEM_PISCADA_MINIMO + Math.random() * (PERSONAGEM_PISCADA_MAXIMO - PERSONAGEM_PISCADA_MINIMO);
-        this.#relogios.piscada = setTimeout(() => {
+        this.#relogios.piscada = depoisDe(espera, () => {
             this.#piscando = true;
             this.#desenhar();
-            this.#relogios.piscada = setTimeout(() => {
+            this.#relogios.piscada = depoisDe(PERSONAGEM_PISCADA, () => {
                 this.#piscando = false;
                 this.#desenhar();
                 this.#agendarPiscada();
-            }, PERSONAGEM_PISCADA);
-        }, espera);
+            });
+        });
     }
 }
 
@@ -611,61 +738,90 @@ class Personagem {
 // ---------------------------------------------------------------------
 
 // Tamanho máximo do nome de um jogador.
-const NOME_MAXIMO = 14;
+export const NOME_MAXIMO = 14;
 
 // Escolha padrão: cada cor com um personagem diferente e sem nome.
-const JOGADORES_PADRAO = {
+/** @type {Readonly<Jogadores>} */
+export const JOGADORES_PADRAO = {
     [PRETO]: { personagem: "espadachim", nome: "" },
     [BRANCO]: { personagem: "raposa", nome: "" }
 };
 
 // Limpa um nome digitado: sem espaços sobrando e com no máximo
 // NOME_MAXIMO letras.
-const limparNome = nome => typeof nome === "string"
+/** @type {(nome: unknown) => string} */
+export const limparNome = nome => typeof nome === "string"
     ? [...nome.trim().replace(/\s+/g, " ")].slice(0, NOME_MAXIMO).join("")
     : "";
 
 // Lê a escolha dos jogadores guardada (texto JSON, ou null). Qualquer
 // coisa estranha volta ao padrão; se os dois estiverem com o mesmo
 // personagem, o Branco fica com outro.
-function lerJogadores(texto) {
+/**
+ * @param {string | null} texto
+ * @returns {Jogadores}
+ */
+export function lerJogadores(texto) {
+    /** @type {unknown} */
     let salvo = {};
     try {
-        salvo = JSON.parse(texto ?? "{}") ?? {};
+        salvo = JSON.parse(texto ?? "{}");
     } catch {
         salvo = {};
     }
+    /** @type {(cor: Cor) => Jogador} */
     const ler = cor => {
-        const { personagem, nome } = salvo?.[cor] ?? {};
+        const guardado = typeof salvo === "object" && salvo !== null
+            ? /** @type {Record<string, unknown>} */ (salvo)[cor]
+            : undefined;
+        const { personagem, nome } = typeof guardado === "object" && guardado !== null
+            ? /** @type {{ personagem?: unknown, nome?: unknown }} */ (guardado)
+            : {};
         return {
-            personagem: Object.hasOwn(PERSONAGENS, personagem ?? "") ? personagem : JOGADORES_PADRAO[cor].personagem,
+            personagem: typeof personagem === "string" && Object.hasOwn(PERSONAGENS, personagem) ? personagem : JOGADORES_PADRAO[cor].personagem,
             nome: limparNome(nome)
         };
     };
+    /** @type {Jogadores} */
     const jogadores = { [PRETO]: ler(PRETO), [BRANCO]: ler(BRANCO) };
     if (jogadores[PRETO].personagem === jogadores[BRANCO].personagem) {
-        jogadores[BRANCO].personagem = IDS_DOS_PERSONAGENS.find(id => id !== jogadores[PRETO].personagem);
+        jogadores[BRANCO].personagem = IDS_DOS_PERSONAGENS.find(id => id !== jogadores[PRETO].personagem) ?? JOGADORES_PADRAO[BRANCO].personagem;
     }
     return jogadores;
 }
 
 // Nome para os textos: o nome digitado ou, sem nome, a cor.
-const nomeDoJogador = (jogadores, cor) => jogadores?.[cor]?.nome || nomeDaCor(cor);
+/** @type {(jogadores: Jogadores | null | undefined, cor: Cor) => string} */
+export const nomeDoJogador = (jogadores, cor) => jogadores?.[cor]?.nome || nomeDaCor(cor);
 
 // "Ana (Preto)" ou só "Preto".
-function quemJoga(jogadores, cor) {
+/**
+ * @param {Jogadores | null | undefined} jogadores
+ * @param {Cor} cor
+ * @returns {string}
+ */
+export function quemJoga(jogadores, cor) {
     const nome = jogadores?.[cor]?.nome;
     return nome ? `${nome} (${nomeDaCor(cor)})` : nomeDaCor(cor);
 }
 
 // Texto de quem é a vez: "Vez de Ana (Preto)" ou "Vez do Preto".
-function textoDaVezDe(jogadores, cor) {
+/**
+ * @param {Jogadores | null | undefined} jogadores
+ * @param {Cor} cor
+ * @returns {string}
+ */
+export function textoDaVezDe(jogadores, cor) {
     const nome = jogadores?.[cor]?.nome;
     return nome ? `Vez de ${nome} (${nomeDaCor(cor)})` : `Vez do ${nomeDaCor(cor)}`;
 }
 
 // O que os personagens precisam saber do jogo para reagir.
-function resumoParaPersonagens(jogo) {
+/**
+ * @param {Jogo} jogo
+ * @returns {ResumoParaPersonagens}
+ */
+export function resumoParaPersonagens(jogo) {
     return {
         capturas: { [PRETO]: jogo.capturas[PRETO], [BRANCO]: jogo.capturas[BRANCO] },
         acabou: jogo.contagemConfirmada === true || jogo.motivoFim === "desistencia",
@@ -679,14 +835,20 @@ function resumoParaPersonagens(jogo) {
 // depois: { [PRETO]: tipo ou null, [BRANCO]: tipo ou null }.
 // Fim da partida: vencedor "vitoria", o outro "derrota". Captura: quem
 // capturou "comemorar", quem perdeu pedras "susto". Desfazer não reage.
-function reacoesDoLance(antes, depois) {
+/**
+ * @param {ResumoParaPersonagens} antes
+ * @param {ResumoParaPersonagens} depois
+ * @returns {PorCor<TipoDeReacao | null>}
+ */
+export function reacoesDoLance(antes, depois) {
+    /** @type {PorCor<TipoDeReacao | null>} */
     const reacoes = { [PRETO]: null, [BRANCO]: null };
     if (depois.acabou && !antes.acabou && depois.vencedor !== null) {
         reacoes[depois.vencedor] = "vitoria";
         reacoes[outraCor(depois.vencedor)] = "derrota";
         return reacoes;
     }
-    for (const cor of [PRETO, BRANCO]) {
+    for (const cor of /** @type {Cor[]} */ ([PRETO, BRANCO])) {
         if (depois.capturas[cor] > antes.capturas[cor]) {
             reacoes[cor] = "comemorar";
             reacoes[outraCor(cor)] = "susto";
@@ -698,7 +860,12 @@ function reacoesDoLance(antes, depois) {
 // Expressão de base de cada cor: no fim, quem venceu fica feliz e quem
 // perdeu fica triste; durante a partida, o da vez fica pensando e o
 // outro, neutro (na contagem, os dois ficam neutros).
-function expressaoDoJogador(resumo, cor) {
+/**
+ * @param {ResumoParaPersonagens} resumo
+ * @param {Cor} cor
+ * @returns {ExpressaoDoPersonagem}
+ */
+export function expressaoDoJogador(resumo, cor) {
     if (resumo.acabou && resumo.vencedor !== null) {
         return resumo.vencedor === cor ? "feliz" : "triste";
     }

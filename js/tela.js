@@ -1,8 +1,8 @@
+// @ts-check
 // =====================================================================
 // tela.js - Desenho do tabuleiro, cliques do mouse e toques na tela.
-// Usa as funções de regras.js, pixelart.js e sons.js, que precisam ser carregados antes,
-// e as de salvar.js (salvar a partida) e revisao.js (revisão de lances),
-// carregados logo depois.
+// O estado compartilhado (a partida atual, a revisão, a lição...) fica
+// em js/app.js.
 //
 // Visual pixel art: o tabuleiro é desenhado pequeno, num canvas
 // escondido ("arte"), onde cada pixel é um "pixel de arte". Depois esse
@@ -10,48 +10,82 @@
 // sem suavizar, para os pixels ficarem quadrados e nítidos.
 // =====================================================================
 
+import { app } from "./app.js";
+import { atualizarBotaoDica, marcasDoMestre } from "./dica.js";
+import { elemento } from "./dom.js";
+import { atualizarJogadoresNaPartida, escolherJogadores, jogadoresDaPartida, reagirPersonagens } from "./jogadores.js";
+import { nomeDoJogador, quemJoga, resumoParaPersonagens, textoDaVezDe } from "./personagens.js";
+import { COR, contexto2d, desenharMadeiraPixel, pincel, spriteDaPedra } from "./pixelart.js";
+import { BRANCO, KOMI, PRETO, VAZIO, calcularPontos, chaveDe, concordar, continuarJogando, criarJogo, dentroDoTabuleiro, desfazer, desistir, emContagem, formatarPontos, jogar, marcarGrupoMorto, outraCor, passar, podeDesfazer, pontosDeEstrela, temJogadaPermitida } from "./regras.js";
+import { mostrarBarraRevisao } from "./revisao.js";
+import { mostrarAvisoPartidaSalva, salvarPartida } from "./salvar.js";
+import { resumoParaSom, somDaAcao, tocarSom } from "./sons.js";
+import { abrirTelaLicoes, acompanharPartidaDoMestre, aoClicarNaLicao, jogarContraOMestre, mostrarBarraLicao } from "./telalicoes.js";
+
+// `elemento` continua saindo daqui para quem já importava de tela.js.
+export { elemento };
+
+/** @typedef {import("./regras.js").Cor} Cor */
+/** @typedef {import("./regras.js").Casa} Casa */
+/** @typedef {import("./regras.js").Jogo} Jogo */
+/** @typedef {import("./regras.js").Pontos} Pontos */
+/** @typedef {import("./regras.js").PontoDoTabuleiro} PontoDoTabuleiro */
+/** @typedef {import("./analise.js").Ponto} Ponto */
+/** @typedef {import("./analise.js").Regiao} Regiao */
+
+/**
+ * O que o Mestre marca no tabuleiro (dica, comentário da revisão, lição).
+ * @typedef {object} MarcasDoMestre
+ * @property {Regiao | null} [regiao] Região com cantoneiras douradas.
+ * @property {Ponto | null} [ponto] Ponto com quadrado dourado.
+ * @property {Casa} [cor] Cor da pedra fantasma no ponto (VAZIO = sem pedra).
+ * @property {Ponto[]} [liberdades] Pontinhos verdes (lições).
+ */
+
 // Largura da moldura de madeira em volta do tabuleiro, em pixels de arte.
-const MOLDURA = 6;
+export const MOLDURA = 6;
 
 // Canvas escondido onde o desenho é feito em pixels de arte.
-const arte = document.createElement("canvas");
-const contextoArte = arte.getContext("2d");
+export const arte = document.createElement("canvas");
+export const contextoArte = contexto2d(arte);
 
 // Pinta um retângulo no desenho em pixels de arte
 // (pintar(x, y, largura, altura, cor); "pincel" fica em pixelart.js).
-const pintar = pincel(contextoArte);
+export const pintar = pincel(contextoArte);
 
 // Distância entre duas linhas em pixels de arte, lado do desenho em
 // pixels de arte e quantas vezes ele é ampliado na tela. Os três são
 // calculados em ajustarTamanho, junto com o tamanho de tabuleiro para o
 // qual foram calculados.
-let CASA = 16;
-let LADO_ARTE = 0;
-let AMPLIACAO = 1;
-let TAMANHO_DESENHADO = 0;
+export let CASA = 16;
+export let LADO_ARTE = 0;
+export let AMPLIACAO = 1;
+export let TAMANHO_DESENHADO = 0;
 
 // Limites do lado do tabuleiro na página, em pixels.
-const LADO_MINIMO = 280;
-const LADO_MAXIMO = 900;
+export const LADO_MINIMO = 280;
+export const LADO_MAXIMO = 900;
 
 // Folga embaixo da página, em pixels, para nada encostar na borda.
-const FOLGA = 12;
+export const FOLGA = 12;
 
 // Casas possíveis (menor e maior), em pixels de arte, para cada tamanho
 // de tabuleiro. ajustarTamanho escolhe a que melhor preenche a janela.
-function casasPossiveis(tamanho) {
+/**
+ * @param {number} tamanho
+ * @returns {[menor: number, maior: number]}
+ */
+export function casasPossiveis(tamanho) {
     if (tamanho <= 9) {
         return [12, 20];
     }
     return tamanho <= 13 ? [10, 16] : [8, 12];
 }
 
-// O jogo atual (criado em iniciar()).
-let jogo = null;
-
 // Ponto do tabuleiro sob o mouse ({ linha, coluna }), ou null.
 // No toque, é o ponto tocado que espera confirmação (pedra fantasma).
-let pontoMouse = null;
+/** @type {PontoDoTabuleiro | null} */
+export let pontoMouse = null;
 
 // Toque (celular e tablet). Quando a casa fica pequena para o dedo na
 // tela (menos de CASA_MINIMA_PARA_O_DEDO pixels da página entre dois
@@ -61,51 +95,70 @@ let pontoMouse = null;
 // direto e o 13x13/19x19 pedem confirmação; num tablet, nem o 19x19 pede.
 // tipoDoUltimoToque guarda o pointerType do último pointerdown ("mouse",
 // "touch" ou "pen"), porque nem todo navegador o põe no evento click.
-let tipoDoUltimoToque = "mouse";
-let pontoTocado = null;
+export let tipoDoUltimoToque = "mouse";
+/** @type {PontoDoTabuleiro | null} */
+export let pontoTocado = null;
 
 // A ponta do dedo cobre uns 40-50 px; abaixo de 30 px entre cruzamentos,
 // um toque um pouco torto já cai no ponto vizinho.
-const CASA_MINIMA_PARA_O_DEDO = 30;
+export const CASA_MINIMA_PARA_O_DEDO = 30;
 
 // Pergunta "quer mesmo desistir?" aberta na página ({ jogo, cor, lances }),
 // ou null. Veja aoDesistir.
-let pedidoDeDesistencia = null;
+/** @type {{ jogo: Jogo, cor: Cor, lances: number } | null} */
+export let pedidoDeDesistencia = null;
 
-// Elementos da página que vamos usar (preenchidos em iniciar()).
-let canvas = null;
-let contexto = null;
-let textoVez = null;
-let textoPlacar = null;
-let textoMensagem = null;
-let textoResultado = null;
-let botaoPassar = null;
-let botaoDesistir = null;
-let botaoDesfazer = null;
-let botaoPretoConcorda = null;
-let botaoBrancoConcorda = null;
-let botaoContinuar = null;
-let telaNovoJogo = null;
-let areaJogo = null;
-let botaoCancelarNovoJogo = null;
+// Elementos da página que vamos usar (preenchidos em iniciar(), que roda
+// antes de qualquer outra função deste arquivo).
+/** @type {HTMLCanvasElement} */
+export let canvas;
+/** @type {CanvasRenderingContext2D} */
+export let contexto;
+/** @type {HTMLElement} */
+export let textoVez;
+/** @type {HTMLElement} */
+export let textoPlacar;
+/** @type {HTMLElement} */
+export let textoMensagem;
+/** @type {HTMLElement} */
+export let textoResultado;
+/** @type {HTMLButtonElement} */
+export let botaoPassar;
+/** @type {HTMLButtonElement} */
+export let botaoDesistir;
+/** @type {HTMLButtonElement} */
+export let botaoDesfazer;
+/** @type {HTMLButtonElement} */
+export let botaoPretoConcorda;
+/** @type {HTMLButtonElement} */
+export let botaoBrancoConcorda;
+/** @type {HTMLButtonElement} */
+export let botaoContinuar;
+/** @type {HTMLElement} */
+export let telaNovoJogo;
+/** @type {HTMLElement} */
+export let areaJogo;
+/** @type {HTMLButtonElement} */
+export let botaoCancelarNovoJogo;
 
 // Converte linha ou coluna do tabuleiro para a posição em pixels de arte.
 // A primeira linha fica a uma casa de distância da borda da madeira.
-function posicaoEmPixels(indice) {
+/** @param {number} indice */
+export function posicaoEmPixels(indice) {
     return MOLDURA + CASA * (indice + 1);
 }
 
 // Raio das pedras em pixels de arte (as pedras vizinhas não se encostam).
-function raioDaPedra() {
+export function raioDaPedra() {
     return Math.floor(CASA * 0.46);
 }
 
 // Desenha tudo: madeira, linhas, pontos de estrela, pedras e marcas.
 // Primeiro no canvas escondido, depois ampliado na página.
-function desenhar() {
+export function desenhar() {
     // Se o tamanho do tabuleiro mudou (por exemplo, ao abrir um .sgf de
     // outro tamanho), recalcula o desenho antes.
-    if (TAMANHO_DESENHADO !== jogo.tamanho) {
+    if (TAMANHO_DESENHADO !== app.jogo.tamanho) {
         ajustarTamanho();
     }
     // Madeira (a função fica em js/pixelart.js).
@@ -114,12 +167,12 @@ function desenhar() {
 
     // Pedras. As marcadas como mortas na contagem ficam quadriculadas
     // (meio apagadas) e com um X vermelho.
-    jogo.tabuleiro.forEach((linhaDoTabuleiro, linha) => {
+    app.jogo.tabuleiro.forEach((linhaDoTabuleiro, linha) => {
         linhaDoTabuleiro.forEach((cor, coluna) => {
             if (cor === VAZIO) {
                 return;
             }
-            const morta = jogo.mortas[chaveDe(linha, coluna)] === true;
+            const morta = app.jogo.mortas[chaveDe(linha, coluna)] === true;
             desenharPedra(linha, coluna, cor, morta);
             if (morta) {
                 desenharX(linha, coluna);
@@ -128,14 +181,14 @@ function desenhar() {
     });
 
     // Na contagem (e depois dela), mostra o território de cada um.
-    if (jogo.fim && jogo.motivoFim === "passes") {
+    if (app.jogo.fim && app.jogo.motivoFim === "passes") {
         desenharTerritorio(pontosParaMostrar().donos);
     }
 
     // Marca a última jogada com um quadradinho amarelo no centro da pedra.
-    if (jogo.ultimaJogada !== null) {
-        const x = posicaoEmPixels(jogo.ultimaJogada.coluna);
-        const y = posicaoEmPixels(jogo.ultimaJogada.linha);
+    if (app.jogo.ultimaJogada !== null) {
+        const x = posicaoEmPixels(app.jogo.ultimaJogada.coluna);
+        const y = posicaoEmPixels(app.jogo.ultimaJogada.linha);
         pintar(x - 2, y - 2, 5, 5, COR.contorno);
         pintar(x - 1, y - 1, 3, 3, COR.destaque);
     }
@@ -152,28 +205,38 @@ function desenhar() {
 }
 
 // Linhas do tabuleiro (1 pixel de arte) e pontos de estrela (3x3).
-function desenharLinhas() {
+export function desenharLinhas() {
     const inicio = posicaoEmPixels(0);
-    const comprimento = CASA * (jogo.tamanho - 1) + 1;
-    for (let i = 0; i < jogo.tamanho; i++) {
+    const comprimento = CASA * (app.jogo.tamanho - 1) + 1;
+    for (let i = 0; i < app.jogo.tamanho; i++) {
         const p = posicaoEmPixels(i);
         pintar(inicio, p, comprimento, 1, COR.linhas);
         pintar(p, inicio, 1, comprimento, COR.linhas);
     }
-    for (const [linha, coluna] of pontosDeEstrela(jogo.tamanho)) {
+    for (const [linha, coluna] of pontosDeEstrela(app.jogo.tamanho)) {
         pintar(posicaoEmPixels(coluna) - 1, posicaoEmPixels(linha) - 1, 3, 3, COR.linhas);
     }
 }
 
 // Desenha uma pedra preta ou branca no cruzamento indicado.
-function desenharPedra(linha, coluna, cor, quadriculada) {
+/**
+ * @param {number} linha
+ * @param {number} coluna
+ * @param {Cor} cor
+ * @param {boolean} quadriculada
+ */
+export function desenharPedra(linha, coluna, cor, quadriculada) {
     const raio = raioDaPedra();
     contextoArte.drawImage(spriteDaPedra(cor === PRETO, raio, quadriculada), posicaoEmPixels(coluna) - raio, posicaoEmPixels(linha) - raio);
 }
 
 // Desenha um X vermelho (2 pixels de grossura) em cima de uma pedra
 // marcada como morta.
-function desenharX(linha, coluna) {
+/**
+ * @param {number} linha
+ * @param {number} coluna
+ */
+export function desenharX(linha, coluna) {
     const x = posicaoEmPixels(coluna);
     const y = posicaoEmPixels(linha);
     const meio = raioDaPedra() - 2;
@@ -184,7 +247,8 @@ function desenharX(linha, coluna) {
 }
 
 // Desenha um quadradinho da cor do dono em cada ponto de território.
-function desenharTerritorio(donos) {
+/** @param {Casa[][]} donos */
+export function desenharTerritorio(donos) {
     const meio = Math.floor(CASA * 0.15);
     const lado = meio * 2 + 1;
     donos.forEach((linhaDonos, linha) => {
@@ -206,18 +270,18 @@ function desenharTerritorio(donos) {
 // - na contagem, mostra cantoneiras amarelas em volta da pedra que
 //   seria marcada ou desmarcada.
 // Na revisão de lances o tabuleiro é só para olhar: nada é destacado.
-function desenharPontoMouse() {
-    if (pontoMouse === null || revisao !== null || !dentroDoTabuleiro(jogo, pontoMouse.linha, pontoMouse.coluna)) {
+export function desenharPontoMouse() {
+    if (pontoMouse === null || app.revisao !== null || !dentroDoTabuleiro(app.jogo, pontoMouse.linha, pontoMouse.coluna)) {
         return;
     }
     const { linha, coluna } = pontoMouse;
-    const cor = jogo.tabuleiro[linha][coluna];
+    const cor = app.jogo.tabuleiro[linha][coluna];
 
-    if (!jogo.fim && cor === VAZIO) {
-        desenharPedra(linha, coluna, jogo.vez, true);
+    if (!app.jogo.fim && cor === VAZIO) {
+        desenharPedra(linha, coluna, app.jogo.vez, true);
         return;
     }
-    if (emContagem(jogo) && cor !== VAZIO) {
+    if (emContagem(app.jogo) && cor !== VAZIO) {
         const x = posicaoEmPixels(coluna);
         const y = posicaoEmPixels(linha);
         const r = raioDaPedra() + 1;
@@ -236,7 +300,8 @@ function desenharPontoMouse() {
 // região e um quadrado dourado em volta do ponto. Na dica, o ponto vazio
 // ganha também a pedra "fantasma" da cor de quem joga. Nas lições,
 // "liberdades" são pontinhos verdes nos pontos indicados.
-function desenharMarcasDoMestre({ regiao, ponto, cor, liberdades = [] }) {
+/** @param {MarcasDoMestre} marcas */
+export function desenharMarcasDoMestre({ regiao, ponto, cor = VAZIO, liberdades = [] }) {
     for (const [linha, coluna] of liberdades) {
         const x = posicaoEmPixels(coluna);
         const y = posicaoEmPixels(linha);
@@ -246,6 +311,7 @@ function desenharMarcasDoMestre({ regiao, ponto, cor, liberdades = [] }) {
 
     // Barras douradas com contorno escuro: primeiro todos os contornos,
     // depois o dourado, para um contorno não cobrir o dourado do outro.
+    /** @type {[x: number, y: number, largura: number, altura: number][]} */
     const barras = [];
     const meia = Math.floor(CASA / 2);
 
@@ -265,7 +331,7 @@ function desenharMarcasDoMestre({ regiao, ponto, cor, liberdades = [] }) {
 
     if (ponto) {
         const [linha, coluna] = ponto;
-        if (cor !== VAZIO && jogo.tabuleiro[linha][coluna] === VAZIO) {
+        if (cor !== VAZIO && app.jogo.tabuleiro[linha][coluna] === VAZIO) {
             desenharPedra(linha, coluna, cor, true);
         }
         const r = raioDaPedra() + 2;
@@ -288,7 +354,11 @@ function desenharMarcasDoMestre({ regiao, ponto, cor, liberdades = [] }) {
 
 // Converte a posição do mouse (evento) no ponto do tabuleiro mais perto.
 // Devolve { linha, coluna }, ou null se estiver fora do tabuleiro.
-function pontoDoEvento(evento) {
+/**
+ * @param {MouseEvent} evento
+ * @returns {PontoDoTabuleiro | null}
+ */
+export function pontoDoEvento(evento) {
     // O canvas aparece na tela com outro tamanho que o desenho em pixels
     // de arte, então convertemos a posição para a escala do desenho.
     const retangulo = canvas.getBoundingClientRect();
@@ -298,11 +368,12 @@ function pontoDoEvento(evento) {
 
     const coluna = Math.round((x - MOLDURA) / CASA) - 1;
     const linha = Math.round((y - MOLDURA) / CASA) - 1;
-    return dentroDoTabuleiro(jogo, linha, coluna) ? { linha, coluna } : null;
+    return dentroDoTabuleiro(app.jogo, linha, coluna) ? { linha, coluna } : null;
 }
 
 // Mouse se mexendo sobre o tabuleiro: redesenha só se mudou de ponto.
-function aoMoverMouse(evento) {
+/** @param {PointerEvent} evento */
+export function aoMoverMouse(evento) {
     // Só o mouse de verdade mostra a pedra fantasma ao passar por cima;
     // no toque ela aparece pelo 1º toque (veja precisaConfirmarToque).
     if (evento.pointerType !== "mouse") {
@@ -319,7 +390,8 @@ function aoMoverMouse(evento) {
 }
 
 // Mouse saiu do tabuleiro: tira o destaque.
-function aoSairMouse(evento) {
+/** @param {PointerEvent} evento */
+export function aoSairMouse(evento) {
     // O dedo saindo da tela não apaga a pedra fantasma que espera o 2º toque.
     if (evento.pointerType !== "mouse") {
         return;
@@ -332,25 +404,35 @@ function aoSairMouse(evento) {
 
 // Pontos a mostrar: o resultado final, se a contagem já foi confirmada,
 // ou a conta de agora, enquanto os grupos mortos ainda estão sendo marcados.
-function pontosParaMostrar() {
-    return jogo.contagemConfirmada ? jogo.resultado : calcularPontos(jogo);
+/** @returns {Pontos} */
+export function pontosParaMostrar() {
+    return (app.jogo.contagemConfirmada ? app.jogo.resultado : null) ?? calcularPontos(app.jogo);
 }
 
 // Texto do placar de pontos, por exemplo "Preto 45 x 36,5 Branco".
-function textoDosPontos(pontos) {
+/** @param {Pontos} pontos */
+export function textoDosPontos(pontos) {
     return `Preto ${formatarPontos(pontos.total[PRETO])} x ${formatarPontos(pontos.total[BRANCO])} Branco`;
 }
 
 // Mostra uma mensagem embaixo do tabuleiro. "classe" é "info" para
 // avisos (azul) e "" para erros e motivos de jogada proibida.
-function mostrarMensagem(texto, classe = "") {
+/**
+ * @param {string} texto
+ * @param {"" | "info"} [classe]
+ */
+export function mostrarMensagem(texto, classe = "") {
     textoMensagem.textContent = texto;
     textoMensagem.className = classe;
 }
 
 // Mostra o resultado de uma ação: o motivo (erro), se ela não pôde ser
 // feita, ou o aviso "seDeuCerto" (azul).
-function mostrarResultadoDaAcao(motivo, seDeuCerto) {
+/**
+ * @param {string} motivo
+ * @param {string} seDeuCerto
+ */
+export function mostrarResultadoDaAcao(motivo, seDeuCerto) {
     if (motivo !== "") {
         mostrarMensagem(motivo);
     } else {
@@ -359,14 +441,14 @@ function mostrarResultadoDaAcao(motivo, seDeuCerto) {
 }
 
 // Redesenha o tabuleiro e atualiza os textos depois de uma ação.
-function atualizarTudo() {
+export function atualizarTudo() {
     desenhar();
     mostrarVez();
 }
 
 // Atualiza os textos e os botões e, se os textos mudaram de altura,
 // encaixa o tabuleiro de novo no espaço que sobrou.
-function mostrarVez() {
+export function mostrarVez() {
     // Qualquer mudança na partida cancela o toque que esperava confirmação.
     if (pontoTocado !== null) {
         pontoTocado = pontoMouse = null;
@@ -377,19 +459,19 @@ function mostrarVez() {
 
 // Atualiza o texto que diz de quem é a vez (ou a contagem e o resultado,
 // no fim), o placar de capturas e os botões.
-function atualizarTextos() {
+export function atualizarTextos() {
     // Na revisão de lances, os textos e botões são outros (revisao.js),
     // e a posição revisada não é salva por cima da partida.
     mostrarPlacar();
     // Personagens dos jogadores ao lado do tabuleiro (js/jogadores.js).
     atualizarJogadoresNaPartida();
-    if (revisao !== null) {
+    if (app.revisao !== null) {
         mostrarBarraRevisao();
         return;
     }
     // Nas lições, os textos e botões são os da barra da lição
     // (js/telalicoes.js), e a lição não é salva por cima da partida.
-    if (licao !== null) {
+    if (app.licao !== null) {
         mostrarBarraLicao();
         return;
     }
@@ -398,26 +480,26 @@ function atualizarTextos() {
     // (salvarPartida fica em js/salvar.js). A partida contra o Mestre não
     // é salva (a partida salva de antes continua guardada); nela, é a
     // hora de ver se o Mestre precisa jogar.
-    if (partidaDoMestre === null) {
+    if (app.partidaDoMestre === null) {
         salvarPartida();
     } else {
         acompanharPartidaDoMestre();
     }
 
     // Os botões da contagem só aparecem durante a contagem.
-    const contando = emContagem(jogo);
+    const contando = emContagem(app.jogo);
     botaoPretoConcorda.hidden = !contando;
     botaoBrancoConcorda.hidden = !contando;
     botaoContinuar.hidden = !contando;
     // Contra o Mestre, ele concorda junto com o Preto, e o jogador não
     // joga nem passa enquanto o Mestre pensa.
-    const vezDoMestre = partidaDoMestre !== null && jogo.vez === partidaDoMestre.cor;
-    if (partidaDoMestre !== null) {
+    const vezDoMestre = app.partidaDoMestre !== null && app.jogo.vez === app.partidaDoMestre.cor;
+    if (app.partidaDoMestre !== null) {
         botaoBrancoConcorda.hidden = true;
     }
-    botaoDesfazer.disabled = !podeDesfazer(jogo);
-    botaoPassar.disabled = jogo.fim || vezDoMestre;
-    botaoDesistir.disabled = jogo.fim;
+    botaoDesfazer.disabled = !podeDesfazer(app.jogo);
+    botaoPassar.disabled = app.jogo.fim || vezDoMestre;
+    botaoDesistir.disabled = app.jogo.fim;
     // Botão "Dica" (js/dica.js): apaga a dica se a posição mudou.
     atualizarBotaoDica();
 
@@ -435,21 +517,22 @@ function atualizarTextos() {
 
     // Contra o Mestre, o botão "Novo jogo" vira "Voltar às lições" (lá dá
     // para jogar contra ele de novo, em qualquer nível).
-    const nomeDoBotao = partidaDoMestre !== null ? "Voltar às lições" : "Novo jogo";
+    const nomeDoBotao = app.partidaDoMestre !== null ? "Voltar às lições" : "Novo jogo";
     elemento("botaoNovoJogo").textContent = nomeDoBotao;
     const jogarDeNovo = `Clique em ${nomeDoBotao} para jogar de novo.`;
     // Nomes dos jogadores (js/jogadores.js); contra o Mestre, as cores.
     const nomes = jogadoresDaPartida();
 
-    if (jogo.motivoFim === "desistencia") {
+    const { vencedor } = app.jogo;
+    if (app.jogo.motivoFim === "desistencia" && vencedor !== VAZIO) {
         textoVez.textContent = "Fim de jogo";
-        textoResultado.textContent = `${quemJoga(nomes, outraCor(jogo.vencedor))} desistiu. ${quemJoga(nomes, jogo.vencedor)} venceu! ${jogarDeNovo}`;
+        textoResultado.textContent = `${quemJoga(nomes, outraCor(vencedor))} desistiu. ${quemJoga(nomes, vencedor)} venceu! ${jogarDeNovo}`;
         return;
     }
 
-    if (jogo.fim) {
+    if (app.jogo.fim) {
         const pontos = pontosParaMostrar();
-        if (jogo.contagemConfirmada) {
+        if (app.jogo.contagemConfirmada) {
             textoVez.textContent = "Fim de jogo";
             textoResultado.textContent = `${textoDosPontos(pontos)}. ${quemJoga(nomes, pontos.vencedor)} venceu por ${formatarPontos(pontos.diferenca)} pontos! ${jogarDeNovo}`;
         } else {
@@ -457,31 +540,32 @@ function atualizarTextos() {
             textoResultado.textContent = "Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. " +
                 `Pontos agora: ${textoDosPontos(pontos)} (o branco tem ${formatarPontos(KOMI)} de komi). ${textoDoAcordo()}`;
             // Quem já concordou fica com o botão desligado.
-            botaoPretoConcorda.disabled = jogo.acordo[PRETO];
-            botaoBrancoConcorda.disabled = jogo.acordo[BRANCO];
+            botaoPretoConcorda.disabled = app.jogo.acordo[PRETO];
+            botaoBrancoConcorda.disabled = app.jogo.acordo[BRANCO];
         }
         return;
     }
 
-    textoVez.textContent = textoDaVezDe(nomes, jogo.vez);
+    textoVez.textContent = textoDaVezDe(nomes, app.jogo.vez);
     if (desistindo) {
-        textoResultado.textContent = `${nomeDoJogador(nomes, jogo.vez)}, quer mesmo desistir? A partida acaba e ${quemJoga(nomes, outraCor(jogo.vez))} vence.`;
+        textoResultado.textContent = `${nomeDoJogador(nomes, app.jogo.vez)}, quer mesmo desistir? A partida acaba e ${quemJoga(nomes, outraCor(app.jogo.vez))} vence.`;
         return;
     }
     // Se todas as jogadas seriam suicídio (ou ko), avisa que o jeito é passar.
-    textoResultado.textContent = temJogadaPermitida(jogo)
+    textoResultado.textContent = temJogadaPermitida(app.jogo)
         ? ""
-        : `${quemJoga(nomes, jogo.vez)} não tem nenhuma jogada permitida (todas seriam suicídio ou ko). Clique em Passar a vez.`;
+        : `${quemJoga(nomes, app.jogo.vez)} não tem nenhuma jogada permitida (todas seriam suicídio ou ko). Clique em Passar a vez.`;
 }
 
 // Mostra o placar de pedras capturadas por cada jogador.
-function mostrarPlacar() {
-    textoPlacar.textContent = `Capturas: Preto ${jogo.capturas[PRETO]} x ${jogo.capturas[BRANCO]} Branco`;
+export function mostrarPlacar() {
+    textoPlacar.textContent = `Capturas: Preto ${app.jogo.capturas[PRETO]} x ${app.jogo.capturas[BRANCO]} Branco`;
 }
 
 // Texto que diz quem já concordou com a contagem.
-function textoDoAcordo() {
-    const situacao = cor => jogo.acordo[cor] ? "concordou" : "aguardando";
+export function textoDoAcordo() {
+    /** @param {Cor} cor */
+    const situacao = cor => app.jogo.acordo[cor] ? "concordou" : "aguardando";
     return `Preto: ${situacao(PRETO)}. Branco: ${situacao(BRANCO)}.`;
 }
 
@@ -489,32 +573,37 @@ function textoDoAcordo() {
 // depois (somDaAcao fica em js/sons.js). "acao" devolve "" quando deu
 // certo, ou o motivo de não poder. Devolve o mesmo que a ação.
 // Os personagens dos jogadores reagem junto (js/jogadores.js).
-function comSom(acao) {
-    const antes = resumoParaSom(jogo);
-    const antesPersonagens = resumoParaPersonagens(jogo);
+/**
+ * @param {() => string} acao
+ * @returns {string}
+ */
+export function comSom(acao) {
+    const antes = resumoParaSom(app.jogo);
+    const antesPersonagens = resumoParaPersonagens(app.jogo);
     const motivo = acao();
-    tocarSom(somDaAcao(antes, resumoParaSom(jogo), motivo));
-    reagirPersonagens(antesPersonagens, resumoParaPersonagens(jogo));
+    tocarSom(somDaAcao(antes, resumoParaSom(app.jogo), motivo));
+    reagirPersonagens(antesPersonagens, resumoParaPersonagens(app.jogo));
     return motivo;
 }
 
 // Botões "Preto concorda" e "Branco concorda".
 // Contra o Mestre, ele concorda junto (o jogador marca as pedras mortas).
-function aoConcordar(cor) {
+/** @param {Cor} cor */
+export function aoConcordar(cor) {
     mostrarMensagem(comSom(() => {
-        const motivo = concordar(jogo, cor);
-        return motivo === "" && partidaDoMestre !== null ? concordar(jogo, partidaDoMestre.cor) : motivo;
+        const motivo = concordar(app.jogo, cor);
+        return motivo === "" && app.partidaDoMestre !== null ? concordar(app.jogo, app.partidaDoMestre.cor) : motivo;
     }));
     atualizarTudo();
 }
 
 // Botão "Desfazer": volta a última jogada ou passe. Contra o Mestre,
 // volta também o lance dele, para ser a vez do jogador de novo.
-function aoDesfazer() {
+export function aoDesfazer() {
     mostrarResultadoDaAcao(comSom(() => {
-        const motivo = desfazer(jogo);
-        if (motivo === "" && partidaDoMestre !== null && jogo.vez === partidaDoMestre.cor && podeDesfazer(jogo)) {
-            desfazer(jogo);
+        const motivo = desfazer(app.jogo);
+        if (motivo === "" && app.partidaDoMestre !== null && app.jogo.vez === app.partidaDoMestre.cor && podeDesfazer(app.jogo)) {
+            desfazer(app.jogo);
         }
         return motivo;
     }), "Jogada desfeita.");
@@ -522,15 +611,15 @@ function aoDesfazer() {
 }
 
 // Botão "Continuar jogando": apaga as marcações e volta à partida.
-function aoContinuar() {
-    mostrarResultadoDaAcao(comSom(() => continuarJogando(jogo)), "Partida retomada para resolver a dúvida no tabuleiro.");
+export function aoContinuar() {
+    mostrarResultadoDaAcao(comSom(() => continuarJogando(app.jogo)), "Partida retomada para resolver a dúvida no tabuleiro.");
     atualizarTudo();
 }
 
 // Botão "Passar a vez".
-function aoPassar() {
-    const quemPassou = jogo.vez;
-    mostrarResultadoDaAcao(comSom(() => passar(jogo)), `${quemJoga(jogadoresDaPartida(), quemPassou)} passou a vez.`);
+export function aoPassar() {
+    const quemPassou = app.jogo.vez;
+    mostrarResultadoDaAcao(comSom(() => passar(app.jogo)), `${quemJoga(jogadoresDaPartida(), quemPassou)} passou a vez.`);
     atualizarTudo();
 }
 
@@ -539,41 +628,45 @@ function aoPassar() {
 // os botões da jogada dão lugar a "Sim, desistir" e "Não, continuar
 // jogando". O pedido vale só para a mesma partida, a mesma vez e o mesmo
 // número de lances; se algo mudar (desfazer, novo jogo...), ele some.
-function aoDesistir() {
-    pedidoDeDesistencia = { jogo, cor: jogo.vez, lances: jogo.lances.length };
+export function aoDesistir() {
+    pedidoDeDesistencia = { jogo: app.jogo, cor: app.jogo.vez, lances: app.jogo.lances.length };
     mostrarMensagem("");
     atualizarTudo();
 }
 
 // O pedido de desistência ainda vale para a partida como ela está agora?
-function desistenciaPendente() {
+export function desistenciaPendente() {
     const pedido = pedidoDeDesistencia;
-    return pedido !== null && pedido.jogo === jogo && pedido.cor === jogo.vez
-        && pedido.lances === jogo.lances.length && !jogo.fim;
+    return pedido !== null && pedido.jogo === app.jogo && pedido.cor === app.jogo.vez
+        && pedido.lances === app.jogo.lances.length && !app.jogo.fim;
 }
 
 // "Sim, desistir": encerra a partida dando a vitória ao outro.
-function aoConfirmarDesistencia() {
+export function aoConfirmarDesistencia() {
     if (!desistenciaPendente()) {
+        return;
+    }
+    if (pedidoDeDesistencia === null) {
         return;
     }
     const { cor } = pedidoDeDesistencia;
     pedidoDeDesistencia = null;
-    mostrarMensagem(comSom(() => desistir(jogo, cor)));
+    mostrarMensagem(comSom(() => desistir(app.jogo, cor)));
     atualizarTudo();
 }
 
 // "Não, continuar jogando": a partida segue como estava.
-function aoCancelarDesistencia() {
+export function aoCancelarDesistencia() {
     pedidoDeDesistencia = null;
     atualizarTudo();
 }
 
 // Trata o clique no tabuleiro: acha o cruzamento mais perto e tenta jogar.
-function aoClicar(evento) {
+/** @param {MouseEvent} evento */
+export function aoClicar(evento) {
     // Na revisão de lances o tabuleiro é só para olhar (veja revisao.js),
     // e enquanto a pergunta de desistir está aberta, ele espera a resposta.
-    if (revisao !== null || desistenciaPendente()) {
+    if (app.revisao !== null || desistenciaPendente()) {
         return;
     }
 
@@ -597,60 +690,56 @@ function aoClicar(evento) {
     if (tipoDoUltimoToque !== "mouse") {
         pontoMouse = null;
     }
-    if (licao !== null) {
+    if (app.licao !== null) {
         aoClicarNaLicao(linha, coluna);
         return;
     }
-    if (partidaDoMestre !== null && !emContagem(jogo)) {
+    if (app.partidaDoMestre !== null && !emContagem(app.jogo)) {
         jogarContraOMestre(linha, coluna);
         return;
     }
 
     // Na contagem, o clique marca ou desmarca grupos mortos.
     // No resto do tempo, o clique é uma jogada.
-    const motivo = comSom(() => emContagem(jogo)
-        ? marcarGrupoMorto(jogo, linha, coluna)
-        : jogar(jogo, linha, coluna));
+    const motivo = comSom(() => emContagem(app.jogo)
+        ? marcarGrupoMorto(app.jogo, linha, coluna)
+        : jogar(app.jogo, linha, coluna));
     mostrarMensagem(motivo);
     atualizarTudo();
 }
 
 // Distância entre dois cruzamentos, em pixels da página, do jeito que o
 // tabuleiro aparece agora na tela.
-function casaNaTela() {
+export function casaNaTela() {
     return canvas.getBoundingClientRect().width / LADO_ARTE * CASA;
 }
 
 // No toque, com a casa pequena para o dedo, um ponto vazio só recebe a
 // pedra no 2º toque seguido nele (o 1º mostra a pedra fantasma).
 // Na contagem (marcar grupos mortos) e com o mouse, joga direto.
-function precisaConfirmarToque({ linha, coluna }) {
+/** @param {PontoDoTabuleiro} ponto */
+export function precisaConfirmarToque({ linha, coluna }) {
     if (tipoDoUltimoToque === "mouse" || casaNaTela() >= CASA_MINIMA_PARA_O_DEDO
-        || jogo.fim || jogo.tabuleiro[linha][coluna] !== VAZIO) {
+        || app.jogo.fim || app.jogo.tabuleiro[linha][coluna] !== VAZIO) {
         return false;
     }
     return pontoTocado?.linha !== linha || pontoTocado?.coluna !== coluna;
 }
 
-// Atalho para pegar um elemento da página pelo id.
-function elemento(id) {
-    return document.getElementById(id);
-}
-
 // Prepara a página quando ela termina de carregar.
-function iniciar() {
-    canvas = elemento("tabuleiro");
-    contexto = canvas.getContext("2d");
+export function iniciar() {
+    canvas = elemento("tabuleiro", HTMLCanvasElement);
+    contexto = contexto2d(canvas);
     textoVez = elemento("vez");
     textoPlacar = elemento("placar");
     textoMensagem = elemento("mensagem");
     textoResultado = elemento("resultado");
-    botaoPassar = elemento("botaoPassar");
-    botaoDesistir = elemento("botaoDesistir");
-    botaoDesfazer = elemento("botaoDesfazer");
-    botaoPretoConcorda = elemento("botaoPretoConcorda");
-    botaoBrancoConcorda = elemento("botaoBrancoConcorda");
-    botaoContinuar = elemento("botaoContinuar");
+    botaoPassar = elemento("botaoPassar", HTMLButtonElement);
+    botaoDesistir = elemento("botaoDesistir", HTMLButtonElement);
+    botaoDesfazer = elemento("botaoDesfazer", HTMLButtonElement);
+    botaoPretoConcorda = elemento("botaoPretoConcorda", HTMLButtonElement);
+    botaoBrancoConcorda = elemento("botaoBrancoConcorda", HTMLButtonElement);
+    botaoContinuar = elemento("botaoContinuar", HTMLButtonElement);
 
     botaoPassar.addEventListener("click", aoPassar);
     botaoDesistir.addEventListener("click", aoDesistir);
@@ -669,14 +758,14 @@ function iniciar() {
     // Tela "Novo jogo".
     telaNovoJogo = elemento("telaNovoJogo");
     areaJogo = elemento("areaJogo");
-    botaoCancelarNovoJogo = elemento("botaoCancelarNovoJogo");
+    botaoCancelarNovoJogo = elemento("botaoCancelarNovoJogo", HTMLButtonElement);
     telaNovoJogo.querySelectorAll("button[data-tamanho]").forEach(botao => {
         botao.addEventListener("click", aoEscolherTamanho);
     });
     botaoCancelarNovoJogo.addEventListener("click", mostrarPartida);
     // Contra o Mestre, o mesmo botão volta para a lista de lições
     // (abrirTelaLicoes fica em js/telalicoes.js).
-    elemento("botaoNovoJogo").addEventListener("click", () => partidaDoMestre !== null ? abrirTelaLicoes() : mostrarTelaNovoJogo());
+    elemento("botaoNovoJogo").addEventListener("click", () => app.partidaDoMestre !== null ? abrirTelaLicoes() : mostrarTelaNovoJogo());
 
     // Painel do resumo rápido das regras: abre pelo botão "Regras" e fecha
     // pelo botão do painel, pela tecla Esc ou clicando fora da caixa.
@@ -697,7 +786,7 @@ function iniciar() {
 
     // Quando a janela muda de tamanho, o tabuleiro acompanha.
     window.addEventListener("resize", () => {
-        if (jogo !== null && !areaJogo.hidden) {
+        if (app.jogo !== null && !areaJogo.hidden) {
             ajustarTamanho();
             desenhar();
         }
@@ -712,16 +801,16 @@ function iniciar() {
 
 // Mostra a tela de escolha do tamanho. Se já existe uma partida,
 // aparece também o botão para voltar a ela sem perder nada.
-function mostrarTelaNovoJogo() {
+export function mostrarTelaNovoJogo() {
     telaNovoJogo.hidden = false;
     areaJogo.hidden = true;
-    botaoCancelarNovoJogo.hidden = jogo === null;
+    botaoCancelarNovoJogo.hidden = app.jogo === null;
     // Se há uma partida salva de outra visita, pergunta se quer continuar.
     mostrarAvisoPartidaSalva();
 }
 
 // Esconde a tela "Novo jogo" e mostra a partida atual.
-function mostrarPartida() {
+export function mostrarPartida() {
     telaNovoJogo.hidden = true;
     areaJogo.hidden = false;
     ajustarTamanho();
@@ -730,15 +819,19 @@ function mostrarPartida() {
 
 // Clique num dos botões de tamanho: antes de começar, os jogadores
 // escolhem nome e personagem (js/jogadores.js).
-function aoEscolherTamanho(evento) {
-    escolherJogadores(Number(evento.currentTarget.dataset.tamanho));
+/** @param {Event} evento */
+export function aoEscolherTamanho(evento) {
+    if (evento.currentTarget instanceof HTMLElement) {
+        escolherJogadores(Number(evento.currentTarget.dataset.tamanho));
+    }
 }
 
 // Começa uma partida nova entre dois jogadores (com o som de início, de
 // js/sons.js). Chamado pela tela de escolha dos jogadores.
-function comecarPartida(tamanho) {
-    jogo = criarJogo(tamanho);
-    partidaDoMestre = null; // partida entre dois jogadores
+/** @param {number} tamanho */
+export function comecarPartida(tamanho) {
+    app.jogo = criarJogo(tamanho);
+    app.partidaDoMestre = null; // partida entre dois jogadores
     mostrarMensagem("");
     mostrarPartida();
     tocarSom("inicio");
@@ -747,7 +840,7 @@ function comecarPartida(tamanho) {
 // Espaço que sobra para o tabuleiro na janela, em pixels da página.
 // Mede de verdade o que os textos e botões ocupam (a página inteira
 // menos o próprio tabuleiro), em vez de reservar um espaço fixo.
-function ladoDisponivel() {
+export function ladoDisponivel() {
     const alturaPagina = document.body.getBoundingClientRect().height;
     const alturaTabuleiro = canvas.getBoundingClientRect().height;
     const resto = alturaPagina - alturaTabuleiro;
@@ -769,16 +862,16 @@ function ladoDisponivel() {
 // com escala de 125% ou 150% e no celular. Para não desperdiçar espaço
 // com esse arredondamento, testa vários tamanhos de casa e fica com o
 // que deixa o tabuleiro maior.
-function ajustarTamanho() {
+export function ajustarTamanho() {
     // Quantos pixels físicos cabem em 1 pixel da página (2 ou mais em
     // celulares, 1,25 em muitos notebooks).
     const escalaTela = window.devicePixelRatio || 1;
     const disponivel = Math.floor(ladoDisponivel() * escalaTela);
 
-    const [casaMenor, casaMaior] = casasPossiveis(jogo.tamanho);
+    const [casaMenor, casaMaior] = casasPossiveis(app.jogo.tamanho);
     let melhorLado = 0;
     for (let casa = casaMenor; casa <= casaMaior; casa++) {
-        const ladoArte = 2 * MOLDURA + casa * (jogo.tamanho + 1);
+        const ladoArte = 2 * MOLDURA + casa * (app.jogo.tamanho + 1);
         const ampliacao = Math.max(1, Math.floor(disponivel / ladoArte));
         // Com o mesmo tamanho final, prefere a casa maior (mais detalhe).
         if (ladoArte * ampliacao >= melhorLado) {
@@ -789,10 +882,10 @@ function ajustarTamanho() {
         }
     }
     // Tabuleiro de outro tamanho: o ponto sob o mouse não vale mais.
-    if (TAMANHO_DESENHADO !== jogo.tamanho) {
+    if (TAMANHO_DESENHADO !== app.jogo.tamanho) {
         pontoMouse = null;
     }
-    TAMANHO_DESENHADO = jogo.tamanho;
+    TAMANHO_DESENHADO = app.jogo.tamanho;
 
     // Mudar o tamanho de um canvas apaga o desenho dele: só muda quando
     // o tamanho for outro de verdade.
@@ -812,7 +905,7 @@ function ajustarTamanho() {
 // Se os textos mudaram de tamanho (por exemplo, a explicação da
 // contagem aparece) e a página passou da altura da janela, ou se
 // sobrou espaço, ajusta o tabuleiro de novo.
-function reencaixarTabuleiro() {
+export function reencaixarTabuleiro() {
     const ladoAntes = canvas.width;
     const casaAntes = CASA;
     ajustarTamanho();
@@ -820,5 +913,3 @@ function reencaixarTabuleiro() {
         desenhar();
     }
 }
-
-window.addEventListener("load", iniciar);

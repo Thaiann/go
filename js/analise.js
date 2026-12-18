@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // analise.js - O que o Mestre consegue PROVAR numa posição.
 // Só lógica, sem desenho: a dica para o jogador da vez (dicaPara) e os
@@ -5,8 +6,37 @@
 // O Mestre não "adivinha" a melhor jogada (isso pediria uma IA de rede
 // neural). Ele só afirma o que as regras mostram com certeza: grupos em
 // atari, capturas possíveis, capturas perdidas, auto-atari e ko.
-// Precisa de regras.js carregado antes.
 // =====================================================================
+
+import { VAZIO, chaveDe, copiarTabuleiro, criarJogo, grupoDe, jogar, nomeDaCor, outraCor, pontosDeEstrela, vizinhos } from "./regras.js";
+
+/** @typedef {import("./regras.js").Cor} Cor */
+/** @typedef {import("./regras.js").Jogo} Jogo */
+/** @typedef {import("./regras.js").Lance} Lance */
+/** @typedef {import("./regras.js").Grupo} Grupo */
+/** @typedef {import("./regras.js").Posicao} Posicao */
+/** @typedef {import("./regras.js").Coordenada} Ponto Um ponto `[linha, coluna]`. */
+/** @typedef {import("./mestre.js").Fala} Fala */
+
+/**
+ * Retângulo do tabuleiro (as bordas entram).
+ * @typedef {{ linhaMin: number, linhaMax: number, colunaMin: number, colunaMax: number }} Regiao
+ */
+
+/**
+ * Um comentário do Mestre sobre um lance; `ponto` é marcado no tabuleiro.
+ * @typedef {Fala & { ponto?: Ponto }} Comentario
+ */
+
+/**
+ * A dica para o jogador da vez.
+ * @typedef {object} Dica
+ * @property {"capturar" | "salvar" | "atari" | "canto" | "nada"} tipo
+ * @property {Ponto | null} ponto O ponto recomendado (null no "nada").
+ * @property {Regiao | null} regiao A região mostrada no 1º clique.
+ * @property {Fala | null} falaRegiao Fala do 1º clique (só a região).
+ * @property {Fala} falaPonto Fala do 2º clique (o ponto, com o porquê).
+ */
 
 // ---------------------------------------------------------------------
 // 1. Ajudantes: grupos, simulação de lances e regiões
@@ -14,8 +44,15 @@
 
 // Lista todos os grupos de uma cor, sem repetir:
 // [{ pedras: [[l, c], ...], liberdades: [[l, c], ...] }, ...].
-function gruposDaCor(jogo, cor) {
+/**
+ * @param {Posicao} jogo
+ * @param {Cor} cor
+ * @returns {Grupo[]}
+ */
+export function gruposDaCor(jogo, cor) {
+    /** @type {Set<string>} */
     const vistos = new Set();
+    /** @type {Grupo[]} */
     const grupos = [];
     jogo.tabuleiro.forEach((linhaDoTabuleiro, linha) => {
         linhaDoTabuleiro.forEach((valor, coluna) => {
@@ -32,13 +69,24 @@ function gruposDaCor(jogo, cor) {
     return grupos;
 }
 
-// Grupos da cor que estão em atari (com uma liberdade só).
-const gruposEmAtari = (jogo, cor) => gruposDaCor(jogo, cor).filter(grupo => grupo.liberdades.length === 1);
+/**
+ * Grupos da cor que estão em atari (com uma liberdade só).
+ * @param {Posicao} jogo
+ * @param {Cor} cor
+ */
+export const gruposEmAtari = (jogo, cor) => gruposDaCor(jogo, cor).filter(grupo => grupo.liberdades.length === 1);
 
 // Testa o lance da cor em (linha, coluna) numa cópia leve do jogo
 // (sem histórico), com as regras de verdade (suicídio e ko incluídos).
 // Devolve { jogo, capturadas } se o lance é permitido, ou null se não é.
-function simularLance(jogo, cor, linha, coluna) {
+/**
+ * @param {Pick<Jogo, "tamanho" | "tabuleiro" | "posicaoAnterior">} jogo
+ * @param {Cor} cor
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {{ jogo: Jogo, capturadas: number } | null}
+ */
+export function simularLance(jogo, cor, linha, coluna) {
     const copia = {
         ...criarJogo(jogo.tamanho),
         tabuleiro: copiarTabuleiro(jogo.tabuleiro),
@@ -52,16 +100,34 @@ function simularLance(jogo, cor, linha, coluna) {
 
 // Liberdades do grupo que contém a pedra (linha, coluna); 0 se o ponto
 // estiver vazio (por exemplo, o grupo foi capturado).
-const liberdadesEm = (jogo, linha, coluna) =>
+/**
+ * @param {Posicao} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ * @returns {number}
+ */
+export const liberdadesEm = (jogo, linha, coluna) =>
     jogo.tabuleiro[linha][coluna] === VAZIO ? 0 : grupoDe(jogo, linha, coluna).liberdades.length;
 
 // Retângulo { linhaMin, linhaMax, colunaMin, colunaMax } que cobre todos
 // os pontos, com uma "folga" de casas em volta e pelo menos "minimo"
 // casas de lado (assim a região não entrega o ponto exato da dica).
 // Nunca passa da borda do tabuleiro.
-function regiaoEmVolta(tamanho, pontos, folga = 1, minimo = 4) {
+/**
+ * @param {number} tamanho
+ * @param {Ponto[]} pontos
+ * @param {number} [folga]
+ * @param {number} [minimo]
+ * @returns {Regiao}
+ */
+export function regiaoEmVolta(tamanho, pontos, folga = 1, minimo = 4) {
     const linhas = pontos.map(([l]) => l);
     const colunas = pontos.map(([, c]) => c);
+    /**
+     * @param {number} menor
+     * @param {number} maior
+     * @returns {[number, number]}
+     */
     const ajustar = (menor, maior) => {
         let inicio = Math.max(0, menor - folga);
         let fim = Math.min(tamanho - 1, maior + folga);
@@ -81,8 +147,8 @@ function regiaoEmVolta(tamanho, pontos, folga = 1, minimo = 4) {
     return { linhaMin, linhaMax, colunaMin, colunaMax };
 }
 
-// "1 pedra", "3 pedras".
-const pedrasEmTexto = quantas => `${quantas} ${quantas === 1 ? "pedra" : "pedras"}`;
+/** "1 pedra", "3 pedras". @param {number} quantas */
+export const pedrasEmTexto = quantas => `${quantas} ${quantas === 1 ? "pedra" : "pedras"}`;
 
 // ---------------------------------------------------------------------
 // 2. Os lances que dá para provar
@@ -91,14 +157,18 @@ const pedrasEmTexto = quantas => `${quantas} ${quantas === 1 ? "pedra" : "pedras
 // Capturas que a cor pode fazer agora: para cada grupo adversário em
 // atari, o ponto da última liberdade, se o lance ali é permitido.
 // Devolve [{ ponto, capturadas, grupo }], da maior captura para a menor.
-function capturasPossiveis(jogo, cor) {
+/**
+ * @param {Jogo} jogo
+ * @param {Cor} cor
+ * @returns {{ ponto: Ponto, capturadas: number, grupo: Grupo }[]}
+ */
+export function capturasPossiveis(jogo, cor) {
     return gruposEmAtari(jogo, outraCor(cor))
-        .map(grupo => {
+        .flatMap(grupo => {
             const [linha, coluna] = grupo.liberdades[0];
             const lance = simularLance(jogo, cor, linha, coluna);
-            return lance && { ponto: [linha, coluna], capturadas: lance.capturadas, grupo };
+            return lance ? [{ ponto: /** @type {Ponto} */ ([linha, coluna]), capturadas: lance.capturadas, grupo }] : [];
         })
-        .filter(Boolean)
         .sort((a, b) => b.capturadas - a.capturadas);
 }
 
@@ -107,7 +177,13 @@ function capturasPossiveis(jogo, cor) {
 // atari). Só valem lances que deixam o grupo com 2 ou mais liberdades.
 // Devolve [{ ponto, liberdades, capturadas }], do melhor para o pior
 // (mais liberdades primeiro; no empate, o que captura).
-function salvamentosPossiveis(jogo, cor, grupo) {
+/**
+ * @param {Jogo} jogo
+ * @param {Cor} cor
+ * @param {Grupo} grupo
+ * @returns {{ ponto: Ponto, liberdades: number, capturadas: number }[]}
+ */
+export function salvamentosPossiveis(jogo, cor, grupo) {
     const [pedraL, pedraC] = grupo.pedras[0];
     const doGrupo = new Set(grupo.pedras.map(([l, c]) => chaveDe(l, c)));
 
@@ -123,19 +199,24 @@ function salvamentosPossiveis(jogo, cor, grupo) {
     }
 
     return [...candidatos.values()]
-        .map(([linha, coluna]) => {
+        .flatMap(([linha, coluna]) => {
             const lance = simularLance(jogo, cor, linha, coluna);
-            return lance && { ponto: [linha, coluna], liberdades: liberdadesEm(lance.jogo, pedraL, pedraC), capturadas: lance.capturadas };
+            return lance ? [{ ponto: /** @type {Ponto} */ ([linha, coluna]), liberdades: liberdadesEm(lance.jogo, pedraL, pedraC), capturadas: lance.capturadas }] : [];
         })
-        .filter(opcao => opcao && opcao.liberdades >= 2)
+        .filter(opcao => opcao.liberdades >= 2)
         .sort((a, b) => b.liberdades - a.liberdades || b.capturadas - a.capturadas);
 }
 
 // Ataris que a cor pode dar: lances que deixam um grupo adversário (que
 // hoje tem 2 liberdades) com uma só, sem deixar a pedra nova em atari.
 // Devolve [{ ponto, grupo }], do maior grupo para o menor.
-function atarisPossiveis(jogo, cor) {
+/**
+ * @param {Jogo} jogo
+ * @param {Cor} cor
+ */
+export function atarisPossiveis(jogo, cor) {
     const adversario = outraCor(cor);
+    /** @type {{ ponto: Ponto, grupo: Grupo }[]} */
     const opcoes = [];
     for (const grupo of gruposDaCor(jogo, adversario)) {
         if (grupo.liberdades.length !== 2) {
@@ -154,7 +235,11 @@ function atarisPossiveis(jogo, cor) {
 
 // Pontos de estrela dos cantos com o canto ainda todo vazio (todas as
 // casas até 2 de distância da estrela). Conselho clássico de abertura.
-function cantosVazios(jogo) {
+/**
+ * @param {Posicao} jogo
+ * @returns {Ponto[]}
+ */
+export function cantosVazios(jogo) {
     const meio = (jogo.tamanho - 1) / 2;
     return pontosDeEstrela(jogo.tamanho)
         // Só as estrelas de canto (as da linha ou coluna do meio são do
@@ -172,9 +257,15 @@ function cantosVazios(jogo) {
         });
 }
 
-// Região do canto de um ponto de estrela: da borda até 2 casas depois dele.
-function regiaoDoCanto(tamanho, [linha, coluna]) {
+/**
+ * Região do canto de um ponto de estrela: da borda até 2 casas depois dele.
+ * @param {number} tamanho
+ * @param {Ponto} ponto
+ * @returns {Regiao}
+ */
+export function regiaoDoCanto(tamanho, [linha, coluna]) {
     const ultima = tamanho - 1;
+    /** @param {number} indice @returns {[number, number]} */
     const lado = (indice) => indice < tamanho / 2 ? [0, indice + 2] : [indice - 2, ultima];
     const [linhaMin, linhaMax] = lado(linha);
     const [colunaMin, colunaMax] = lado(coluna);
@@ -197,7 +288,11 @@ function regiaoDoCanto(tamanho, [linha, coluna]) {
 // Prioridade: o que vale mais pedras entre capturar e salvar (no empate,
 // capturar, que muitas vezes também salva); depois dar atari; depois,
 // com algum canto vazio, o conselho de abertura.
-function dicaPara(jogo) {
+/**
+ * @param {Jogo} jogo
+ * @returns {Dica | null} null quando a partida já acabou.
+ */
+export function dicaPara(jogo) {
     if (jogo.fim) {
         return null;
     }
@@ -206,8 +301,10 @@ function dicaPara(jogo) {
 
     const captura = capturasPossiveis(jogo, cor)[0];
     const salvamento = gruposEmAtari(jogo, cor)
-        .map(grupo => ({ grupo, opcao: salvamentosPossiveis(jogo, cor, grupo)[0] }))
-        .filter(({ opcao }) => opcao)
+        .flatMap(grupo => {
+            const opcao = salvamentosPossiveis(jogo, cor, grupo).at(0);
+            return opcao ? [{ grupo, opcao }] : [];
+        })
         .sort((a, b) => b.grupo.pedras.length - a.grupo.pedras.length)[0];
 
     if (captura && (!salvamento || captura.capturadas >= salvamento.grupo.pedras.length)) {
@@ -276,11 +373,18 @@ function dicaPara(jogo) {
 // Devolve no máximo 2 comentários, do mais importante para o menos:
 // [{ texto, pose, expressao, ponto? }] ("ponto" é marcado no tabuleiro).
 // Lista vazia = nada que valha comentar.
-function comentarLance(antes, depois, lance) {
+/**
+ * @param {Jogo} antes
+ * @param {Jogo} depois
+ * @param {Lance} lance
+ * @returns {Comentario[]}
+ */
+export function comentarLance(antes, depois, lance) {
     const { cor } = lance;
     const nome = nomeDaCor(cor);
     const adversario = outraCor(cor);
     const nomeAdversario = nomeDaCor(adversario);
+    /** @type {Comentario[]} */
     const comentarios = [];
 
     if (lance.passe) {
@@ -306,7 +410,8 @@ function comentarLance(antes, depois, lance) {
     // Ko: capturou exatamente 1 pedra, a pedra nova está sozinha e com uma
     // liberdade só, e essa liberdade é onde estava a pedra capturada. O
     // adversário não pode retomar na hora.
-    const [liberdadeUnica] = liberdadesDaNova === 1 ? grupoDe(depois, linha, coluna).liberdades : [];
+    /** @type {Ponto | undefined} */
+    const liberdadeUnica = liberdadesDaNova === 1 ? grupoDe(depois, linha, coluna).liberdades[0] : undefined;
     const tomouKo = capturadas === 1 && tamanhoDaNova === 1 && liberdadeUnica !== undefined &&
         antes.tabuleiro[liberdadeUnica[0]][liberdadeUnica[1]] === adversario &&
         simularLance(depois, adversario, ...liberdadeUnica) === null;

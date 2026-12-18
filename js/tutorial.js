@@ -1,22 +1,83 @@
+// @ts-check
 // =====================================================================
 // tutorial.js - A LÓGICA das lições e do Mestre como adversário.
 // Não desenha nada: monta as posições das lições (dados em
 // js/licoes.js), confere se o jogador cumpriu cada objetivo com as
 // regras de verdade (js/regras.js) e escolhe os lances do Mestre na
 // partida contra ele. A tela fica em js/telalicoes.js.
-// Precisa de regras.js e analise.js carregados antes.
 // =====================================================================
+
+import { comentarLance, dicaPara, liberdadesEm, simularLance } from "./analise.js";
+import { LICOES } from "./licoes.js";
+/** @typedef {import("./regras.js").Cor} Cor */
+/** @typedef {import("./regras.js").Jogo} Jogo */
+/** @typedef {import("./regras.js").Lance} Lance */
+/** @typedef {import("./licoes.js").Exercicio} Exercicio */
+/** @typedef {import("./licoes.js").Passo} Passo */
+/** @typedef {import("./licoes.js").Meta} Meta */
+/** @typedef {import("./licoes.js").Fala} Fala */
+/** @typedef {import("./licoes.js").Ponto} Ponto */
+/** @typedef {import("./licoes.js").Licao} Licao */
+/** @typedef {import("./mestre.js").Fala} FalaCompleta */
+/** @typedef {import("./analise.js").Comentario} Comentario */
+
+/**
+ * O andamento de um exercício aberto.
+ * @typedef {object} EstadoDoExercicio
+ * @property {Exercicio} exercicio Os dados do exercício (licoes.js).
+ * @property {Jogo} jogo O tabuleiro do exercício.
+ * @property {Cor} cor A cor do jogador (o Mestre fica com a outra).
+ * @property {number} passo O passo que o jogador está fazendo.
+ * @property {boolean} concluido Todos os passos foram cumpridos.
+ */
+
+/**
+ * Uma ação do jogador na lição.
+ * @typedef {{ tipo: "ponto", linha: number, coluna: number }
+ *   | { tipo: "passe" }
+ *   | { tipo: "resposta", indice: number }} AcaoNaLicao
+ */
+
+/**
+ * O que acontece depois de uma ação na lição.
+ * @typedef {object} ResultadoDaAcao
+ * @property {boolean | null} certo true (cumpriu o passo), false (errou) ou null (nada a dizer).
+ * @property {Fala[]} falas O que o Mestre diz.
+ * @property {string} motivo O motivo das regras, quando a jogada foi recusada.
+ */
+
+/** @typedef {(fala?: Fala, motivo?: string) => ResultadoDaAcao} Errou */
+/** @typedef {(motivo?: string) => ResultadoDaAcao} Acertou */
+
+/** @typedef {"mestre" | "aprendiz"} NivelDoMestre */
+
+/**
+ * Uma resposta da pergunta do placar.
+ * @typedef {{ texto: string, certa: boolean, erro?: Fala }} OpcaoDoPlacar
+ */
+
+/**
+ * Uma área vazia: quantos pontos tem e quais cores encostam nela.
+ * @typedef {{ tamanho: number, cores: Set<Cor> }} AreaVazia
+ */
+
+import { BRANCO, KOMI, PRETO, VAZIO, calcularPontos, chaveDe, criarGrade, criarJogo, desfazer, formatarPontos, grupoDe, jogar, marcarGrupoMorto, nomeDaCor, outraCor, passar, vidaGarantida, vizinhos } from "./regras.js";
 
 // ---------------------------------------------------------------------
 // 1. Montar um exercício
 // ---------------------------------------------------------------------
 
 // "preto"/"branco" (como está nos dados) para a cor.
-const corDoTexto = texto => texto === "branco" ? BRANCO : PRETO;
+/** @type {(texto: string) => Cor} */
+export const corDoTexto = texto => texto === "branco" ? BRANCO : PRETO;
 
 // Monta o jogo do exercício: o desenho, a vez e os lances de antes
 // (feitos com as regras, para o ko ficar certo). Sempre 9x9.
-function montarExercicio({ desenho = [], vez = "preto", lancesAntes = [] }) {
+/**
+ * @param {Partial<Pick<Exercicio, "desenho" | "vez" | "lancesAntes">>} exercicio
+ * @returns {Jogo}
+ */
+export function montarExercicio({ desenho = [], vez = "preto", lancesAntes = [] }) {
     const jogo = criarJogo(9);
     desenho.forEach((texto, linha) => {
         [...texto].forEach((letra, coluna) => {
@@ -37,26 +98,36 @@ function montarExercicio({ desenho = [], vez = "preto", lancesAntes = [] }) {
 
 // Começa um exercício. O jogador fica com a cor da vez (depois dos
 // lances de antes); o Mestre, com a outra.
-function iniciarExercicio(exercicio) {
+/**
+ * @param {Exercicio} exercicio
+ * @returns {EstadoDoExercicio}
+ */
+export function iniciarExercicio(exercicio) {
     const jogo = montarExercicio(exercicio);
     return { exercicio, jogo, cor: jogo.vez, passo: 0, concluido: false };
 }
 
 // O passo que o jogador está fazendo agora (undefined se acabou).
-const passoAtual = estado => estado.exercicio.passos[estado.passo];
+/** @type {(estado: EstadoDoExercicio) => Passo | undefined} */
+export const passoAtual = estado => estado.exercicio.passos[estado.passo];
 
 // ---------------------------------------------------------------------
 // 2. Conferir as ações do jogador
 // ---------------------------------------------------------------------
 
 // Falas usadas quando o passo não tem uma fala própria.
-const FALA_ERRO_PADRAO = { texto: "Ainda não é isso. Leia o objetivo embaixo do tabuleiro e tente de novo.", expressao: "preocupado" };
-const FALA_NAO_PASSE = { texto: "Ainda não é hora de passar a vez: ainda há o que fazer no tabuleiro. Leia o objetivo.", expressao: "preocupado" };
-const FALA_HORA_DE_PASSAR = { texto: "Aqui não há mais nada a ganhar no tabuleiro. Clique em Passar a vez.", pose: "apontando" };
-const FALA_ESCOLHA = { texto: "Escolha uma das respostas embaixo do tabuleiro.", pose: "apontando" };
+/** @type {FalaCompleta} */
+export const FALA_ERRO_PADRAO = { texto: "Ainda não é isso. Leia o objetivo embaixo do tabuleiro e tente de novo.", expressao: "preocupado" };
+/** @type {FalaCompleta} */
+export const FALA_NAO_PASSE = { texto: "Ainda não é hora de passar a vez: ainda há o que fazer no tabuleiro. Leia o objetivo.", expressao: "preocupado" };
+/** @type {FalaCompleta} */
+export const FALA_HORA_DE_PASSAR = { texto: "Aqui não há mais nada a ganhar no tabuleiro. Clique em Passar a vez.", pose: "apontando" };
+/** @type {FalaCompleta} */
+export const FALA_ESCOLHA = { texto: "Escolha uma das respostas embaixo do tabuleiro.", pose: "apontando" };
 
 // Fala do Mestre para uma jogada que as regras recusaram.
-const falaDoMotivo = motivo => ({ texto: `Bù xíng, não pode. ${motivo}`, expressao: "preocupado" });
+/** @type {(motivo: string) => FalaCompleta} */
+export const falaDoMotivo = motivo => ({ texto: `Bù xíng, não pode. ${motivo}`, expressao: "preocupado" });
 
 // Faz uma ação do jogador na lição e diz se ele acertou.
 // "acao" é { tipo: "ponto", linha, coluna } (clique no tabuleiro),
@@ -66,14 +137,21 @@ const falaDoMotivo = motivo => ({ texto: `Bù xíng, não pode. ${motivo}`, expr
 //   falas: o que o Mestre diz;
 //   motivo: o motivo das regras, quando a jogada foi recusada.
 // Um lance errado é desfeito na hora: o tabuleiro volta a como estava.
-function agirNaLicao(estado, acao) {
-    if (estado.concluido) {
+/**
+ * @param {EstadoDoExercicio} estado
+ * @param {AcaoNaLicao} acao
+ * @returns {ResultadoDaAcao}
+ */
+export function agirNaLicao(estado, acao) {
+    const passo = passoAtual(estado);
+    if (estado.concluido || passo === undefined) {
         return { certo: null, falas: [], motivo: "" };
     }
-    const passo = passoAtual(estado);
     const { meta } = passo;
     const { jogo } = estado;
+    /** @type {Errou} */
     const errou = (fala = passo.erro ?? FALA_ERRO_PADRAO, motivo = "") => ({ certo: false, falas: [fala], motivo });
+    /** @type {Acertou} */
     const acertou = (motivo = "") => cumprirPasso(estado, motivo);
 
     if (acao.tipo === "passe") {
@@ -130,7 +208,16 @@ function agirNaLicao(estado, acao) {
 }
 
 // O lance já feito em (linha, coluna) cumpriu a meta?
-function cumpriuMeta(meta, jogo, cor, linha, coluna, capturadas) {
+/**
+ * @param {Meta} meta
+ * @param {Jogo} jogo
+ * @param {Cor} cor
+ * @param {number} linha
+ * @param {number} coluna
+ * @param {number} capturadas Pedras capturadas pelo lance.
+ * @returns {boolean}
+ */
+export function cumpriuMeta(meta, jogo, cor, linha, coluna, capturadas) {
     switch (meta.tipo) {
         case "jogar":
             return true;
@@ -148,13 +235,23 @@ function cumpriuMeta(meta, jogo, cor, linha, coluna, capturadas) {
 // Clique na contagem: marca (ou desmarca) o grupo. Acerta quando as
 // pedras marcadas são exatamente as da meta; marcar um grupo vivo é erro
 // (e a marcação é desfeita).
-function marcarNaLicao(estado, linha, coluna, errou, acertou) {
+/**
+ * @param {EstadoDoExercicio} estado
+ * @param {number} linha
+ * @param {number} coluna
+ * @param {Errou} errou
+ * @param {Acertou} acertou
+ * @returns {ResultadoDaAcao}
+ */
+export function marcarNaLicao(estado, linha, coluna, errou, acertou) {
     const { jogo } = estado;
     const motivo = marcarGrupoMorto(jogo, linha, coluna);
     if (motivo !== "") {
         return errou(falaDoMotivo(motivo), motivo);
     }
-    const alvo = new Set(estado.exercicio.passos[estado.passo].meta.pedras
+    const { meta } = estado.exercicio.passos[estado.passo];
+    const pedrasDaMeta = meta.tipo === "marcarMortos" ? meta.pedras : [];
+    const alvo = new Set(pedrasDaMeta
         .flatMap(([l, c]) => grupoDe(jogo, l, c).pedras.map(([pl, pc]) => chaveDe(pl, pc))));
     if (!alvo.has(chaveDe(linha, coluna))) {
         marcarGrupoMorto(jogo, linha, coluna); // desmarca o grupo errado
@@ -169,8 +266,14 @@ function marcarNaLicao(estado, linha, coluna, errou, acertou) {
 // O jogador cumpriu o passo: o Mestre elogia, responde (se o passo
 // manda) e o exercício segue para o próximo passo, que o Mestre explica
 // (as falas do próximo passo, se houver).
-function cumprirPasso(estado, motivo) {
-    const passo = passoAtual(estado);
+/**
+ * @param {EstadoDoExercicio} estado
+ * @param {string} motivo
+ * @returns {ResultadoDaAcao}
+ */
+export function cumprirPasso(estado, motivo) {
+    const passo = estado.exercicio.passos[estado.passo];
+    /** @type {Fala[]} */
     const falas = [...passo.acerto];
     if (passo.meta.tipo === "placar") {
         falas.push({ texto: explicacaoDoPlacar(estado.jogo), pose: "explicando" });
@@ -184,7 +287,11 @@ function cumprirPasso(estado, motivo) {
 
 // O lance do Mestre depois de um acerto: "passe" ou o primeiro ponto
 // permitido da lista.
-function responderNaLicao(jogo, resposta) {
+/**
+ * @param {Jogo} jogo
+ * @param {Passo["resposta"]} resposta
+ */
+export function responderNaLicao(jogo, resposta) {
     if (resposta === "passe") {
         passar(jogo);
     } else if (Array.isArray(resposta)) {
@@ -197,17 +304,23 @@ function responderNaLicao(jogo, resposta) {
 // ---------------------------------------------------------------------
 
 // "Preto vence por 1,5".
-const textoDeVitoria = (cor, diferenca) => `${nomeDaCor(cor)} vence por ${formatarPontos(diferenca)}`;
+/** @type {(cor: Cor, diferenca: number) => string} */
+export const textoDeVitoria = (cor, diferenca) => `${nomeDaCor(cor)} vence por ${formatarPontos(diferenca)}`;
 
 // As respostas para "quem venceu?", em ordem alfabética:
 // [{ texto, certa, erro }]. Uma é a certa (calcularPontos); as erradas
 // são o resultado esquecendo o komi e o outro jogador vencendo.
-function opcoesDoPlacar(jogo) {
+/**
+ * @param {Jogo} jogo
+ * @returns {OpcaoDoPlacar[]}
+ */
+export function opcoesDoPlacar(jogo) {
     const { total, vencedor, diferenca } = calcularPontos(jogo);
     const brancoSemKomi = total[BRANCO] - KOMI;
     const semKomi = total[PRETO] === brancoSemKomi
         ? "Empate"
         : textoDeVitoria(total[PRETO] > brancoSemKomi ? PRETO : BRANCO, Math.abs(total[PRETO] - brancoSemKomi));
+    /** @type {OpcaoDoPlacar[]} */
     const opcoes = [
         { texto: textoDeVitoria(vencedor, diferenca), certa: true },
         { texto: semKomi, certa: false, erro: { texto: `Quase! Não esqueça o komi: o Branco ganha ${formatarPontos(KOMI)} pontos por começar depois.`, expressao: "preocupado" } },
@@ -219,7 +332,11 @@ function opcoesDoPlacar(jogo) {
 }
 
 // A conta explicada: "Preto: 9 pedras + 36 de território = 45. ...".
-function explicacaoDoPlacar(jogo) {
+/**
+ * @param {Jogo} jogo
+ * @returns {string}
+ */
+export function explicacaoDoPlacar(jogo) {
     const { pedras, territorio, total, vencedor, diferenca } = calcularPontos(jogo);
     const f = formatarPontos;
     return `Preto: ${f(pedras[PRETO])} pedras + ${f(territorio[PRETO])} de território = ${f(total[PRETO])}. ` +
@@ -232,7 +349,8 @@ function explicacaoDoPlacar(jogo) {
 // ---------------------------------------------------------------------
 
 // Todas as lições estão na lista de feitas? (Libera a partida.)
-const todasAsLicoesFeitas = (feitas, licoes = LICOES) => licoes.every(({ id }) => feitas.includes(id));
+/** @type {(feitas: string[], licoes?: Licao[]) => boolean} */
+export const todasAsLicoesFeitas = (feitas, licoes = LICOES) => licoes.every(({ id }) => feitas.includes(id));
 
 // ---------------------------------------------------------------------
 // 5. O Mestre como adversário
@@ -248,22 +366,28 @@ const todasAsLicoesFeitas = (feitas, licoes = LICOES) => licoes.every(({ id }) =
 // Até quantos pontos uma área vazia cercada só por uma cor conta como
 // território dela (o Mestre não joga dentro). Áreas maiores ainda estão
 // abertas.
-const LIMITE_TERRITORIO = 15;
+export const LIMITE_TERRITORIO = 15;
 
 // Para cada ponto vazio, a área vazia (pontos vazios ligados) em que ele
 // está: grade de { tamanho, cores: Set das cores que encostam nela }.
-function areasVazias(jogo) {
-    const areas = criarGrade(jogo.tamanho, null);
+/**
+ * @param {Jogo} jogo
+ * @returns {(AreaVazia | null)[][]}
+ */
+export function areasVazias(jogo) {
+    const areas = criarGrade(jogo.tamanho, /** @type {AreaVazia | null} */ (null));
     jogo.tabuleiro.forEach((linhaDoTabuleiro, linha) => {
         linhaDoTabuleiro.forEach((valor, coluna) => {
             if (valor !== VAZIO || areas[linha][coluna] !== null) {
                 return;
             }
+            /** @type {AreaVazia} */
             const area = { tamanho: 0, cores: new Set() };
+            /** @type {Ponto[]} */
             const aVisitar = [[linha, coluna]];
             areas[linha][coluna] = area;
-            while (aVisitar.length > 0) {
-                const [l, c] = aVisitar.pop();
+            for (let proximo = aVisitar.pop(); proximo !== undefined; proximo = aVisitar.pop()) {
+                const [l, c] = proximo;
                 area.tamanho++;
                 for (const [vl, vc] of vizinhos(jogo, l, c)) {
                     const vizinho = jogo.tabuleiro[vl][vc];
@@ -281,10 +405,19 @@ function areasVazias(jogo) {
 }
 
 // O ponto está num território já fechado (de qualquer cor)?
-const ehTerritorio = area => area.cores.size === 1 && area.tamanho <= LIMITE_TERRITORIO;
+/** @type {(area: AreaVazia | null) => boolean} */
+export const ehTerritorio = area => area !== null && area.cores.size === 1 && area.tamanho <= LIMITE_TERRITORIO;
 
 // Nota de um lance comum (sem captura nem atari): quanto maior, melhor.
-function notaDoLance(jogo, cor, linha, coluna, depois) {
+/**
+ * @param {Jogo} jogo A posição antes do lance.
+ * @param {Cor} cor
+ * @param {number} linha
+ * @param {number} coluna
+ * @param {Jogo} depois A posição depois do lance.
+ * @returns {number}
+ */
+export function notaDoLance(jogo, cor, linha, coluna, depois) {
     const ultima = jogo.tamanho - 1;
     const distanciaDaBorda = Math.min(linha, coluna, ultima - linha, ultima - coluna);
     const adversario = outraCor(cor);
@@ -308,7 +441,13 @@ function notaDoLance(jogo, cor, linha, coluna, depois) {
 // Escolhe o lance do Mestre (a cor da vez). Devolve [linha, coluna], ou
 // null para passar. "sortear" devolve um número entre 0 e 1 (Math.random;
 // os testes passam um sorteio fixo).
-function escolherLanceDoMestre(jogo, nivel = "mestre", sortear = Math.random) {
+/**
+ * @param {Jogo} jogo
+ * @param {NivelDoMestre} [nivel]
+ * @param {() => number} [sortear]
+ * @returns {Ponto | null}
+ */
+export function escolherLanceDoMestre(jogo, nivel = "mestre", sortear = Math.random) {
     if (jogo.fim) {
         return null;
     }
@@ -327,6 +466,7 @@ function escolherLanceDoMestre(jogo, nivel = "mestre", sortear = Math.random) {
     // Senão, a jogada de maior nota fora dos territórios já fechados.
     const areas = areasVazias(jogo);
     const variacao = nivel === "mestre" ? 1.5 : 4;
+    /** @type {Ponto | null} */
     let melhor = null;
     let melhorNota = -Infinity;
     jogo.tabuleiro.forEach((linhaDoTabuleiro, linha) => {
@@ -351,7 +491,13 @@ function escolherLanceDoMestre(jogo, nivel = "mestre", sortear = Math.random) {
 
 // Os comentários do Mestre sobre o lance do jogador na partida contra
 // ele: só os que ajudam a aprender (perigos, capturas e ko), no máximo 1.
-function comentarioNaPartida(antes, depois, lance) {
+/**
+ * @param {Jogo} antes
+ * @param {Jogo} depois
+ * @param {Lance} lance
+ * @returns {Comentario | null}
+ */
+export function comentarioNaPartida(antes, depois, lance) {
     const [primeiro] = comentarLance(antes, depois, lance)
         .filter(({ texto }) => !texto.startsWith("Atari!") && !texto.startsWith("Boa defesa"));
     return primeiro ?? null;

@@ -10,7 +10,7 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 
 - Só HTML, CSS e JavaScript puro, sem frameworks, sem npm e sem etapa de build. 100% gratuito e sem nada de terceiros: nada de engines, bibliotecas, CDNs, fontes ou imagens externas; só o que o navegador oferece e o que for escrito aqui.
 - Módulos ES (`<script type="module">`, `import`/`export`). Cada página tem um import map com todos os módulos de `js/` e o `?v=` de cada um (o navegador do WAMP não recebe Cache-Control).
-- JSDoc completo e `// @ts-check` em todo arquivo .js; a checagem de tipos (`ferramentas/checar-tipos.js`, TypeScript que vem no VS Code) precisa passar sem erros.
+- JSDoc completo e `// @ts-check` em todo arquivo .js; a checagem de tipos (`powershell -File ferramentas/checar-tipos.ps1`, TypeScript que vem no VS Code) precisa passar sem erros.
 - Use o JavaScript e as APIs mais atuais, robustos e de melhor desempenho (ternário `?:`, `const`/`let`, arrow functions, desestruturação, `?.`, `async/await`, classes com campos privados, Workers, OffscreenCanvas etc.). Não simplifique pensando em quem está aprendendo a linguagem: o objetivo é aprender a usar o Claude Code. (Os textos e telas do jogo continuam pensados para iniciantes no Go.)
 - Prioridades: 60 fps sem travar a tela, acessibilidade (teclado, leitor de tela, contraste), respeitar "reduzir movimento", código robusto e testado.
 - Comentários em português explicando cada parte.
@@ -28,7 +28,7 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 ## Automações do Claude Code (`.claude/`)
 
 - Hook `PostToolUse` (`hooks/trocar-versao.ps1`): ao editar um arquivo de `js/` ou `css/`, troca o `?v=` dos 4 HTML e refaz o import map com todos os módulos de `js/`.
-- Hook `Stop` (`hooks/rodar-testes.ps1`): se há mudança não commitada em `js/`, `testes/` ou no `testes.html`, roda a checagem de tipos e o `testes.html` no Chrome headless pelo WAMP; se algo falhar, devolve os erros antes de encerrar a resposta. Com o WAMP desligado, só avisa.
+- Hook `Stop` (`hooks/rodar-testes.ps1`): se há mudança não commitada em `js/`, `testes/`, `ferramentas/` ou no `testes.html`, roda `ferramentas/checar-tipos.ps1` e `ferramentas/rodar-testes.ps1` (o `testes.html` no Chrome headless pelo WAMP); se algo falhar, devolve os erros antes de encerrar a resposta. Com o WAMP desligado, só avisa.
 - Skill `/fechar-etapa`: o ritual de fim de etapa (testes, plano, PROGRESSO, README, commit; push só quando permitido). Só o usuário chama.
 - Subagentes: `revisor-do-mestre` (textos, mandarim do Mestre, linguagem para iniciantes) e `auditor-de-regras` (lógica contra as regras chinesas e casos sem teste). Só leem; não editam.
 
@@ -60,7 +60,7 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 
 Roteiro aprovado em 2026-12-18. "(ok)" = a parte que muda a cara ou o jeito de jogar espera o ok do usuário.
 
-- [ ] 16. Base moderna: módulos ES com import map, estado compartilhado sem variáveis globais soltas, JSDoc + `@ts-check` em tudo com checagem de tipos automática, um relógio único de animação (requestAnimationFrame) no lugar dos `setInterval`, correção do bug do "Continuar jogando" (revisão e .sgf) e testes dos casos de borda que faltavam. A tela não muda.
+- [x] 16. Base moderna: módulos ES com import map, estado compartilhado sem variáveis globais soltas, JSDoc + `@ts-check` em tudo com checagem de tipos automática, um relógio único de animação (requestAnimationFrame) no lugar dos `setInterval`, correção do bug do "Continuar jogando" (revisão e .sgf) e testes dos casos de borda que faltavam. A tela não muda.
 - [ ] 17. Motor rápido de Go (`js/motor.js`): tabuleiro em array tipado, grupos incrementais, desfazer por pilha, hash Zobrist, superko posicional (regra chinesa oficial), conferido contra `js/regras.js` em milhares de partidas sorteadas.
 - [ ] 18. Adversário computador: Monte Carlo Tree Search com RAVE e heurísticas de Go em Web Workers paralelos, 5 níveis (ok: onde aparece, Mestre das lições usando o motor, sugestão de mortos na contagem).
 - [ ] 19. Revisão com árvore de variações, SGF completo (variações e comentários), biblioteca de partidas no IndexedDB e gráfico de quem está ganhando (ok: layout).

@@ -1,3 +1,4 @@
+// @ts-check
 // =====================================================================
 // fundo.js - Fundo das páginas: uma paisagem chinesa em pixel art, no
 // estilo das pinturas a tinta (montanhas na névoa), ao anoitecer para
@@ -22,6 +23,36 @@
 // Uma página sem fundo usa <body data-sem-fundo>.
 // =====================================================================
 
+import { contexto2d, pincel } from "./pixelart.js";
+import { aCada, depoisDe } from "./relogio.js";
+
+/** @typedef {import("./pixelart.js").Pintar} Pintar */
+/** @typedef {import("./relogio.js").Cancelar} Cancelar */
+/** @typedef {() => number} Sortear Devolve um número de 0 a 1. */
+/** @typedef {[x: number, y: number]} PontoXY */
+/** @typedef {(x: number, y: number, hex: string) => void} PintarPixel */
+
+/**
+ * Uma pétala caindo.
+ * @typedef {object} Petala
+ * @property {number} x
+ * @property {number} y
+ * @property {number} queda Pixels por segundo para baixo.
+ * @property {number} fase Onde está no balanço.
+ * @property {number} giro Velocidade do balanço.
+ * @property {number} cor Qual tom de vermelho (índice de COR_FUNDO.flores).
+ */
+
+/**
+ * Como é uma camada de montanhas (veja perfilDasMontanhas).
+ * @typedef {object} FormaDasMontanhas
+ * @property {number} base Linha do pé das montanhas.
+ * @property {number} altura Altura máxima dos picos.
+ * @property {number} picos Quantos picos.
+ * @property {number} [larguraDoPico] Largura de cada pico (fração da tela).
+ * @property {number} [aspereza]
+ */
+
 // ---------------------------------------------------------------------
 // 1. Lógica pura
 // ---------------------------------------------------------------------
@@ -29,7 +60,11 @@
 // Sorteio com semente (algoritmo mulberry32): a mesma semente dá sempre
 // a mesma sequência, então a paisagem é sempre a mesma, em qualquer
 // tamanho de janela. Devolve uma função que sorteia números de 0 a 1.
-function sorteador(semente) {
+/**
+ * @param {number} semente
+ * @returns {Sortear}
+ */
+export function sorteador(semente) {
     let estado = semente >>> 0;
     return () => {
         estado = (estado + 0x6d2b79f5) >>> 0;
@@ -43,7 +78,13 @@ function sorteador(semente) {
 // Ruído suave de uma dimensão ("deslocamento do ponto médio"): valores
 // entre -1 e 1, um por coluna. "aspereza" perto de 1 deixa mais
 // recortado; perto de 0, mais liso.
-function ruidoDaLinha(largura, sortear, aspereza = 0.55) {
+/**
+ * @param {number} largura
+ * @param {Sortear} sortear
+ * @param {number} [aspereza]
+ * @returns {number[]}
+ */
+export function ruidoDaLinha(largura, sortear, aspereza = 0.55) {
     let tamanho = 1;
     while (tamanho < largura) {
         tamanho *= 2;
@@ -66,7 +107,13 @@ function ruidoDaLinha(largura, sortear, aspereza = 0.55) {
 // pico é um "chapéu" estreito, somado a um ruído pequeno.
 //  base: linha do pé das montanhas; altura: altura máxima dos picos;
 //  picos: quantos; largura: largura de cada pico (fração da tela).
-function perfilDasMontanhas(largura, sortear, { base, altura, picos, larguraDoPico = 0.09, aspereza = 0.55 }) {
+/**
+ * @param {number} largura
+ * @param {Sortear} sortear
+ * @param {FormaDasMontanhas} forma
+ * @returns {number[]}
+ */
+export function perfilDasMontanhas(largura, sortear, { base, altura, picos, larguraDoPico = 0.09, aspereza = 0.55 }) {
     const listaDePicos = Array.from({ length: picos }, () => ({
         centro: (sortear() * 1.2 - 0.1) * largura,
         meiaLargura: Math.max(3, largura * larguraDoPico * (0.6 + sortear() * 0.8)),
@@ -91,7 +138,11 @@ function perfilDasMontanhas(largura, sortear, { base, altura, picos, larguraDoPi
 
 // Força do vento (de 0 a 1) num instante, em segundos: uma brisa que vai
 // e volta, com rajadas de vez em quando.
-function ventoNoTempo(segundos) {
+/**
+ * @param {number} segundos
+ * @returns {number}
+ */
+export function ventoNoTempo(segundos) {
     const brisa = 0.35 + 0.25 * Math.sin(segundos * 0.23);
     const rajada = Math.max(0, Math.sin(segundos * 0.071) * Math.sin(segundos * 0.39)) * 0.6;
     return Math.min(1, Math.max(0, brisa + rajada));
@@ -100,7 +151,14 @@ function ventoNoTempo(segundos) {
 // Uma pétala nova: posição, velocidade de queda, fase do balanço e cor.
 // "origens" é a lista de pontos de onde podem cair (as flores);
 // sem origem, cai do alto da tela.
-function novaPetala(sortear, largura, altura, origens = []) {
+/**
+ * @param {Sortear} sortear
+ * @param {number} largura
+ * @param {number} altura
+ * @param {PontoXY[]} [origens]
+ * @returns {Petala}
+ */
+export function novaPetala(sortear, largura, altura, origens = []) {
     const daFlor = origens.length > 0 && sortear() < 0.7;
     const origem = daFlor ? origens[Math.floor(sortear() * origens.length)] : null;
     return {
@@ -116,7 +174,15 @@ function novaPetala(sortear, largura, altura, origens = []) {
 // Move uma pétala por "dt" segundos com o vento dado (0 a 1): o vento
 // leva para a esquerda, e a pétala balança enquanto cai. Devolve false
 // quando ela já saiu da tela (para virar uma pétala nova).
-function moverPetala(petala, dt, vento, largura, altura) {
+/**
+ * @param {Petala} petala
+ * @param {number} dt
+ * @param {number} vento
+ * @param {number} largura
+ * @param {number} altura
+ * @returns {boolean}
+ */
+export function moverPetala(petala, dt, vento, largura, altura) {
     petala.fase += petala.giro * dt;
     petala.x += (-3 - vento * 20 + Math.sin(petala.fase) * 5) * dt;
     petala.y += (petala.queda + Math.cos(petala.fase * 0.8) * 2) * dt;
@@ -128,7 +194,7 @@ function moverPetala(petala, dt, vento, largura, altura) {
 // ---------------------------------------------------------------------
 
 // Cores da paisagem (tons da paleta do jogo, puxados para o azul da tinta).
-const COR_FUNDO = {
+export const COR_FUNDO = {
     ceu: ["#121a26", "#151f2d", "#192535", "#1d2b3d", "#223247", "#283a51"],
     halo: "#2c3e55",
     lua: "#ece4c8",
@@ -165,24 +231,33 @@ const COR_FUNDO = {
 
 // Matriz de Bayer 4x4: o pontilhado ordenado das artes de 8/16 bits,
 // usado para misturar duas cores sem borrar.
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(n => (n + 0.5) / 16);
-const limiarBayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(n => (n + 0.5) / 16);
+/** @type {(x: number, y: number) => number} */
+export const limiarBayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
 
 // Garça voando para a esquerda: asas para cima e para baixo. Cada letra
 // é uma cor (b branco, k preto, r crista vermelha). "corpo" é a linha do
 // corpo, para as duas poses ficarem na mesma altura.
-const GARCA = {
+/** @type {Readonly<Record<"cima" | "baixo", { corpo: number, linhas: string[] }>>} */
+export const GARCA = {
     cima: { corpo: 2, linhas: ["....k...k..", ".....b.b...", "rkkbbbbbkkk"] },
     baixo: { corpo: 0, linhas: ["rkkbbbbbkkk", ".....b.b...", "....k...k.."] }
 };
 
 // Desenho de pixels num buffer (ImageData), bem mais rápido que um
 // fillRect por pixel quando a paisagem inteira é desenhada.
-function criarBuffer(largura, altura) {
+/**
+ * @param {number} largura
+ * @param {number} altura
+ * @returns {{ imagem: ImageData, pintar: PintarPixel, bloco: (x: number, y: number, l: number, a: number, hex: string) => void }}
+ */
+export function criarBuffer(largura, altura) {
     const imagem = new ImageData(largura, altura);
     const pixels = new Uint32Array(imagem.data.buffer);
+    /** @type {Map<string, number>} */
     const cache = new Map();
     // "#rrggbb" → número no formato do buffer (ABGR em little-endian).
+    /** @param {string} hex */
     const numero = hex => {
         let n = cache.get(hex);
         if (n === undefined) {
@@ -192,12 +267,14 @@ function criarBuffer(largura, altura) {
         }
         return n;
     };
+    /** @type {PintarPixel} */
     const pintar = (x, y, hex) => {
         if (x >= 0 && y >= 0 && x < largura && y < altura) {
             pixels[y * largura + x] = numero(hex);
         }
     };
     // Retângulo cheio.
+    /** @type {(x: number, y: number, l: number, a: number, hex: string) => void} */
     const bloco = (x, y, l, a, hex) => {
         for (let j = y; j < y + a; j++) {
             for (let i = x; i < x + l; i++) {
@@ -209,7 +286,16 @@ function criarBuffer(largura, altura) {
 }
 
 // Linha grossa (pincel quadrado) entre dois pontos.
-function linhaGrossa(pintar, x0, y0, x1, y1, grossura, hex) {
+/**
+ * @param {PintarPixel} pintar
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} grossura
+ * @param {string} hex
+ */
+export function linhaGrossa(pintar, x0, y0, x1, y1, grossura, hex) {
     const passos = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     const metade = Math.floor(grossura / 2);
     for (let i = 0; i <= passos; i++) {
@@ -225,7 +311,12 @@ function linhaGrossa(pintar, x0, y0, x1, y1, grossura, hex) {
 
 // Desenha a parte parada da paisagem num buffer e devolve também os
 // pontos das flores (de onde caem as pétalas).
-function desenharPaisagem(largura, altura) {
+/**
+ * @param {number} largura
+ * @param {number} altura
+ * @returns {{ imagem: ImageData, flores: PontoXY[], lua: { x: number, y: number, r: number }, topoDoLago: number }}
+ */
+export function desenharPaisagem(largura, altura) {
     const { imagem, pintar, bloco } = criarBuffer(largura, altura);
     const sortear = sorteador(20261218);
     const W = largura;
@@ -347,7 +438,9 @@ function desenharPaisagem(largura, altura) {
     }
 
     // Galho de ameixeira entrando pela direita, com flores vermelhas.
+    /** @type {PontoXY[]} */
     const flores = [];
+    /** @type {(x: number, y: number, angulo: number, comprimento: number, grossura: number, nivel: number) => void} */
     const galho = (x, y, angulo, comprimento, grossura, nivel) => {
         const x1 = x + Math.cos(angulo) * comprimento;
         const y1 = y + Math.sin(angulo) * comprimento;
@@ -391,11 +484,18 @@ function desenharPaisagem(largura, altura) {
 
 // Faixa de névoa que se repete na horizontal (para andar sem emenda):
 // pontos claros onde a "densidade" passa do pontilhado.
-function desenharNevoa(largura, altura, alturaDaFaixa, sortear) {
+/**
+ * @param {number} largura
+ * @param {number} altura
+ * @param {number} alturaDaFaixa
+ * @param {Sortear} sortear
+ * @returns {HTMLCanvasElement}
+ */
+export function desenharNevoa(largura, altura, alturaDaFaixa, sortear) {
     const canvas = document.createElement("canvas");
     canvas.width = largura;
     canvas.height = alturaDaFaixa;
-    const ctx = canvas.getContext("2d");
+    const ctx = contexto2d(canvas);
     const fases = [sortear(), sortear(), sortear()].map(n => n * Math.PI * 2);
     for (let y = 0; y < alturaDaFaixa; y++) {
         // Mais densa no meio da faixa, sumindo em cima e embaixo.
@@ -415,7 +515,7 @@ function desenharNevoa(largura, altura, alturaDaFaixa, sortear) {
 }
 
 // O fundo inteiro: cria o canvas, desenha e anima.
-function iniciarFundo() {
+export function iniciarFundo() {
     if (document.body.hasAttribute("data-sem-fundo")) {
         return;
     }
@@ -423,11 +523,8 @@ function iniciarFundo() {
     canvas.id = "fundoPaisagem";
     canvas.setAttribute("aria-hidden", "true");
     document.body.prepend(canvas);
-    const ctx = canvas.getContext("2d");
+    const ctx = contexto2d(canvas);
     const semMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    // Estado da cena (refeito quando a janela muda de tamanho).
-    let cena = null;
 
     // Monta a cena no tamanho da janela: cada pixel de arte vale um
     // número inteiro de pixels FÍSICOS (como o tabuleiro e o Mestre).
@@ -445,7 +542,7 @@ function iniciarFundo() {
         const base = document.createElement("canvas");
         base.width = largura;
         base.height = altura;
-        base.getContext("2d").putImageData(imagem, 0, 0);
+        contexto2d(base).putImageData(imagem, 0, 0);
 
         const sortear = sorteador(77);
         const faixas = [
@@ -469,10 +566,19 @@ function iniciarFundo() {
             petala.y = sortear() * altura;
             return petala;
         });
-        cena = { largura, altura, base, flores, lua, topoDoLago, faixas, choroes, petalas, sortear, garcas: null, proximasGarcas: 8 };
+        return {
+            largura, altura, base, flores, lua, topoDoLago, faixas, choroes, petalas, sortear,
+            /** @type {{ inicio: number, y: number } | null} Garças voando agora. */
+            garcas: null,
+            proximasGarcas: 8
+        };
     };
 
+    // Estado da cena (refeito quando a janela muda de tamanho).
+    let cena = montar();
+
     // Desenha um quadro no instante "t" (segundos), com "dt" desde o último.
+    /** @type {(t: number, dt: number) => void} */
     const quadro = (t, dt) => {
         const { largura, altura, base, lua, topoDoLago, faixas, choroes, petalas, sortear, flores } = cena;
         const vento = ventoNoTempo(t);
@@ -497,8 +603,9 @@ function iniciarFundo() {
         if (cena.garcas === null && t > cena.proximasGarcas) {
             cena.garcas = { inicio: t, y: Math.round(altura * (0.22 + sortear() * 0.18)) };
         }
-        if (cena.garcas) {
-            const x = largura + 12 - (t - cena.garcas.inicio) * 9;
+        const { garcas } = cena;
+        if (garcas) {
+            const x = largura + 12 - (t - garcas.inicio) * 9;
             if (x < -30) {
                 cena.garcas = null;
                 cena.proximasGarcas = t + 25 + sortear() * 25;
@@ -508,8 +615,8 @@ function iniciarFundo() {
                     pose.linhas.forEach((linha, j) => {
                         [...linha].forEach((letra, i) => {
                             if (letra !== ".") {
-                                const cor = { b: COR_FUNDO.garca, k: COR_FUNDO.garcaPreta, r: COR_FUNDO.garcaCrista }[letra];
-                                pintar(Math.round(x + dx + i), cena.garcas.y + dy + j - pose.corpo, 1, 1, cor);
+                                const cor = letra === "r" ? COR_FUNDO.garcaCrista : letra === "k" ? COR_FUNDO.garcaPreta : COR_FUNDO.garca;
+                                pintar(Math.round(x + dx + i), garcas.y + dy + j - pose.corpo, 1, 1, cor);
                             }
                         });
                     });
@@ -547,37 +654,26 @@ function iniciarFundo() {
         });
     };
 
-    montar();
     quadro(0, 0);
     if (semMovimento) {
         window.addEventListener("resize", () => {
-            montar();
+            cena = montar();
             quadro(0, 0);
         });
         return;
     }
 
     // Animação a uns 24 quadros por segundo (pixel art não precisa de
-    // mais), parada quando a aba está escondida.
-    const INTERVALO = 1000 / 24;
-    let ultimo = performance.now();
+    // mais), no relógio único (relogio.js): parada com a aba escondida.
+    aCada(1000 / 24, (agora, dt) => quadro(agora / 1000, Math.min(0.1, dt)));
+    // Refaz a cena só quando a janela para de mudar de tamanho.
+    /** @type {Cancelar | null} */
     let espera = null;
-    const animar = agora => {
-        if (agora - ultimo >= INTERVALO) {
-            const dt = Math.min(0.1, (agora - ultimo) / 1000);
-            ultimo = agora;
-            quadro(agora / 1000, dt);
-        }
-        requestAnimationFrame(animar);
-    };
-    requestAnimationFrame(animar);
     window.addEventListener("resize", () => {
-        clearTimeout(espera);
-        espera = setTimeout(() => {
-            montar();
+        espera?.();
+        espera = depoisDe(120, () => {
+            cena = montar();
             quadro(performance.now() / 1000, 0);
-        }, 120);
+        });
     });
 }
-
-window.addEventListener("load", iniciarFundo);

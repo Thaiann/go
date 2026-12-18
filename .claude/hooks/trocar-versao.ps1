@@ -46,9 +46,18 @@ function Get-ProximasLetras([string] $letras) {
 $hoje = Get-Date -Format 'yyyyMMdd'
 $nova = if ($maior -and $maior.Data -eq $hoje) { $hoje + (Get-ProximasLetras $maior.Letras) } else { $hoje + 'a' }
 
+# Import map (módulos ES): uma entrada por arquivo de js/, já com a versão.
+# Assim um "import ... from './regras.js'" dentro de outro módulo também
+# busca a versão nova, e um módulo novo entra no mapa sozinho.
+$modulos = Get-ChildItem (Join-Path $projeto 'js') -Filter *.js -File | Sort-Object Name
+$entradas = ($modulos | ForEach-Object { "        `"./js/$($_.Name)`": `"./js/$($_.Name)?v=$nova`"" }) -join ",`n"
+$mapa = "<script type=`"importmap`">`n    {`n      `"imports`": {`n$entradas`n      }`n    }`n    </script>"
+$padraoDoMapa = '<script type="importmap">[\s\S]*?</script>'
+
 $trocadas = foreach ($pagina in $paginas) {
     $texto = [IO.File]::ReadAllText($pagina, $utf8)
     $novoTexto = [regex]::Replace($texto, $padrao, "?v=$nova")
+    $novoTexto = [regex]::Replace($novoTexto, $padraoDoMapa, $mapa.Replace('$', '$$'))
     if ($novoTexto -ne $texto) {
         [IO.File]::WriteAllText($pagina, $novoTexto, $utf8)
         Split-Path $pagina -Leaf
