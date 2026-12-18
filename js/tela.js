@@ -68,6 +68,10 @@ let pontoTocado = null;
 // um toque um pouco torto já cai no ponto vizinho.
 const CASA_MINIMA_PARA_O_DEDO = 30;
 
+// Pergunta "quer mesmo desistir?" aberta na página ({ jogo, cor, lances }),
+// ou null. Veja aoDesistir.
+let pedidoDeDesistencia = null;
+
 // Elementos da página que vamos usar (preenchidos em iniciar()).
 let canvas = null;
 let contexto = null;
@@ -417,6 +421,18 @@ function atualizarTextos() {
     // Botão "Dica" (js/dica.js): apaga a dica se a posição mudou.
     atualizarBotaoDica();
 
+    // Pergunta de desistir aberta: os botões da jogada dão lugar ao "Sim"
+    // e ao "Não". Um pedido que não vale mais (a partida mudou) é apagado.
+    const desistindo = desistenciaPendente();
+    if (!desistindo) {
+        pedidoDeDesistencia = null;
+    }
+    for (const id of ["botaoDesfazer", "botaoDica", "botaoPassar", "botaoDesistir"]) {
+        elemento(id).hidden = desistindo;
+    }
+    elemento("botaoConfirmarDesistir").hidden = !desistindo;
+    elemento("botaoCancelarDesistir").hidden = !desistindo;
+
     // Contra o Mestre, o botão "Novo jogo" vira "Voltar às lições" (lá dá
     // para jogar contra ele de novo, em qualquer nível).
     const nomeDoBotao = partidaDoMestre !== null ? "Voltar às lições" : "Novo jogo";
@@ -448,6 +464,10 @@ function atualizarTextos() {
     }
 
     textoVez.textContent = textoDaVezDe(nomes, jogo.vez);
+    if (desistindo) {
+        textoResultado.textContent = `${nomeDoJogador(nomes, jogo.vez)}, quer mesmo desistir? A partida acaba e ${quemJoga(nomes, outraCor(jogo.vez))} vence.`;
+        return;
+    }
     // Se todas as jogadas seriam suicídio (ou ko), avisa que o jeito é passar.
     textoResultado.textContent = temJogadaPermitida(jogo)
         ? ""
@@ -514,21 +534,46 @@ function aoPassar() {
     atualizarTudo();
 }
 
-// Botão "Desistir": quem desiste é o jogador da vez.
-// Pede confirmação para não desistir sem querer.
+// Botão "Desistir": quem desiste é o jogador da vez. Para não desistir
+// sem querer, a pergunta aparece na própria página, como na contagem:
+// os botões da jogada dão lugar a "Sim, desistir" e "Não, continuar
+// jogando". O pedido vale só para a mesma partida, a mesma vez e o mesmo
+// número de lances; se algo mudar (desfazer, novo jogo...), ele some.
 function aoDesistir() {
-    const cor = jogo.vez;
-    if (!window.confirm(`${nomeDoJogador(jogadoresDaPartida(), cor)}, quer mesmo desistir?`)) {
+    pedidoDeDesistencia = { jogo, cor: jogo.vez, lances: jogo.lances.length };
+    mostrarMensagem("");
+    atualizarTudo();
+}
+
+// O pedido de desistência ainda vale para a partida como ela está agora?
+function desistenciaPendente() {
+    const pedido = pedidoDeDesistencia;
+    return pedido !== null && pedido.jogo === jogo && pedido.cor === jogo.vez
+        && pedido.lances === jogo.lances.length && !jogo.fim;
+}
+
+// "Sim, desistir": encerra a partida dando a vitória ao outro.
+function aoConfirmarDesistencia() {
+    if (!desistenciaPendente()) {
         return;
     }
+    const { cor } = pedidoDeDesistencia;
+    pedidoDeDesistencia = null;
     mostrarMensagem(comSom(() => desistir(jogo, cor)));
+    atualizarTudo();
+}
+
+// "Não, continuar jogando": a partida segue como estava.
+function aoCancelarDesistencia() {
+    pedidoDeDesistencia = null;
     atualizarTudo();
 }
 
 // Trata o clique no tabuleiro: acha o cruzamento mais perto e tenta jogar.
 function aoClicar(evento) {
-    // Na revisão de lances o tabuleiro é só para olhar (veja revisao.js).
-    if (revisao !== null) {
+    // Na revisão de lances o tabuleiro é só para olhar (veja revisao.js),
+    // e enquanto a pergunta de desistir está aberta, ele espera a resposta.
+    if (revisao !== null || desistenciaPendente()) {
         return;
     }
 
@@ -613,6 +658,8 @@ function iniciar() {
     botaoPretoConcorda.addEventListener("click", () => aoConcordar(PRETO));
     botaoBrancoConcorda.addEventListener("click", () => aoConcordar(BRANCO));
     botaoContinuar.addEventListener("click", aoContinuar);
+    elemento("botaoConfirmarDesistir").addEventListener("click", aoConfirmarDesistencia);
+    elemento("botaoCancelarDesistir").addEventListener("click", aoCancelarDesistencia);
 
     canvas.addEventListener("pointerdown", evento => { tipoDoUltimoToque = evento.pointerType; });
     canvas.addEventListener("click", aoClicar);
