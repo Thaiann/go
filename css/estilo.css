@@ -1113,3 +1113,104 @@ body.comAbertura > :not(#telaAbertura, #fundoPaisagem, #botaoMusica, script) {
         max-width: none;
     }
 }
+
+/* ---------------------------------------------------------------------
+   Celular e telas estreitas (etapa 15). Tudo aqui só vale abaixo de
+   560px de largura; no computador nada muda.
+   --------------------------------------------------------------------- */
+
+/* Toque: sem a espera do "duplo toque para dar zoom" nos botões e no
+   tabuleiro, e sem o realce azul do Android ao tocar. */
+button,
+#tabuleiro {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 560px) {
+    body {
+        padding: 8px;
+    }
+
+    /* O título não fica embaixo do botão da música (canto direito) */
+    h1 {
+        font-size: 18px;
+        padding: 0 46px;
+    }
+
+    /* Mestre e balão: um embaixo do outro, com o balão da largura da
+       tela (sem rabicho: o Mestre logo em cima já mostra quem fala). */
+    .cenaMestre,
+    .falaMestre {
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .balao,
+    #balaoInicio,
+    .falaMestre .balao {
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        align-self: stretch;
+        margin: 0;
+    }
+
+    .balao::before {
+        display: none;
+    }
+
+    #balaoInicio .textoBalao {
+        min-height: 4.6em;
+    }
+
+    .textoBalao {
+        font-size: 22px;
+    }
+
+    /* Mestre do canto (dica e lições): embaixo da tela, por cima de
+       tudo, com o balão ao lado dele, sem cobrir o meio do tabuleiro. */
+    #mestreCanto {
+        top: auto;
+        bottom: 8px;
+        left: 6px;
+        right: 6px;
+        flex-direction: row;
+        align-items: flex-end;
+        gap: 10px;
+    }
+
+    #balaoCanto {
+        flex: 1;
+        width: auto;
+        align-self: auto;
+    }
+
+    #balaoCanto::before {
+        display: block;
+    }
+
+    /* Escolha de personagem: dois por linha */
+    .opcoesPersonagem {
+        display: grid;
+        grid-template-columns: repeat(2, 92px);
+        justify-content: center;
+    }
+
+    /* Cartões dos jogadores na partida: dividem a largura da tela */
+    #jogadoresPartida {
+        gap: 10px;
+    }
+
+    .cartaoJogador {
+        width: calc(50vw - 24px);
+    }
+
+    .nomeNoCartao {
+        font-size: 19px;
+    }
+
+    .cartaoJogador p {
+        overflow-wrap: break-word;
+    }
+}

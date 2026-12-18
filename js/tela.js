@@ -1,5 +1,5 @@
 // =====================================================================
-// tela.js - Desenho do tabuleiro e cliques do mouse.
+// tela.js - Desenho do tabuleiro, cliques do mouse e toques na tela.
 // Usa as funções de regras.js, pixelart.js e sons.js, que precisam ser carregados antes,
 // e as de salvar.js (salvar a partida) e revisao.js (revisão de lances),
 // carregados logo depois.
@@ -50,7 +50,16 @@ function casasPossiveis(tamanho) {
 let jogo = null;
 
 // Ponto do tabuleiro sob o mouse ({ linha, coluna }), ou null.
+// No toque, é o ponto tocado que espera confirmação (pedra fantasma).
 let pontoMouse = null;
+
+// Toque (celular e tablet). Nos tabuleiros 13x13 e 19x19 as casas ficam
+// pequenas para o dedo, então o 1º toque só mostra a pedra fantasma e o
+// 2º toque no MESMO ponto joga. No 9x9 o toque joga direto.
+// tipoDoUltimoToque guarda o pointerType do último pointerdown ("mouse",
+// "touch" ou "pen"), porque nem todo navegador o põe no evento click.
+let tipoDoUltimoToque = "mouse";
+let pontoTocado = null;
 
 // Elementos da página que vamos usar (preenchidos em iniciar()).
 let canvas = null;
@@ -283,6 +292,11 @@ function pontoDoEvento(evento) {
 
 // Mouse se mexendo sobre o tabuleiro: redesenha só se mudou de ponto.
 function aoMoverMouse(evento) {
+    // Só o mouse de verdade mostra a pedra fantasma ao passar por cima;
+    // no toque ela aparece pelo 1º toque (veja precisaConfirmarToque).
+    if (evento.pointerType !== "mouse") {
+        return;
+    }
     const novo = pontoDoEvento(evento);
     const mudou = novo === null || pontoMouse === null
         ? novo !== pontoMouse
@@ -294,7 +308,11 @@ function aoMoverMouse(evento) {
 }
 
 // Mouse saiu do tabuleiro: tira o destaque.
-function aoSairMouse() {
+function aoSairMouse(evento) {
+    // O dedo saindo da tela não apaga a pedra fantasma que espera o 2º toque.
+    if (evento.pointerType !== "mouse") {
+        return;
+    }
     if (pontoMouse !== null) {
         pontoMouse = null;
         desenhar();
@@ -338,6 +356,10 @@ function atualizarTudo() {
 // Atualiza os textos e os botões e, se os textos mudaram de altura,
 // encaixa o tabuleiro de novo no espaço que sobrou.
 function mostrarVez() {
+    // Qualquer mudança na partida cancela o toque que esperava confirmação.
+    if (pontoTocado !== null) {
+        pontoTocado = pontoMouse = null;
+    }
     atualizarTextos();
     reencaixarTabuleiro();
 }
@@ -512,6 +534,17 @@ function aoClicar(evento) {
     // Nas lições e na partida contra o Mestre, quem cuida do clique é
     // js/telalicoes.js.
     const { linha, coluna } = ponto;
+    if (precisaConfirmarToque(ponto)) {
+        pontoTocado = pontoMouse = ponto;
+        mostrarMensagem("Toque de novo no mesmo ponto para jogar.", "info");
+        desenhar();
+        return;
+    }
+    // Tocou para jogar: a pedra fantasma do toque some.
+    pontoTocado = null;
+    if (tipoDoUltimoToque !== "mouse") {
+        pontoMouse = null;
+    }
     if (licao !== null) {
         aoClicarNaLicao(linha, coluna);
         return;
@@ -528,6 +561,17 @@ function aoClicar(evento) {
         : jogar(jogo, linha, coluna));
     mostrarMensagem(motivo);
     atualizarTudo();
+}
+
+// No toque, num tabuleiro maior que 9x9, um ponto vazio só recebe a
+// pedra no 2º toque seguido nele (o 1º mostra a pedra fantasma).
+// Na contagem (marcar grupos mortos) e com o mouse, joga direto.
+function precisaConfirmarToque({ linha, coluna }) {
+    if (tipoDoUltimoToque === "mouse" || jogo.tamanho <= 9 || jogo.fim
+        || jogo.tabuleiro[linha][coluna] !== VAZIO) {
+        return false;
+    }
+    return pontoTocado?.linha !== linha || pontoTocado?.coluna !== coluna;
 }
 
 // Atalho para pegar um elemento da página pelo id.
@@ -557,9 +601,10 @@ function iniciar() {
     botaoBrancoConcorda.addEventListener("click", () => aoConcordar(BRANCO));
     botaoContinuar.addEventListener("click", aoContinuar);
 
+    canvas.addEventListener("pointerdown", evento => { tipoDoUltimoToque = evento.pointerType; });
     canvas.addEventListener("click", aoClicar);
-    canvas.addEventListener("mousemove", aoMoverMouse);
-    canvas.addEventListener("mouseleave", aoSairMouse);
+    canvas.addEventListener("pointermove", aoMoverMouse);
+    canvas.addEventListener("pointerleave", aoSairMouse);
 
     // Tela "Novo jogo".
     telaNovoJogo = elemento("telaNovoJogo");
@@ -646,7 +691,14 @@ function ladoDisponivel() {
     const alturaPagina = document.body.getBoundingClientRect().height;
     const alturaTabuleiro = canvas.getBoundingClientRect().height;
     const resto = alturaPagina - alturaTabuleiro;
-    const lado = Math.min(window.innerWidth - 32, window.innerHeight - resto - FOLGA);
+    let lado = Math.min(window.innerWidth - 32, window.innerHeight - resto - FOLGA);
+    // Celular em pé: a largura manda. O tabuleiro ocupa a tela de lado a
+    // lado (até onde a altura da janela deixar) e os botões ficam embaixo,
+    // rolando a página, em vez de o tabuleiro encolher para caber tudo.
+    if (window.innerWidth <= 560) {
+        const topo = canvas.getBoundingClientRect().top + window.scrollY;
+        lado = Math.max(lado, Math.min(window.innerWidth - 16, window.innerHeight - topo - FOLGA));
+    }
     // Fica entre o mínimo e o máximo.
     return Math.min(LADO_MAXIMO, Math.max(LADO_MINIMO, lado));
 }

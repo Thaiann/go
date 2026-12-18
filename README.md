@@ -23,6 +23,7 @@ Jogo de Go para duas pessoas no mesmo computador, direto no navegador. Segue as 
 - Sons curtos estilo 8 bits, gerados por código (sem arquivos de áudio): início da partida, pedra colocada, captura, jogada proibida, passe, fim de jogo e resultado. Botão "Efeitos" para desligar esses sons, e a escolha fica salva. Na revisão de lances, cada lance toca o seu som.
 - Música de fundo em todas as telas: uma flauta chinesa tocando frases calmas na escala pentatônica, com notas de cítara (guzheng) e eco, inventadas na hora por código (sem arquivos de áudio, as frases nunca se repetem). Um botão com o alto-falante no canto de cima à direita liga e desliga, e a escolha fica salva.
 - Tela de abertura com 围棋 (Go em chinês) em caligrafia de pincel num pergaminho que se desenrola, o título sobre a paisagem e "Clique ou toque para começar", como nos jogos antigos: esse clique libera o som no navegador, e a música começa junto.
+- Funciona no celular e no tablet: com o celular em pé, o tabuleiro ocupa a largura da tela, o Mestre fica em cima do balão de fala e os personagens aparecem dois por linha. Nos tabuleiros 13x13 e 19x19, o primeiro toque mostra a pedra fantasma e o segundo toque no mesmo ponto confirma a jogada, para o dedo não errar a casa.
 
 ## Como rodar
 
@@ -31,7 +32,7 @@ Não precisa instalar nada: é só HTML, CSS e JavaScript puro.
 1. Baixe ou clone este repositório.
 2. Abra o arquivo `index.html` no navegador (duplo clique).
 
-Também funciona servido por qualquer servidor local, por exemplo em `http://localhost/go/`.
+Também funciona servido por qualquer servidor local, por exemplo em `http://localhost/go/`, ou publicado como site estático (como no GitHub Pages), já que não tem nenhuma etapa de build.
 
 Os testes automáticos das regras ficam em `testes.html`: abra no navegador e veja todos em verde.
 
@@ -41,4 +42,4 @@ As fontes pixel [Press Start 2P](https://github.com/google/fonts/tree/main/ofl/p
 
 ## Em desenvolvimento
 
-Ainda vem por aí: ajustes para celular e toque, e as opções para compartilhar o jogo.
+Ainda vem por aí: a revisão final do projeto, com imagens das telas.
