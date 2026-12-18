@@ -66,7 +66,11 @@ Roteiro aprovado em 2026-12-18. "(ok)" = a parte que muda a cara ou o jeito de j
 - [ ] 19. Revisão com árvore de variações, SGF completo (variações e comentários), biblioteca de partidas no IndexedDB e gráfico de quem está ganhando (ok: layout).
 - [ ] 20. App instalável e offline (PWA): manifest, ícones desenhados por script próprio, Service Worker com cache versionado, aviso de nova versão (ok: botão Instalar).
 - [ ] 21. Animações: pedra caindo, capturas se desfazendo em pixels, View Transitions entre telas, brilho e partículas, tudo respeitando "reduzir movimento" (ok).
-- [ ] 22. Gráficos: fundo em WebGL2 com shaders num OffscreenCanvas em Worker, pedras e madeira com mais tons, fonte pixel própria gerada por script no lugar das 3 fontes de terceiros (ok).
+- [ ] 22. Gráficos (ok), no estilo 16 bits caprichado com luz e efeitos modernos (arte original, inspirada em jogos atuais de pixel art, sem copiar nenhum). Dividida em partes, cada uma testada e aprovada antes da próxima:
+  - [ ] 22a. Luz e efeitos: fundo em WebGL2 com shaders num OffscreenCanvas em Worker, luz da lua e das lanternas no cenário e no tabuleiro, brilho, reflexo no lago, profundidade na paisagem; 60 fps.
+  - [ ] 22b. Mestre redesenhado em 16 bits (cerca de 15 cores, 3 a 4 tons por parte, luz de um lado, contorno colorido, mais quadros de animação): primeiro uma amostra para aprovar, depois todas as poses e expressões.
+  - [ ] 22c. Os 4 personagens redesenhados no mesmo estilo.
+  - [ ] 22d. Pedras e madeira com mais tons e fonte pixel própria gerada por script no lugar das 3 fontes de terceiros.
 - [ ] 23. Som: variações dos efeitos, som estéreo pela coluna, temas de música por tela, música que reage à partida, volumes separados (ok).
 - [ ] 24. Celular: lupa ao tocar, modo paisagem, áreas seguras, vibração, tela acesa durante a partida (ok: lupa).
 - [ ] 25. Acessibilidade: jogar pelo teclado, leitor de tela anunciando os lances, contraste conferido, coordenadas na borda (ok: coordenadas).
