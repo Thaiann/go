@@ -67,6 +67,7 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 - **Regras no `CLAUDE.md`:** o arquivo [`CLAUDE.md`](CLAUDE.md) guarda o plano e as regras de trabalho que o Claude Code segue em toda sessão: só HTML, CSS e JavaScript puro, sem frameworks e sem build; lógica das regras separada do desenho na tela; toda regra nova com teste; comentários em português; e o jeito de falar do Mestre.
 - **Lógica testada, tela separada:** as regras do Go (`js/regras.js`), a análise da dica (`js/analise.js`), as lições (`js/tutorial.js`) e até partes do fundo, da música e dos personagens são funções puras com testes. O que desenha na tela fica em outros arquivos.
 - **Arte e som em código:** sprites em grades de letras, pinturas em canvas e sons montados com a Web Audio API, sem nenhum arquivo de imagem ou áudio.
+- **Automações do Claude Code:** a pasta [`.claude/`](.claude) tem hooks que trocam a versão dos arquivos (para o navegador não usar o cache antigo) e rodam os testes no Chrome headless antes de cada resposta terminar, uma skill `/fechar-etapa` com o ritual de fim de etapa e dois subagentes revisores: um para os textos e o jeito de falar do Mestre, outro para a lógica das regras.
 - **Conferido no navegador:** o Claude Code abria o jogo num navegador embutido para conferir cada tela, inclusive no tamanho de celular. Os prints deste README foram tirados por ele com o Chrome sem janela (headless).
 
 ## Estrutura
@@ -84,6 +85,7 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/mestre.js`, `js/personagens.js`, `js/jogadores.js` | Mestre e personagens |
 | `js/fundo.js`, `js/musica.js`, `js/sons.js`, `js/abertura.js` | Paisagem, música, efeitos sonoros e abertura |
 | `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Arquivos .sgf, salvamento e revisão de lances |
+| `.claude/` | Automações do Claude Code: hooks, a skill `/fechar-etapa` e os subagentes revisores |
 
 ## Fontes
 

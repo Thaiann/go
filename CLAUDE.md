@@ -19,7 +19,14 @@ O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 - Depois do commit de cada etapa, envie para o GitHub com `git push`. Não mude a visibilidade do repositório nem as configurações do GitHub Pages sem eu pedir.
 - A cada etapa com algo visível, atualize o README.md (vitrine pública do projeto).
 - Falas do Mestre (em todas as etapas, inclusive dicas, comentários e lições): ele é chinês, então de vez em quando solta palavras em mandarim, em pinyin com os acentos de tom, como parte natural da frase e SEM parênteses: primeiro o mandarim, depois o mesmo em português, como quem fala duas vezes. "Nǐ hǎo!" vai sozinho, sem tradução. Exemplos: "Eu sou o Mestre, o Shīfu", "Xiǎoxīn, cuidado", "Gōngxǐ huòshèng, Preto! Parabéns pela vitória!". Só um toque por fala, sem exagerar.
-- Ao mudar qualquer .js ou .css, troque o `?v=` de todos os `<script>` e `<link>` do index.html, regras.html, testes.html e mestre.html por um valor novo (data + letra, ex.: `20261217c`). Sem isso o navegador usa os arquivos antigos do cache.
+- Ao mudar qualquer .js ou .css, o `?v=` de todos os `<script>` e `<link>` do index.html, regras.html, testes.html e mestre.html precisa de um valor novo (data + letras, ex.: `20261217c`; depois do `z` vem `za`). Sem isso o navegador usa os arquivos antigos do cache. O hook `trocar-versao` faz isso sozinho; troque à mão só se o hook não rodou.
+
+## Automações do Claude Code (`.claude/`)
+
+- Hook `PostToolUse` (`hooks/trocar-versao.ps1`): ao editar um arquivo de `js/` ou `css/`, troca o `?v=` dos 4 HTML.
+- Hook `Stop` (`hooks/rodar-testes.ps1`): se há mudança não commitada em `js/` ou no `testes.html`, roda o `testes.html` no Chrome headless pelo WAMP e, se algum teste falhar, devolve as falhas antes de encerrar a resposta. Com o WAMP desligado, só avisa.
+- Skill `/fechar-etapa`: o ritual de fim de etapa (testes, plano, PROGRESSO, README, commit e push). Só o usuário chama.
+- Subagentes: `revisor-do-mestre` (textos, mandarim do Mestre, linguagem para iniciantes) e `auditor-de-regras` (lógica contra as regras chinesas e casos sem teste). Só leem; não editam.
 - Use o JavaScript mais atual, robusto e de melhor desempenho (ternário `?:`, `const`/`let`, arrow functions, desestruturação, `?.`, `async/await` etc.). Não simplifique pensando em quem está aprendendo a linguagem: o objetivo é aprender a usar o Claude Code. (Os textos e telas do jogo continuam pensados para iniciantes no Go.)
 
 ## Plano
