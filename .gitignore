@@ -17,3 +17,6 @@ PROGRESSO.md
 # Arquivos temporários
 *.tmp
 *.log
+
+# Prints da prova visual (skill verificar-site; só locais)
+prints/
