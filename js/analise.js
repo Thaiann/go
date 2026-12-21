@@ -8,7 +8,7 @@
 // atari, capturas possíveis, capturas perdidas, auto-atari e ko.
 // =====================================================================
 
-import { VAZIO, chaveDe, copiarTabuleiro, criarJogo, grupoDe, jogar, nomeDaCor, outraCor, pontosDeEstrela, vizinhos } from "./regras.js";
+import { VAZIO, chaveDe, copiarTabuleiro, criarJogo, grupoDe, jogar, nomeDaCor, outraCor, pontosDeEstrela, repetePosicao, vizinhos } from "./regras.js";
 
 /** @typedef {import("./regras.js").Cor} Cor */
 /** @typedef {import("./regras.js").Jogo} Jogo */
@@ -78,9 +78,10 @@ export const gruposEmAtari = (jogo, cor) => gruposDaCor(jogo, cor).filter(grupo 
 
 // Testa o lance da cor em (linha, coluna) numa cópia leve do jogo
 // (sem histórico), com as regras de verdade (suicídio e ko incluídos).
+// O superko olha o histórico do jogo de verdade, quando ele vem junto.
 // Devolve { jogo, capturadas } se o lance é permitido, ou null se não é.
 /**
- * @param {Pick<Jogo, "tamanho" | "tabuleiro" | "posicaoAnterior">} jogo
+ * @param {Pick<Jogo, "tamanho" | "tabuleiro" | "posicaoAnterior"> & Partial<Pick<Jogo, "historico">>} jogo
  * @param {Cor} cor
  * @param {number} linha
  * @param {number} coluna
@@ -93,7 +94,7 @@ export function simularLance(jogo, cor, linha, coluna) {
         vez: cor,
         posicaoAnterior: jogo.posicaoAnterior
     };
-    return jogar(copia, linha, coluna) === ""
+    return jogar(copia, linha, coluna) === "" && !repetePosicao(jogo, copia.tabuleiro)
         ? { jogo: copia, capturadas: copia.capturas[cor] }
         : null;
 }

@@ -23,7 +23,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 
 **As regras do Go, completas**
 - Tabuleiros 9x9, 13x13 e 19x19.
-- Capturas, suicídio proibido e ko aplicados automaticamente. Se o jogador da vez não tem nenhuma jogada permitida, o jogo avisa que ele deve passar.
+- Capturas, suicídio proibido e ko aplicados automaticamente, com o superko posicional da regra chinesa (nenhuma posição pode se repetir na partida, o que resolve até o ko triplo). Se o jogador da vez não tem nenhuma jogada permitida, o jogo avisa que ele deve passar.
 - Passar a vez, desistir (com a pergunta na própria página) e desfazer jogadas.
 - Fim com dois passes seguidos e contagem por área (regra chinesa) com komi de 7,5. Os grupos mortos são marcados por acordo entre os jogadores; se eles discordarem, a partida continua. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados como mortos: o jogo só bloqueia o que consegue provar.
 

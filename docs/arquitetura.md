@@ -11,9 +11,10 @@ Mapa dos arquivos do jogo (o índice fica no `CLAUDE.md`). Leia antes de procura
 ## Arquivos (desde a versão 1)
 
 - `index.html`: tela "Novo jogo" (Mestre de boas-vindas, tamanhos, partida salva, revisar .sgf, link das regras), área da partida, barra de revisão, painéis (resumo das regras, confirmação).
-- `js/regras.js`: só lógica (jogo, capturas, suicídio, ko, passes, desistência, desfazer/histórico, lista `lances`, `refazerLances`, Benson/`vidaGarantida`, contagem, acordo, `temJogadaPermitida`).
+- `js/regras.js`: só lógica (jogo, capturas, suicídio, ko e superko posicional, passes, desistência, desfazer/histórico, lista `lances`, `refazerLances`, Benson/`vidaGarantida`, contagem, acordo, `temJogadaPermitida`). `avaliarJogada` confere um lance sem mudar o jogo (`jogar` só aplica); `repetePosicao` compara com as posições do histórico.
+- `js/motor.js` (etapa 17): classe `Motor`, o motor rápido para o adversário computador (Worker/MCTS). Uint8Array com borda (`ponto(linha, coluna)`), grupos incrementais com pseudoliberdades, desfazer por rastro + pilha, hash Zobrist (`chave`), superko posicional; `jogar`, `passar`, `podeJogar`, `desfazer`, `liberdadesDe`, `ehOlhoDe`, `contarArea`, `carregar(tabuleiro, vez)`, `Motor.doJogo(jogo)`. Conferido contra regras.js nos testes.
 - `js/tela.js`: desenho no canvas e cliques; `mostrarVez()` é chamado a cada mudança e salva a partida.
-- `js/sgf.js`: gerar e ler SGF (linha principal, recusa handicap/outros tamanhos/lance proibido, avisa komi diferente).
+- `js/sgf.js`: gerar e ler SGF (linha principal, recusa handicap/outros tamanhos/lance proibido, avisa komi diferente; desde a etapa 17 refaz os lances como registro: suicídio e ko simples são recusados, repetição de posição (superko) não).
 - `js/salvar.js`: salvamento automático no localStorage (chave `jogoDeGo.partidaSalva`, versão 1), aviso de partida salva, exportar .sgf, escolher arquivo.
 - `js/revisao.js`: modo revisão (variável global `revisao`), "Jogar a partir daqui", caixa de confirmação dentro da página.
 - `js/diagramas.js` + `regras.html`: página de regras com 14 partes, 19 diagramas e 9 falas do Mestre (`<div class="falaMestre" data-pose data-expressao><p>…</p></div>`).
@@ -31,6 +32,6 @@ Mapa dos arquivos do jogo (o índice fica no `CLAUDE.md`). Leia antes de procura
 - `js/musica.js`: música de fundo por Web Audio. Pura e testada: `frequenciaDoGrau` (pentatônica yǔ lá-dó-ré-mi-sol, grau 0 = lá 440, 5 graus = 1 oitava), `criarFrase(sortear, inicio)` (4-8 notas, passos ≤ 2, fim longo num grau de repouso 0/3/5/8/10, `deslizar`/`enfeite`), `duracaoDaFrase`. Som: flauta numa voz só por frase (seno+triângulo+oitava, vibrato crescente, sopro de ruído), cítara (`tocarCitara`), eco por ConvolverNode gerado; `VOLUME_MUSICA` 0,1 (pico medido offline ~0,06). Agenda 1 frase por vez com setTimeout; para com a aba escondida (suspend). Começa no 1º gesto; botão `#botaoMusica` (SVG em pixels) criado pelo JS em toda página sem `data-sem-musica`; chave `jogoDeGo.musica`.
 - `js/abertura.js`: tela `#telaAbertura` no index (classe `comAbertura` no body esconde o resto), 1 vez por visita (sessionStorage `jogoDeGo.aberturaVista`); fecha com clique ou tecla, toca "inicio"; promessa `aberturaFechada` que boasvindas.js espera antes da conversa.
 - `mestre.html`: página de teste do sprite (conversa, 3 tamanhos animados, quadros parados, cores).
-- `testes.html` + `testes/testes.js`: 146 testes, todos verdes (`powershell -File ferramentas/rodar-testes.ps1`).
+- `testes.html` + `testes/testes.js` (+ `testes/testes-etapa-17.js`, os testes do testador da etapa 17, importados no fim): 172 testes, todos verdes (`powershell -File ferramentas/rodar-testes.ps1`). `testes.html?pesado` (`rodar-testes.ps1 -Pesado`, alguns minutos, no fechamento): 2.000 + 500 partidas do motor contra regras.js e a velocidade.
 - `css/estilo.css` + `css/fontes.css`: visual pixel art. `js/pixelart.js`: paleta `COR`, `pincel(ctx)`, pedras e madeira.
 - Ajudantes comuns: `chaveDe`, `criarGrade`, `fazerLance` (regras.js); `elemento(id, Tipo)` (dom.js), `mostrarMensagem(texto, classe)`, `atualizarTudo()` (tela.js).

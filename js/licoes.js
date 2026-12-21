@@ -339,7 +339,7 @@ export const LICOES = [
                 lancesAntes: [[4, 3]],
                 marcar: [4, 2],
                 falas: [
-                    { texto: "Agora é o contrário: eu, de Branco, acabei de capturar no ko. A regra: não pode repetir a posição de antes da última jogada do adversário.", pose: "explicando" }
+                    { texto: "Agora é o contrário: eu, de Branco, acabei de capturar no ko. A regra: não pode repetir a posição de antes da última jogada do adversário. No fim das contas, nenhuma posição pode se repetir na partida.", pose: "explicando" }
                 ],
                 passos: [
                     {

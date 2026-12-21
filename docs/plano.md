@@ -33,8 +33,9 @@ Roteiro aprovado em 2026-12-18; revisado em 2026-12-21 com as sugestões do juiz
 Em toda etapa: **Teto** = no máximo 3 tentativas para o mesmo erro; depois, parar e contar. **Tamanho** = trabalho / uso do plano (P/M/G). **Prova visual** (skill `verificar-site`, `docs/verificar-site.md`) em toda etapa, mesmo sem mudança na tela. Testes pesados (milhares de partidas, partidas entre níveis, medidas de velocidade) ficam numa página à parte (`testes.html?pesado`), rodada no fechamento da etapa; o `testes.html` normal leva só uma amostra pequena, para não estourar os 10 s do `rodar-testes.ps1` nem deixar o hook Stop lento.
 
 - [x] 16. Base moderna: módulos ES com import map, estado compartilhado sem variáveis globais soltas, JSDoc + `@ts-check` em tudo com checagem de tipos automática, um relógio único de animação (requestAnimationFrame) no lugar dos `setInterval`, correção do bug do "Continuar jogando" (revisão e .sgf) e testes dos casos de borda que faltavam. A tela não muda.
-- [ ] 17. Motor rápido de Go (`js/motor.js`): tabuleiro em array tipado, grupos incrementais, desfazer por pilha, hash Zobrist, superko posicional (regra chinesa oficial), conferido contra `js/regras.js` em milhares de partidas sorteadas. O superko entra também em `js/regras.js` (com teste), para a tela e o motor concordarem sobre o que é lance permitido; `regras.html` e o resumo rápido explicam a regra.
+- [x] 17. Motor rápido de Go (`js/motor.js`): tabuleiro em array tipado, grupos incrementais, desfazer por pilha, hash Zobrist, superko posicional (regra chinesa oficial), conferido contra `js/regras.js` em milhares de partidas sorteadas. O superko entra também em `js/regras.js` (com teste), para a tela e o motor concordarem sobre o que é lance permitido; `regras.html` e o resumo rápido explicam a regra.
   - Pronto quando: tipos OK; teste diferencial com 2.000 partidas sorteadas no 9x9 e 500 no 19x19, lance a lance contra `regras.js` (permitido, capturas, contagem), com 0 divergências; pelo menos 5 testes de superko (inclusive ko triplo); desfazer pela pilha volta ao hash Zobrist inicial em 100% das partidas; partidas aleatórias por segundo medidas no 9x9 (meta: pelo menos 20 vezes mais rápido que `regras.js`); `regras.html`, resumo e a regra do superko marcada aqui. · Tamanho M / M · Testador: entra.
+  - Entregue (2026-12-21): `js/motor.js` (classe Motor) e superko em `regras.js` (`avaliarJogada`); 0 divergências em 2.000 + 500 partidas, desfazer 100%, motor ~38 vezes mais rápido (≈4.300 partidas/s no 9x9); registros (revisão, .sgf) refeitos sem superko; `testes.html?pesado`.
 - [ ] 18. Adversário computador: Monte Carlo Tree Search com RAVE e heurísticas de Go, em três partes:
   - [ ] 18a. Busca e heurísticas puras, sem tela (padrões 3x3, atari, não tapar o próprio olho).
     - Pronto quando: cada heurística com testes de posição; a busca acha o lance certo em pelo menos 10 posições de teste (captura, salvar grupo, não tapar olho). · Tamanho M / M · Testador: entra.
@@ -87,7 +88,7 @@ Marcar [x] só quando a regra estiver pronta e com teste verde no `testes.html`.
 - [x] Captura (grupo sem liberdades sai do tabuleiro)
 - [x] Suicídio proibido (a menos que a jogada capture algo)
 - [x] Ko simples (não pode repetir a posição de antes da última jogada do adversário)
-- [ ] Superko posicional (nenhuma jogada pode recriar uma posição do tabuleiro que já existiu na partida; regra chinesa oficial, etapa 17)
+- [x] Superko posicional (nenhuma jogada pode recriar uma posição do tabuleiro que já existiu na partida; regra chinesa oficial, etapa 17)
 - [x] Passar e fim com dois passes seguidos
 - [x] Grupos mortos marcados no fim, por acordo dos dois jogadores; se discordarem, a partida continua. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados. Sem palpites automáticos: o jogo só bloqueia o que consegue provar.
 - [x] Contagem chinesa (área) com komi 7,5

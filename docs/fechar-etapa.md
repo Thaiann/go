@@ -2,7 +2,7 @@
 
 A skill `/fechar-etapa` é global (`~/.claude/skills/fechar-etapa/`) e lê este arquivo no passo 0. Aqui ficam só os passos que o Go acrescenta.
 
-- **Passo 1 (testes):** a convenção já roda `ferramentas/checar-tipos.ps1` ("Tipos OK") e `ferramentas/rodar-testes.ps1` ("N passaram, 0 falharam"). Para ver a página, abra http://localhost/go/testes.html, nunca como `file:///`.
+- **Passo 1 (testes):** a convenção já roda `ferramentas/checar-tipos.ps1` ("Tipos OK") e `ferramentas/rodar-testes.ps1` ("N passaram, 0 falharam"). Para ver a página, abra http://localhost/go/testes.html, nunca como `file:///`. Etapa que mexe nas regras, no motor ou na IA roda também os testes pesados: `powershell -File ferramentas/rodar-testes.ps1 -Pesado` (alguns minutos; mostra a velocidade do motor).
 - **Passo 2 (tela):** o jogo fica em http://localhost/go/ (e as páginas regras.html e mestre.html). A prova visual é a skill global `verificar-site` (roteiro em `docs/verificar-site.md`, larguras 375 e 1280), em TODA etapa: etapa sem mudança na tela faz só o roteiro básico.
 - **Passo 5 (juiz):** se a etapa mexeu com textos, dicas ou falas do Mestre, chame também o `revisor-do-mestre`; se mexeu com a lógica das regras, o `auditor-de-regras` (`.claude/agents/`). O olhar de desempenho do juiz entra em mudanças no motor e na IA.
 - **Passo 7 (documentos), antes do commit:**

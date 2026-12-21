@@ -8,44 +8,45 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261218zh">
-    <link rel="stylesheet" href="css/estilo.css?v=20261218zh">
+    <link rel="stylesheet" href="css/fontes.css?v=20261221zi">
+    <link rel="stylesheet" href="css/estilo.css?v=20261221zi">
     <!-- Módulos ES: o import map dá a cada arquivo de js/ a versão atual
          (?v=), para o navegador não usar a cópia velha do cache. Ele é
          refeito sozinho pelo hook trocar-versao do Claude Code. -->
     <script type="importmap">
     {
       "imports": {
-        "./js/abertura.js": "./js/abertura.js?v=20261218zh",
-        "./js/analise.js": "./js/analise.js?v=20261218zh",
-        "./js/app.js": "./js/app.js?v=20261218zh",
-        "./js/boasvindas.js": "./js/boasvindas.js?v=20261218zh",
-        "./js/diagramas.js": "./js/diagramas.js?v=20261218zh",
-        "./js/dica.js": "./js/dica.js?v=20261218zh",
-        "./js/dom.js": "./js/dom.js?v=20261218zh",
-        "./js/fundo.js": "./js/fundo.js?v=20261218zh",
-        "./js/jogadores.js": "./js/jogadores.js?v=20261218zh",
-        "./js/licoes.js": "./js/licoes.js?v=20261218zh",
-        "./js/mestre.js": "./js/mestre.js?v=20261218zh",
-        "./js/musica.js": "./js/musica.js?v=20261218zh",
-        "./js/paginamestre.js": "./js/paginamestre.js?v=20261218zh",
-        "./js/paginaregras.js": "./js/paginaregras.js?v=20261218zh",
-        "./js/personagens.js": "./js/personagens.js?v=20261218zh",
-        "./js/pixelart.js": "./js/pixelart.js?v=20261218zh",
-        "./js/principal.js": "./js/principal.js?v=20261218zh",
-        "./js/regras.js": "./js/regras.js?v=20261218zh",
-        "./js/relogio.js": "./js/relogio.js?v=20261218zh",
-        "./js/revisao.js": "./js/revisao.js?v=20261218zh",
-        "./js/salvar.js": "./js/salvar.js?v=20261218zh",
-        "./js/sgf.js": "./js/sgf.js?v=20261218zh",
-        "./js/sons.js": "./js/sons.js?v=20261218zh",
-        "./js/tela.js": "./js/tela.js?v=20261218zh",
-        "./js/telalicoes.js": "./js/telalicoes.js?v=20261218zh",
-        "./js/tutorial.js": "./js/tutorial.js?v=20261218zh"
+        "./js/abertura.js": "./js/abertura.js?v=20261221zi",
+        "./js/analise.js": "./js/analise.js?v=20261221zi",
+        "./js/app.js": "./js/app.js?v=20261221zi",
+        "./js/boasvindas.js": "./js/boasvindas.js?v=20261221zi",
+        "./js/diagramas.js": "./js/diagramas.js?v=20261221zi",
+        "./js/dica.js": "./js/dica.js?v=20261221zi",
+        "./js/dom.js": "./js/dom.js?v=20261221zi",
+        "./js/fundo.js": "./js/fundo.js?v=20261221zi",
+        "./js/jogadores.js": "./js/jogadores.js?v=20261221zi",
+        "./js/licoes.js": "./js/licoes.js?v=20261221zi",
+        "./js/mestre.js": "./js/mestre.js?v=20261221zi",
+        "./js/motor.js": "./js/motor.js?v=20261221zi",
+        "./js/musica.js": "./js/musica.js?v=20261221zi",
+        "./js/paginamestre.js": "./js/paginamestre.js?v=20261221zi",
+        "./js/paginaregras.js": "./js/paginaregras.js?v=20261221zi",
+        "./js/personagens.js": "./js/personagens.js?v=20261221zi",
+        "./js/pixelart.js": "./js/pixelart.js?v=20261221zi",
+        "./js/principal.js": "./js/principal.js?v=20261221zi",
+        "./js/regras.js": "./js/regras.js?v=20261221zi",
+        "./js/relogio.js": "./js/relogio.js?v=20261221zi",
+        "./js/revisao.js": "./js/revisao.js?v=20261221zi",
+        "./js/salvar.js": "./js/salvar.js?v=20261221zi",
+        "./js/sgf.js": "./js/sgf.js?v=20261221zi",
+        "./js/sons.js": "./js/sons.js?v=20261221zi",
+        "./js/tela.js": "./js/tela.js?v=20261221zi",
+        "./js/telalicoes.js": "./js/telalicoes.js?v=20261221zi",
+        "./js/tutorial.js": "./js/tutorial.js?v=20261221zi"
       }
     }
     </script>
-    <script type="module" src="./js/paginaregras.js?v=20261218zh"></script>
+    <script type="module" src="./js/paginaregras.js?v=20261221zi"></script>
 </head>
 <body>
     <div class="paginaRegras">
@@ -89,7 +90,7 @@
             <li><a href="#liberdades">Liberdades são os vizinhos vazios (sem diagonal). Pedras ligadas formam um grupo.</a></li>
             <li><a href="#captura">Grupo sem liberdade é capturado.</a></li>
             <li><a href="#suicidio">Não pode se suicidar, a não ser que a jogada capture.</a></li>
-            <li><a href="#ko">Ko: não pode repetir a posição de antes da última jogada do adversário.</a></li>
+            <li><a href="#ko">Ko: nenhuma jogada pode repetir uma posição que já apareceu na partida.</a></li>
             <li><a href="#olhos">Dois olhos = vivo.</a></li>
             <li><a href="#fim">Dois passes seguidos acabam a partida.</a></li>
             <li><a href="#mortas">Pedras mortas são marcadas por acordo; se discordarem, continuem jogando.</a></li>
@@ -194,7 +195,7 @@
 
         <!-- ============================================================ -->
         <h2 id="ko">9. Ko: não pode repetir a posição</h2>
-        <p>Às vezes dá para capturar uma pedra e, logo em seguida, o adversário poderia recapturar do mesmo jeito, voltando o tabuleiro exatamente para como estava. Isso poderia se repetir para sempre. A regra do <strong>ko</strong> impede: <strong>não pode fazer uma jogada que deixe o tabuleiro igual ao de antes da última jogada do adversário.</strong></p>
+        <p>Às vezes dá para capturar uma pedra e, logo em seguida, o adversário poderia recapturar do mesmo jeito, voltando o tabuleiro exatamente para como estava. Isso poderia se repetir para sempre. A regra do <strong>ko</strong> impede, no caso mais comum: <strong>não pode fazer uma jogada que deixe o tabuleiro igual ao de antes da última jogada do adversário.</strong></p>
         <div class="falaMestre" data-pose="apontando" data-expressao="preocupado">
             <p>Capturou no ko? Nàixīn, paciência: o outro não pode devolver na hora, precisa jogar em outro lugar antes.</p>
         </div>
@@ -209,6 +210,8 @@
             </figure>
         </div>
         <p>O branco precisa <strong>jogar em outro lugar primeiro</strong>. Se o preto responder em outro lugar também, aí o branco pode recapturar. Por isso a disputa de ko vira uma troca de ameaças pelo tabuleiro. Se o preto preferir, pode usar a vez dele para <strong>fechar o ko</strong>, jogando no ponto vazio e encerrando a disputa.</p>
+        <p>A regra completa, a do Go chinês oficial, vale para a partida inteira: <strong>nenhuma jogada pode recriar uma posição do tabuleiro que já apareceu antes na partida</strong>, não importa de quem era a vez. O nome dela é <strong>superko</strong>, e o ko comum é o caso mais frequente.</p>
+        <p>Os outros casos são raros. Um deles é o <strong>ko triplo</strong>: três kos ao mesmo tempo, em que os dois jogadores poderiam ficar capturando em rodízio para sempre. Se uma jogada repetir uma posição antiga, o jogo avisa e não deixa jogar.</p>
 
         <!-- ============================================================ -->
         <h2 id="olhos">10. Olhos: como um grupo fica vivo</h2>

@@ -64,7 +64,7 @@ export const KOMI = 7.5;
  * @property {Cor} vez De quem é a vez (o preto sempre começa).
  * @property {PontoDoTabuleiro | null} ultimaJogada A última pedra colocada.
  * @property {PorCor<number>} capturas Pedras capturadas por cada um.
- * @property {string | null} posicaoAnterior O tabuleiro (em texto) de antes da última jogada, para a regra do ko.
+ * @property {string | null} posicaoAnterior O tabuleiro (em texto) de antes da última jogada, para a mensagem do ko simples (o superko usa o histórico).
  * @property {number} passesSeguidos Passes seguidos (2 encerram a partida).
  * @property {Casa} ultimoPasse Cor de quem acabou de passar (VAZIO se a última ação foi uma jogada).
  * @property {boolean} fim A partida acabou (ou está na contagem).
@@ -150,8 +150,8 @@ export function dentroDoTabuleiro(jogo, linha, coluna) {
 
 /**
  * Confere se a jogada é permitida (sem olhar suicídio nem ko, que
- * dependem das capturas: isso fica em `jogar`).
- * @param {Jogo} jogo
+ * dependem das capturas: isso fica em `avaliarJogada`).
+ * @param {Pick<Jogo, "fim" | "tamanho" | "tabuleiro">} jogo
  * @param {number} linha
  * @param {number} coluna
  * @returns {string} "" quando pode, ou o motivo quando não pode.
@@ -326,19 +326,126 @@ export function tabuleiroEmTexto(tabuleiro) {
  * @param {Jogo} jogo
  * @param {number} linha
  * @param {number} coluna
+ * @param {OpcoesDaJogada} [opcoes]
  * @returns {string} "" quando deu certo, ou o motivo quando não pode.
  */
-export function jogar(jogo, linha, coluna) {
+export function jogar(jogo, linha, coluna, opcoes) {
+    const avaliacao = avaliarJogada(jogo, linha, coluna, opcoes);
+    if (avaliacao.tabuleiro === null) {
+        return avaliacao.motivo;
+    }
+
+    // Jogada aceita: guarda uma cópia do jogo para o "Desfazer",
+    // guarda a posição de agora (para o ko) e aplica o rascunho.
+    const cor = jogo.vez;
+    guardarNoHistorico(jogo);
+    jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
+    jogo.tabuleiro = avaliacao.tabuleiro;
+    jogo.capturas[cor] += avaliacao.capturadas;
+    jogo.ultimaJogada = { linha, coluna };
+    jogo.lances.push({ cor, linha, coluna });
+    jogo.passesSeguidos = 0;
+    jogo.ultimoPasse = VAZIO;
+    jogo.vez = outraCor(cor);
+    return "";
+}
+
+// ---------------------------------------------------------------------
+// Superko posicional (regra chinesa oficial)
+// ---------------------------------------------------------------------
+
+/**
+ * O texto de um tabuleiro e quantas pedras ele tem, guardados por cópia
+ * do histórico. As cópias nunca mudam depois de guardadas, então cada
+ * uma vira texto uma vez só (o WeakMap esquece as que o "Desfazer" jogou fora).
+ * @type {WeakMap<object, { texto: string, pedras: number }>}
+ */
+const posicaoDaCopia = new WeakMap();
+
+/**
+ * Quantas pedras (das duas cores) há no tabuleiro.
+ * @param {Tabuleiro} tabuleiro
+ */
+export function contarPedras(tabuleiro) {
+    let pedras = 0;
+    for (const linha of tabuleiro) {
+        for (const casa of linha) {
+            if (casa !== VAZIO) {
+                pedras++;
+            }
+        }
+    }
+    return pedras;
+}
+
+/**
+ * Diz se o tabuleiro já apareceu antes nesta partida (superko posicional:
+ * nenhuma jogada pode recriar uma posição que já existiu, não importa de
+ * quem era a vez). As posições de antes são as do histórico: cada jogada
+ * e cada passe guardam lá a posição de antes deles.
+ * Para ser rápido, só compara o texto com posições que têm o mesmo número
+ * de pedras (duas posições iguais têm, claro, a mesma contagem).
+ * @param {{ historico?: readonly { tabuleiro: Tabuleiro }[] }} jogo
+ * @param {Tabuleiro} tabuleiro A posição que a jogada criaria.
+ * @returns {boolean}
+ */
+export function repetePosicao(jogo, tabuleiro) {
+    const historico = jogo.historico ?? [];
+    if (historico.length === 0) {
+        return false;
+    }
+    const pedras = contarPedras(tabuleiro);
+    /** @type {string | undefined} */
+    let texto;
+    for (const copia of historico) {
+        let posicao = posicaoDaCopia.get(copia);
+        if (!posicao) {
+            posicao = { texto: tabuleiroEmTexto(copia.tabuleiro), pedras: contarPedras(copia.tabuleiro) };
+            posicaoDaCopia.set(copia, posicao);
+        }
+        if (posicao.pedras === pedras && posicao.texto === (texto ??= tabuleiroEmTexto(tabuleiro))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * O que acontece se a pedra for colocada: o motivo de não poder, ou o
+ * tabuleiro novo e quantas pedras saíram.
+ * @typedef {{ motivo: string, tabuleiro: null, capturadas: 0 }
+ *         | { motivo: "", tabuleiro: Tabuleiro, capturadas: number }} AvaliacaoDaJogada
+ */
+
+/**
+ * Opções de uma jogada. `superko: false` só serve para REFAZER um
+ * registro (a revisão de uma partida, inclusive salva antes, e o .sgf): os lances são reproduzidos
+ * como foram jogados, mesmo os de antes da regra do superko (etapa 17)
+ * ou de arquivos de outras regras. Lance novo sempre usa o superko.
+ * @typedef {{ superko?: boolean }} OpcoesDaJogada
+ */
+
+/**
+ * Avalia a jogada da cor da vez em (linha, coluna) SEM mudar o jogo:
+ * ponto livre, capturas, suicídio, ko e superko.
+ * @param {Pick<Jogo, "fim" | "tamanho" | "tabuleiro" | "vez" | "posicaoAnterior"> & { historico?: readonly { tabuleiro: Tabuleiro }[] }} jogo
+ * @param {number} linha
+ * @param {number} coluna
+ * @param {OpcoesDaJogada} [opcoes]
+ * @returns {AvaliacaoDaJogada}
+ */
+export function avaliarJogada(jogo, linha, coluna, { superko = true } = {}) {
+    /** @type {(motivo: string) => AvaliacaoDaJogada} */
+    const recusada = motivo => ({ motivo, tabuleiro: null, capturadas: 0 });
     const motivo = motivoJogadaProibida(jogo, linha, coluna);
     if (motivo !== "") {
-        return motivo;
+        return recusada(motivo);
     }
 
     const cor = jogo.vez;
     const adversario = outraCor(cor);
 
-    // A jogada é feita primeiro num rascunho (cópia do tabuleiro).
-    // Só passa para o jogo de verdade se não for suicídio nem ko.
+    // A jogada é feita num rascunho (cópia do tabuleiro).
     /** @type {Posicao} */
     const rascunho = { tamanho: jogo.tamanho, tabuleiro: copiarTabuleiro(jogo.tabuleiro) };
     rascunho.tabuleiro[linha][coluna] = cor;
@@ -362,35 +469,31 @@ export function jogar(jogo, linha, coluna) {
     // pelo menos uma liberdade. (Se a jogada capturou algo, ela ganhou
     // liberdade no lugar das pedras capturadas, então é permitida.)
     if (grupoDe(rascunho, linha, coluna).liberdades.length === 0) {
-        return "Jogada suicida: sua pedra ficaria sem liberdades.";
+        return recusada("Jogada suicida: sua pedra ficaria sem liberdades.");
     }
 
     // Ko: a jogada não pode deixar o tabuleiro igualzinho ao que era
-    // antes da última jogada do adversário.
+    // antes da última jogada do adversário. (É o caso mais comum do
+    // superko, com uma mensagem própria, mais fácil de entender.)
     if (tabuleiroEmTexto(rascunho.tabuleiro) === jogo.posicaoAnterior) {
-        return "Ko: não pode recapturar agora. Jogue em outro lugar primeiro.";
+        return recusada("Ko: não pode recapturar agora. Jogue em outro lugar primeiro.");
     }
 
-    // Jogada aceita: guarda uma cópia do jogo para o "Desfazer",
-    // guarda a posição de agora (para o ko) e aplica o rascunho.
-    guardarNoHistorico(jogo);
-    jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
-    jogo.tabuleiro = rascunho.tabuleiro;
-    jogo.capturas[cor] += capturadas;
-    jogo.ultimaJogada = { linha, coluna };
-    jogo.lances.push({ cor, linha, coluna });
-    jogo.passesSeguidos = 0;
-    jogo.ultimoPasse = VAZIO;
-    jogo.vez = adversario;
-    return "";
+    // Superko: nem qualquer outra posição que já existiu na partida
+    // (ko triplo, ciclos com dois kos e um passe no meio...).
+    if (superko && repetePosicao(jogo, rascunho.tabuleiro)) {
+        return recusada("Superko: essa jogada repetiria uma posição que já apareceu na partida (é a regra do ko, na versão completa). Jogue em outro lugar.");
+    }
+
+    return { motivo: "", tabuleiro: rascunho.tabuleiro, capturadas };
 }
 
 /**
  * Diz se o jogador da vez tem pelo menos uma jogada permitida.
- * Testa cada ponto vazio numa cópia do jogo (o jogo de verdade não muda).
- * Quando devolve false, todas as jogadas seriam suicídio ou ko: a única
- * saída do jogador é passar a vez. (Isso não encerra a partida sozinho:
- * ela só acaba com dois passes seguidos.)
+ * Testa cada ponto vazio sem mudar o jogo (`avaliarJogada`).
+ * Quando devolve false, todas as jogadas seriam suicídio, ko ou superko:
+ * a única saída do jogador é passar a vez. (Isso não encerra a partida
+ * sozinho: ela só acaba com dois passes seguidos.)
  * @param {Jogo} jogo
  */
 export function temJogadaPermitida(jogo) {
@@ -399,18 +502,7 @@ export function temJogadaPermitida(jogo) {
     }
     for (let linha = 0; linha < jogo.tamanho; linha++) {
         for (let coluna = 0; coluna < jogo.tamanho; coluna++) {
-            if (jogo.tabuleiro[linha][coluna] !== VAZIO) {
-                continue;
-            }
-            // Cópia só com o que a jogada precisa (sem o histórico, que
-            // pode ser grande).
-            const copia = {
-                ...criarJogo(jogo.tamanho),
-                tabuleiro: copiarTabuleiro(jogo.tabuleiro),
-                vez: jogo.vez,
-                posicaoAnterior: jogo.posicaoAnterior
-            };
-            if (jogar(copia, linha, coluna) === "") {
+            if (jogo.tabuleiro[linha][coluna] === VAZIO && avaliarJogada(jogo, linha, coluna).motivo === "") {
                 return true;
             }
         }
@@ -432,8 +524,9 @@ export function passar(jogo) {
     // Guarda uma cópia do jogo para o "Desfazer".
     guardarNoHistorico(jogo);
 
-    // Depois de um passe, o adversário não fica preso a nenhum ko:
-    // a "posição de antes" passa a ser a de agora.
+    // A "posição de antes" (para a mensagem do ko simples) passa a ser a
+    // de agora. O passe não apaga nada: o superko continua olhando todas
+    // as posições da partida (o histórico), com passes ou sem.
     jogo.posicaoAnterior = tabuleiroEmTexto(jogo.tabuleiro);
     jogo.ultimaJogada = null;
     jogo.lances.push({ cor: jogo.vez, passe: true });
@@ -471,7 +564,10 @@ export function desistir(jogo, cor) {
  * passes) quer dizer que os jogadores discordaram e a partida continuou,
  * como no "Continuar jogando". Se o lance não pode ser feito, o jogo
  * fica exatamente como estava.
- * Usado pela revisão de lances e pela leitura do .sgf.
+ * Usado pela revisão de lances e pela leitura do .sgf: é um REGISTRO,
+ * então o superko não se aplica (a revisão de uma partida jogada antes
+ * da etapa 17 ou um .sgf de outras regras pode repetir posição). Suicídio e ko simples,
+ * que valiam desde sempre, continuam conferidos.
  * @param {Jogo} jogo
  * @param {Lance} lance
  * @returns {string} "" quando deu certo, ou o motivo quando não pode.
@@ -485,7 +581,7 @@ export function fazerLance(jogo, lance) {
     }
     const vezAntes = jogo.vez;
     jogo.vez = lance.cor;
-    const motivo = lance.passe ? passar(jogo) : jogar(jogo, lance.linha, lance.coluna);
+    const motivo = lance.passe ? passar(jogo) : jogar(jogo, lance.linha, lance.coluna, { superko: false });
     if (motivo !== "") {
         jogo.vez = vezAntes;
         if (retomou) {

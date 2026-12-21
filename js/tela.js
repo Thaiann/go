@@ -551,10 +551,10 @@ export function atualizarTextos() {
         textoResultado.textContent = `${nomeDoJogador(nomes, app.jogo.vez)}, quer mesmo desistir? A partida acaba e ${quemJoga(nomes, outraCor(app.jogo.vez))} vence.`;
         return;
     }
-    // Se todas as jogadas seriam suicídio (ou ko), avisa que o jeito é passar.
+    // Se todas as jogadas seriam suicídio (ou ko/superko), avisa que o jeito é passar.
     textoResultado.textContent = temJogadaPermitida(app.jogo)
         ? ""
-        : `${quemJoga(nomes, app.jogo.vez)} não tem nenhuma jogada permitida (todas seriam suicídio ou ko). Clique em Passar a vez.`;
+        : `${quemJoga(nomes, app.jogo.vez)} não tem nenhuma jogada permitida (todas seriam suicídio ou repetiriam uma posição, pela regra do ko). Clique em Passar a vez.`;
 }
 
 // Mostra o placar de pedras capturadas por cada jogador.

@@ -1,13 +1,14 @@
 // @ts-check
 // testes.js - Testes automáticos do jogo (abertos por testes.html).
 
-import { capturasPossiveis, comentarLance, dicaPara, gruposEmAtari, regiaoEmVolta, salvamentosPossiveis } from "../js/analise.js";
+import { capturasPossiveis, comentarLance, dicaPara, gruposEmAtari, regiaoEmVolta, salvamentosPossiveis, simularLance } from "../js/analise.js";
 import { moverPetala, novaPetala, perfilDasMontanhas, sorteador, ventoNoTempo } from "../js/fundo.js";
 import { LICOES } from "../js/licoes.js";
 import { COR_MESTRE, EXPRESSOES, MESTRE_ALTURA, MESTRE_LARGURA, POSES, continuarConversa, criarConversa, ehUltimaFala, escreverLetra, falaAtual, falaCompleta, gradeDoMestre, pularConversa, textoVisivel } from "../js/mestre.js";
+import { Motor } from "../js/motor.js";
 import { GRAUS_DE_REPOUSO, GRAU_MAIS_AGUDO, criarFrase, duracaoDaFrase, frequenciaDoGrau } from "../js/musica.js";
 import { CORPO_DO_PERSONAGEM, CORPO_LARGURA, EXPRESSOES_DO_PERSONAGEM, IDS_DOS_PERSONAGENS, MARGEM_PERSONAGEM, NOME_MAXIMO, PERSONAGEM_ALTURA, PERSONAGEM_LARGURA, PERSONAGENS, coresDoPersonagem, expressaoDoJogador, gradeDaBolha, gradeDoPersonagem, lerJogadores, nomeDoJogador, quemJoga, reacoesDoLance, resumoParaPersonagens, textoDaVezDe } from "../js/personagens.js";
-import { BRANCO, PRETO, VAZIO, calcularPontos, concordar, continuarJogando, criarJogo, desfazer, desistir, emContagem, fazerLance, formatarPontos, grupoDe, jogar, marcarGrupoMorto, passar, podeDesfazer, pontosDeEstrela, refazerLances, tabuleiroEmTexto, temJogadaPermitida, vidaGarantida } from "../js/regras.js";
+import { BRANCO, PRETO, VAZIO, avaliarJogada, calcularPontos, concordar, continuarJogando, criarJogo, desfazer, desistir, emContagem, fazerLance, formatarPontos, grupoDe, jogar, marcarGrupoMorto, passar, podeDesfazer, pontosDeEstrela, refazerLances, repetePosicao, tabuleiroEmTexto, temJogadaPermitida, vidaGarantida } from "../js/regras.js";
 import { aCada, depoisDe, tarefasNoRelogio } from "../js/relogio.js";
 import { gerarSgf, importarSgf } from "../js/sgf.js";
 import { CHAVE_MUDO, aquecerAudio, contextoAudio, definirMudo, lerMudo, mudo, resumoParaSom, somDaAcao, tocarSom } from "../js/sons.js";
@@ -1922,6 +1923,490 @@ teste("Relógio único: tarefas canceladas saem do relógio", () => {
     cancelar2();
     igual(tarefasNoRelogio(), antes, "voltou ao que era");
 });
+
+// ---------------------------------------------------------------
+// Etapa 17: superko posicional (regra chinesa oficial)
+// ---------------------------------------------------------------
+
+// Três kos no mesmo tabuleiro: K1 (linha 2, colunas 0-3) e K3 (linha 6,
+// colunas 0-3) com a branca dentro (o preto pode tomar); K2 (linha 2,
+// colunas 5-8) com a preta dentro (o branco pode tomar).
+const posicaoDeKoTriplo = () => montarPosicao([
+    ".........",
+    ".XO...XO.",
+    "XO.O.X.XO",
+    ".XO...XO.",
+    ".........",
+    ".XO......",
+    "XO.O.....",
+    ".XO......"
+], PRETO);
+
+// Os 5 lances do ciclo do ko triplo (cada um captura 1 pedra).
+/** @param {Jogo} jogo */
+function cicloDoKoTriplo(jogo) {
+    igual(jogar(jogo, 2, 2), "", "1. preto toma K1");
+    igual(jogar(jogo, 2, 6), "", "2. branco toma K2");
+    igual(jogar(jogo, 6, 2), "", "3. preto toma K3");
+    igual(jogar(jogo, 2, 1), "", "4. branco retoma K1 (não é ko simples)");
+    igual(jogar(jogo, 2, 7), "", "5. preto retoma K2");
+}
+
+teste("Superko: ko triplo, o 6º lance repetiria a posição do começo", () => {
+    const jogo = posicaoDeKoTriplo();
+    const inicio = tabuleiroEmTexto(jogo.tabuleiro);
+    cicloDoKoTriplo(jogo);
+    igual(jogo.capturas[PRETO] + jogo.capturas[BRANCO], 5, "5 capturas no ciclo");
+    const motivo = jogar(jogo, 6, 1);
+    igual(motivo.startsWith("Superko"), true, "o branco não pode retomar K3: " + motivo);
+    igual(jogo.vez, BRANCO, "nada mudou: ainda é a vez do branco");
+    igual(jogo.lances.length, 5, "o lance recusado não entrou na lista");
+    // Conferência: o lance recusado recriaria mesmo a posição do começo.
+    const copia = structuredClone(jogo);
+    copia.historico = [];
+    igual(jogar(copia, 6, 1), "", "sem a memória da partida, o lance passaria");
+    igual(tabuleiroEmTexto(copia.tabuleiro), inicio, "e voltaria à posição do começo");
+});
+
+teste("Superko posicional: vale mesmo com outra vez de jogar (dois kos e um passe)", () => {
+    // Só K1 e K2. O passe faz a posição voltar com o BRANCO na vez (no
+    // começo era o preto): o superko posicional proíbe assim mesmo.
+    const jogo = posicaoDeKoTriplo();
+    jogo.tabuleiro[5][1] = jogo.tabuleiro[5][2] = jogo.tabuleiro[6][0] = jogo.tabuleiro[6][1] = VAZIO;
+    jogo.tabuleiro[6][3] = jogo.tabuleiro[7][1] = jogo.tabuleiro[7][2] = VAZIO;
+    igual(jogar(jogo, 2, 2), "", "preto toma K1");
+    igual(jogar(jogo, 2, 6), "", "branco toma K2");
+    igual(passar(jogo), "", "preto passa");
+    igual(jogar(jogo, 2, 1), "", "branco retoma K1");
+    const motivo = jogar(jogo, 2, 7);
+    igual(motivo.startsWith("Superko"), true, "preto não pode retomar K2: " + motivo);
+    igual(temJogadaPermitida(jogo), true, "ainda há outras jogadas");
+});
+
+teste("Superko: desfazer tira a posição da memória da partida", () => {
+    const jogo = posicaoDeKoTriplo();
+    cicloDoKoTriplo(jogo);
+    igual(jogar(jogo, 6, 1).startsWith("Superko"), true, "proibido no ciclo");
+    // Desfaz até antes do 1º lance: a posição do começo não é mais
+    // "de antes" (é a de agora), então o ciclo pode recomeçar igual.
+    for (let i = 0; i < 5; i++) {
+        igual(desfazer(jogo), "", "desfaz " + (i + 1));
+    }
+    igual(repetePosicao(jogo, jogo.tabuleiro), false, "histórico vazio não repete nada");
+    cicloDoKoTriplo(jogo);
+    igual(jogar(jogo, 6, 1).startsWith("Superko"), true, "proibido de novo, do mesmo jeito");
+});
+
+teste("Superko: avaliarJogada não muda o jogo e concorda com jogar", () => {
+    const jogo = posicaoDeKoTriplo();
+    cicloDoKoTriplo(jogo);
+    const antes = JSON.stringify({ ...jogo, historico: jogo.historico.length });
+    igual(avaliarJogada(jogo, 6, 1).motivo.startsWith("Superko"), true, "superko");
+    const outra = avaliarJogada(jogo, 0, 0);
+    igual(outra.motivo, "", "lance comum");
+    igual(outra.capturadas, 0, "sem capturas");
+    igual(JSON.stringify({ ...jogo, historico: jogo.historico.length }), antes, "o jogo não mudou");
+});
+
+teste("Superko: a dica e a simulação do Mestre respeitam", () => {
+    const jogo = posicaoDeKoTriplo();
+    cicloDoKoTriplo(jogo);
+    igual(simularLance(jogo, BRANCO, 6, 1), null, "a simulação recusa a retomada de K3");
+    const dica = dicaPara(jogo);
+    igual(dica?.ponto?.join(",") === "6,1", false, "a dica não manda retomar K3");
+});
+
+teste("Superko: um registro (.sgf/revisão/partida salva) é refeito como foi jogado, e o lance novo respeita o superko", () => {
+    // fazerLance refaz registros: uma partida salva antes da etapa 17 (ou
+    // um .sgf de outras regras) pode ter repetido posição. O registro abre;
+    // o superko vale para o que se joga a partir dele.
+    const jogo = posicaoDeKoTriplo();
+    cicloDoKoTriplo(jogo);
+    igual(fazerLance(jogo, { cor: BRANCO, linha: 6, coluna: 1 }), "", "o registro com o ciclo é refeito");
+    igual(jogo.lances.length, 6, "6 lances");
+    // O ciclo recomeçaria: o preto retomaria K1 em (2,2), posição que já existiu.
+    igual(jogar(jogo, 2, 2).startsWith("Superko"), true, "lance novo que repete posição é recusado");
+    // Ko simples continua conferido no registro (valia desde sempre).
+    const ko = posicaoDeKo();
+    igual(fazerLance(ko, { cor: PRETO, linha: 1, coluna: 2 }), "", "preto toma o ko");
+    igual(fazerLance(ko, { cor: BRANCO, linha: 1, coluna: 1 }).startsWith("Ko"), true, "retomar na hora continua recusado");
+});
+
+// ---------------------------------------------------------------
+// Etapa 17: motor rápido (js/motor.js), conferido contra regras.js
+// ---------------------------------------------------------------
+
+// testes.html?pesado roda a conferência grande (milhares de partidas e
+// a medida de velocidade), no fechamento da etapa. Sem ?pesado, só uma
+// amostra pequena, para a página continuar rápida.
+const PESADO = new URLSearchParams(location.search).has("pesado");
+
+/**
+ * Motor com a posição desenhada (X = preto, O = branco).
+ * @param {string[]} linhas
+ * @param {Cor} vez
+ * @param {number} [tamanho]
+ */
+function motorComPosicao(linhas, vez, tamanho = 9) {
+    const motor = new Motor(tamanho);
+    motor.carregar(montarPosicao(linhas, vez, tamanho).tabuleiro, vez);
+    return motor;
+}
+
+/**
+ * Confere que o motor e o jogo de regras.js têm as mesmas pedras.
+ * @param {Motor} motor
+ * @param {Jogo} jogo
+ * @param {string} onde
+ */
+function mesmoTabuleiro(motor, jogo, onde) {
+    for (let linha = 0; linha < jogo.tamanho; linha++) {
+        for (let coluna = 0; coluna < jogo.tamanho; coluna++) {
+            if (motor.cor(motor.ponto(linha, coluna)) !== jogo.tabuleiro[linha][coluna]) {
+                throw new Error(`${onde}: tabuleiros diferentes em ${linha},${coluna}`);
+            }
+        }
+    }
+}
+
+/**
+ * Uma partida sorteada jogada ao mesmo tempo no motor e em regras.js.
+ * A cada vez: sorteia pontos vazios (sem tapar o próprio olho) até achar
+ * um permitido; cada tentativa é perguntada aos dois, que precisam
+ * concordar (permitido ou não). Às vezes passa de propósito (2%), para
+ * misturar passes com kos. Depois de cada lance confere tabuleiro e
+ * capturas; de tempos em tempos, TODOS os pontos (permitido ou não).
+ * No fim confere a contagem e desfaz tudo pela pilha do motor.
+ * @param {number} tamanho
+ * @param {number} semente
+ * @param {number} conferirTodosACada A cada quantos lances conferir todos os pontos (0 = nunca).
+ * @returns {number} Quantos lances a partida teve.
+ */
+function partidaDiferencial(tamanho, semente, conferirTodosACada) {
+    const sortear = sorteador(semente);
+    const motor = new Motor(tamanho);
+    const jogo = criarJogo(tamanho);
+    const chaveInicial = motor.chave;
+    const onde = () => `${tamanho}x${tamanho}, semente ${semente}, lance ${motor.lances + 1}`;
+    while (!motor.fim && motor.lances < 3 * tamanho * tamanho) {
+        if (conferirTodosACada > 0 && motor.lances % conferirTodosACada === 0) {
+            for (let linha = 0; linha < tamanho; linha++) {
+                for (let coluna = 0; coluna < tamanho; coluna++) {
+                    const pontoDoMotor = motor.ponto(linha, coluna);
+                    const permitidoNoMotor = motor.cor(pontoDoMotor) === VAZIO && motor.podeJogar(pontoDoMotor);
+                    const permitidoNasRegras = avaliarJogada(jogo, linha, coluna).motivo === "";
+                    if (permitidoNoMotor !== permitidoNasRegras) {
+                        throw new Error(`${onde()}: ${linha},${coluna} permitido no motor ${permitidoNoMotor}, nas regras ${permitidoNasRegras}`);
+                    }
+                }
+            }
+        }
+        /** @type {number[]} */
+        const candidatos = [];
+        if (sortear() >= 0.02) {
+            for (let linha = 0; linha < tamanho; linha++) {
+                for (let coluna = 0; coluna < tamanho; coluna++) {
+                    const ponto = motor.ponto(linha, coluna);
+                    if (motor.cor(ponto) === VAZIO && !motor.ehOlhoDe(ponto, motor.vez)) {
+                        candidatos.push(ponto);
+                    }
+                }
+            }
+        }
+        let jogou = false;
+        while (candidatos.length > 0 && !jogou) {
+            const indice = Math.floor(sortear() * candidatos.length);
+            const ponto = candidatos[indice];
+            candidatos[indice] = candidatos[candidatos.length - 1];
+            candidatos.pop();
+            const [linha, coluna] = [motor.linhaDe(ponto), motor.colunaDe(ponto)];
+            const noMotor = motor.jogar(ponto);
+            const motivo = jogar(jogo, linha, coluna);
+            if (noMotor !== (motivo === "")) {
+                throw new Error(`${onde()}: ${linha},${coluna} motor ${noMotor}, regras "${motivo}"`);
+            }
+            jogou = noMotor;
+        }
+        if (!jogou) {
+            motor.passar();
+            igual(passar(jogo), "", onde() + ": passe nas regras");
+        }
+        mesmoTabuleiro(motor, jogo, onde());
+        igual(motor.capturas[PRETO], jogo.capturas[PRETO], onde() + ": capturas do preto");
+        igual(motor.capturas[BRANCO], jogo.capturas[BRANCO], onde() + ": capturas do branco");
+        igual(motor.vez, jogo.vez, onde() + ": vez");
+    }
+    // Contagem por área (sem pedras mortas marcadas).
+    const pontos = calcularPontos({ ...jogo, mortas: {} });
+    const { area } = motor.contarArea();
+    igual(area[PRETO], pontos.total[PRETO], onde() + ": pontos do preto");
+    igual(area[BRANCO] + 7.5, pontos.total[BRANCO], onde() + ": pontos do branco");
+    // Desfazer pela pilha volta ao tabuleiro vazio e ao hash inicial.
+    const lances = motor.lances;
+    while (motor.desfazer()) { /* desfaz até o começo */ }
+    igual(motor.chave, chaveInicial, onde() + ": hash depois de desfazer tudo");
+    igual(motor.contarArea().pedras[PRETO] + motor.contarArea().pedras[BRANCO], 0, onde() + ": tabuleiro vazio");
+    return lances;
+}
+
+/**
+ * Uma partida sorteada (mesma regra de sorteio) só num dos dois, para
+ * medir a velocidade. Cada um usa o próprio jeito de ler o tabuleiro.
+ * @param {"motor" | "regras"} qual
+ * @param {number} tamanho
+ * @param {() => number} sortear
+ */
+function partidaSorteada(qual, tamanho, sortear) {
+    /** @type {number[]} */
+    const candidatos = [];
+    if (qual === "motor") {
+        const motor = new Motor(tamanho);
+        while (!motor.fim && motor.lances < 3 * tamanho * tamanho) {
+            candidatos.length = 0;
+            for (let linha = 0; linha < tamanho; linha++) {
+                for (let coluna = 0; coluna < tamanho; coluna++) {
+                    const ponto = motor.ponto(linha, coluna);
+                    if (motor.cor(ponto) === VAZIO && !motor.ehOlhoDe(ponto, motor.vez)) {
+                        candidatos.push(ponto);
+                    }
+                }
+            }
+            let jogou = false;
+            while (candidatos.length > 0 && !jogou) {
+                const indice = Math.floor(sortear() * candidatos.length);
+                const ponto = candidatos[indice];
+                candidatos[indice] = candidatos[candidatos.length - 1];
+                candidatos.pop();
+                jogou = motor.jogar(ponto);
+            }
+            if (!jogou) {
+                motor.passar();
+            }
+        }
+        return;
+    }
+    const jogo = criarJogo(tamanho);
+    for (let lances = 0; !jogo.fim && lances < 3 * tamanho * tamanho; lances++) {
+        candidatos.length = 0;
+        for (let linha = 0; linha < tamanho; linha++) {
+            for (let coluna = 0; coluna < tamanho; coluna++) {
+                const olho = jogo.tabuleiro[linha][coluna] === VAZIO &&
+                    [[linha - 1, coluna], [linha + 1, coluna], [linha, coluna - 1], [linha, coluna + 1]]
+                        .every(([l, c]) => l < 0 || l >= tamanho || c < 0 || c >= tamanho || jogo.tabuleiro[l][c] === jogo.vez);
+                if (jogo.tabuleiro[linha][coluna] === VAZIO && !olho) {
+                    candidatos.push(linha * tamanho + coluna);
+                }
+            }
+        }
+        let jogou = false;
+        while (candidatos.length > 0 && !jogou) {
+            const indice = Math.floor(sortear() * candidatos.length);
+            const ponto = candidatos[indice];
+            candidatos[indice] = candidatos[candidatos.length - 1];
+            candidatos.pop();
+            jogou = jogar(jogo, Math.floor(ponto / tamanho), ponto % tamanho) === "";
+        }
+        if (!jogou) {
+            passar(jogo);
+        }
+    }
+}
+
+/**
+ * Partidas por segundo de um dos dois (roda por pelo menos "milissegundos").
+ * @param {"motor" | "regras"} qual
+ * @param {number} milissegundos
+ */
+function partidasPorSegundo(qual, milissegundos) {
+    const sortear = sorteador(17);
+    const inicio = performance.now();
+    let partidas = 0;
+    while (performance.now() - inicio < milissegundos) {
+        partidaSorteada(qual, 9, sortear);
+        partidas++;
+    }
+    return partidas / ((performance.now() - inicio) / 1000);
+}
+
+teste("Motor: captura de uma pedra e de um grupo, com as capturas contadas", () => {
+    const motor = motorComPosicao([
+        ".X.......",
+        "XO.......",
+        "OX.......",
+        "........."
+    ], PRETO);
+    // A branca de (1,1) tem só (1,2) de liberdade; a de (2,0), só (3,0).
+    igual(motor.liberdadesDe(motor.ponto(1, 1)), 1, "branca em atari");
+    igual(motor.jogar(motor.ponto(1, 2)), true, "preto captura");
+    igual(motor.cor(motor.ponto(1, 1)), VAZIO, "a branca saiu");
+    igual(motor.capturas[PRETO], 1, "uma captura");
+    igual(motor.jogar(motor.ponto(5, 5)), true, "branco joga longe");
+    igual(motor.jogar(motor.ponto(3, 0)), true, "preto captura a outra");
+    igual(motor.capturas[PRETO], 2, "duas capturas");
+    igual(motor.liberdadesDe(motor.ponto(1, 0)), 3, "grupo preto da borda: liberdades de verdade, sem repetir");
+});
+
+teste("Motor: suicídio é recusado, mas o lance que captura é permitido", () => {
+    const motor = motorComPosicao([
+        ".X.......",
+        "X........"
+    ], BRANCO);
+    igual(motor.jogar(motor.ponto(0, 0)), false, "branco no canto cercado: suicídio");
+    igual(motor.lances, 0, "nada mudou");
+    const outro = motorComPosicao([
+        ".XO......",
+        "XO.......",
+        "O........"
+    ], BRANCO);
+    igual(outro.jogar(outro.ponto(0, 0)), true, "o canto captura as pretas: permitido");
+    igual(outro.capturas[BRANCO], 2, "duas pretas");
+});
+
+teste("Motor: ko simples recusado na hora e permitido depois de uma troca", () => {
+    const motor = motorComPosicao(["", ".XO......", "XO.O.....", ".XO......"], PRETO);
+    igual(motor.jogar(motor.ponto(2, 2)), true, "preto toma o ko");
+    igual(motor.jogar(motor.ponto(2, 1)), false, "branco não pode retomar na hora");
+    igual(motor.jogar(motor.ponto(8, 8)), true, "branco joga em outro lugar");
+    igual(motor.jogar(motor.ponto(8, 0)), true, "preto responde");
+    igual(motor.jogar(motor.ponto(2, 1)), true, "agora o branco retoma");
+});
+
+teste("Motor: ko triplo e superko com passe, igual a regras.js", () => {
+    const jogo = posicaoDeKoTriplo();
+    const motor = new Motor(9);
+    motor.carregar(jogo.tabuleiro, PRETO);
+    for (const [linha, coluna] of [[2, 2], [2, 6], [6, 2], [2, 1], [2, 7]]) {
+        igual(motor.jogar(motor.ponto(linha, coluna)), true, `lance ${linha},${coluna}`);
+    }
+    igual(motor.jogar(motor.ponto(6, 1)), false, "o 6º lance repetiria a posição do começo");
+    // Dois kos e um passe: a posição volta com o outro na vez, e mesmo assim é proibida.
+    const comPasse = new Motor(9);
+    const doisKos = posicaoDeKoTriplo();
+    for (const [linha, coluna] of [[5, 1], [5, 2], [6, 0], [6, 1], [6, 3], [7, 1], [7, 2]]) {
+        doisKos.tabuleiro[linha][coluna] = VAZIO;
+    }
+    comPasse.carregar(doisKos.tabuleiro, PRETO);
+    igual(comPasse.jogar(comPasse.ponto(2, 2)), true, "preto toma K1");
+    igual(comPasse.jogar(comPasse.ponto(2, 6)), true, "branco toma K2");
+    comPasse.passar();
+    igual(comPasse.jogar(comPasse.ponto(2, 1)), true, "branco retoma K1");
+    igual(comPasse.jogar(comPasse.ponto(2, 7)), false, "preto não pode retomar K2 (superko posicional)");
+});
+
+teste("Motor: doJogo traz a memória da partida de regras.js (superko)", () => {
+    const jogo = posicaoDeKoTriplo();
+    cicloDoKoTriplo(jogo);
+    const motor = Motor.doJogo(jogo);
+    igual(motor.vez, BRANCO, "vez do branco");
+    igual(motor.lances, 5, "5 lances");
+    igual(motor.podeJogar(motor.ponto(6, 1)), false, "o motor também recusa o 6º lance");
+    mesmoTabuleiro(motor, jogo, "doJogo");
+    // Desfazer os 5 lances volta à posição de antes do ciclo.
+    while (motor.desfazer()) { /* até o começo */ }
+    mesmoTabuleiro(motor, posicaoDeKoTriplo(), "depois de desfazer");
+});
+
+teste("Motor: contagem por área igual à de regras.js, e desfazer volta o hash", () => {
+    const jogo = encerrarComPasses(montarPosicao([
+        "..XO.....",
+        "..XO.....",
+        "XXXO.....",
+        "OOOO....."
+    ], PRETO));
+    const motor = new Motor(9);
+    motor.carregar(jogo.tabuleiro, PRETO);
+    const { pedras, territorio } = motor.contarArea();
+    const pontos = calcularPontos(jogo);
+    igual(pedras[PRETO], pontos.pedras[PRETO], "pedras pretas");
+    igual(territorio[PRETO], pontos.territorio[PRETO], "território preto");
+    igual(territorio[BRANCO], pontos.territorio[BRANCO], "território branco");
+    const chave = motor.chave;
+    motor.jogar(motor.ponto(8, 8));
+    motor.passar();
+    igual(motor.chave === chave, false, "a pedra nova muda o hash");
+    motor.desfazer();
+    motor.desfazer();
+    igual(motor.chave, chave, "o hash voltou");
+});
+
+teste(`Motor x regras.js: ${PESADO ? "2.000" : "20"} partidas sorteadas no 9x9, 0 divergências e desfazer 100%`, () => {
+    const partidas = PESADO ? 2000 : 20;
+    for (let i = 0; i < partidas; i++) {
+        // Todos os pontos conferidos a cada 10 lances (a cada lance nas 20 primeiras).
+        partidaDiferencial(9, 1000 + i, i < 20 ? 1 : 10);
+    }
+});
+
+teste(`Motor x regras.js: ${PESADO ? "500" : "2"} partidas sorteadas no 19x19, 0 divergências e desfazer 100%`, () => {
+    const partidas = PESADO ? 500 : 2;
+    for (let i = 0; i < partidas; i++) {
+        partidaDiferencial(19, 5000 + i, i < 2 ? 25 : 0);
+    }
+});
+
+if (PESADO) {
+    const nomeDaMedida = { texto: "" };
+    teste("Motor: velocidade no 9x9 (meta: 20 vezes regras.js)", () => {
+        const motor = partidasPorSegundo("motor", 3000);
+        const regras = partidasPorSegundo("regras", 3000);
+        const vezes = motor / regras;
+        nomeDaMedida.texto = `Velocidade no 9x9: motor ${Math.round(motor)} partidas/s, regras.js ${Math.round(regras)} partidas/s (${vezes.toFixed(1)} vezes)`;
+        if (vezes < 20) {
+            throw new Error(nomeDaMedida.texto);
+        }
+    });
+    // Só a medida, sem verde nem vermelho: quem passa ou falha é o teste acima.
+    const medida = document.createElement("li");
+    medida.className = "medida";
+    medida.id = "velocidade";
+    medida.textContent = nomeDaMedida.texto;
+    document.getElementById("lista")?.appendChild(medida);
+}
+
+// ---------------------------------------------------------------
+// Etapa 17: casos apontados pelo auditor de regras
+// ---------------------------------------------------------------
+
+teste("Superko: depois de dois passes e Continuar jogando, retomar o ko único continua proibido", () => {
+    // Com só o ko simples, o passe "liberava" a retomada (a posição de antes
+    // virava a de agora). Com o superko, a posição de antes da captura
+    // voltaria: proibido.
+    const jogo = posicaoDeKo();
+    igual(jogar(jogo, 1, 2), "", "preto toma o ko");
+    igual(passar(jogo), "", "branco passa");
+    igual(passar(jogo), "", "preto passa");
+    igual(emContagem(jogo), true, "contagem");
+    continuarJogando(jogo);
+    igual(jogo.vez, BRANCO, "vez do branco");
+    igual(jogar(jogo, 1, 1).startsWith("Superko"), true, "branco não pode retomar");
+    igual(Motor.doJogo(jogo).podeJogar(new Motor(9).ponto(1, 1)), false, "o motor concorda");
+    // O mesmo como registro (.sgf/revisão): abre, porque registro não usa o superko.
+    const registro = refazerLances(9, [...jogo.lances, { cor: BRANCO, linha: 1, coluna: 1 }], 4);
+    igual(registro.motivo, "", "o registro com a retomada é refeito");
+});
+
+teste("Superko: quando só ele impede, a dica não aponta e o Mestre passa", () => {
+    // 2x2: preto (0,0), branco (0,1), preto (1,0), branco (1,1) captura,
+    // preto (0,0), branco (1,0) captura. Preto na vez com ".O/OO": capturar
+    // em (0,0) recriaria a posição depois do 1º lance.
+    const jogo = criarJogo(2);
+    for (const [linha, coluna] of [[0, 0], [0, 1], [1, 0], [1, 1], [0, 0], [1, 0]]) {
+        igual(jogar(jogo, linha, coluna), "", `lance ${linha},${coluna}`);
+    }
+    igual(tabuleiroEmTexto(jogo.tabuleiro), "02/22", "posição esperada");
+    igual(jogar(jogo, 0, 0).startsWith("Superko"), true, "capturar é superko");
+    igual(temJogadaPermitida(jogo), false, "nenhuma jogada permitida");
+    igual(capturasPossiveis(jogo, PRETO).length, 0, "nenhuma captura possível");
+    igual(dicaPara(jogo)?.ponto ?? null, null, "a dica não aponta ponto");
+    igual(escolherLanceDoMestre(jogo, "mestre", () => 0), null, "o Mestre passa");
+});
+
+// Testes da etapa 17 escritos pelo testador (arquivo à parte). Importado
+// aqui, no fim, para somar no resumo: se ele não carregar, a página não
+// chega ao resumo e o rodar-testes.ps1 acusa.
+const { resultado: etapa17 } = await import("./testes-etapa-17.js");
+totalPassou += etapa17.passou;
+totalFalhou += etapa17.falhou;
 
 // Resumo no topo da página.
 var resumo =existe(document.getElementById("resumo"), "#resumo");

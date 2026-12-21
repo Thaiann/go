@@ -1,9 +1,14 @@
 ﻿# Roda o testes.html no Chrome sem janela (headless), pelo WAMP, e mostra
 # o resumo e as falhas. Usado pelo hook Stop global e pelo /fechar-etapa
 # e à mão:  powershell -File ferramentas/rodar-testes.ps1
+# Testes pesados (testes.html?pesado: milhares de partidas do motor e a
+# medida de velocidade; leva alguns minutos), no fechamento da etapa:
+#           powershell -File ferramentas/rodar-testes.ps1 -Pesado
 #
 # Código de saída: 0 = tudo verde; 1 = teste falhou ou a página quebrou;
 # 2 = não deu para rodar (sem Chrome, ou o WAMP desligado).
+
+param([switch]$Pesado)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -32,7 +37,7 @@ $perfil = Join-Path $env:TEMP "go-testes-chrome-$PID"
 $ErrorActionPreference = 'Continue'
 try {
     $html = & $chrome --headless=new --disable-gpu --no-first-run --user-data-dir="$perfil" `
-        --virtual-time-budget=10000 --dump-dom "${endereco}?t=$(Get-Date -Format yyyyMMddHHmmss)" 2>$null |
+        --virtual-time-budget=10000 --dump-dom "${endereco}?t=$(Get-Date -Format yyyyMMddHHmmss)$(if ($Pesado) { '&pesado' })" 2>$null |
         Out-String
 } finally {
     Remove-Item $perfil -Recurse -Force -ErrorAction SilentlyContinue
@@ -48,6 +53,9 @@ if (-not $resumo) {
     exit 1
 }
 Write-Output "Testes: $resumo"
+# A medida de velocidade do motor (só no modo pesado).
+$velocidade = [regex]::Match($html, '<li class="medida" id="velocidade">([^<]*)</li>').Groups[1].Value
+if ($velocidade) { Write-Output ([Net.WebUtility]::HtmlDecode($velocidade)) }
 if ($falhas.Count -gt 0) {
     $falhas | Select-Object -First 15 | Write-Output
     exit 1
