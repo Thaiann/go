@@ -18,6 +18,14 @@
 import { BRANCO, PRETO, VAZIO } from "./regras.js";
 
 /** @typedef {import("./regras.js").Cor} Cor */
+/** @typedef {import("./regras.js").Jogo} Jogo */
+
+/**
+ * O que `Motor.doJogo` usa de um jogo de regras.js (o jogo inteiro serve; o
+ * adversário manda aos Workers só isto, com a primeira posição no histórico).
+ * @typedef {Pick<Jogo, "tamanho" | "tabuleiro" | "vez" | "passesSeguidos" | "lances">
+ *     & { historico: Pick<Jogo, "tabuleiro" | "vez">[] }} PartidaParaOMotor
+ */
 
 /** Casa fora do tabuleiro (a borda em volta). */
 export const BORDA = 3;
@@ -163,6 +171,7 @@ export class Motor {
             this.#zobristAlto[i] = sortear();
             this.#zobristBaixo[i] = sortear();
         }
+        this.#casasGuardadas = new Uint8Array(this.total);
         this.#aVisitar = new Int32Array(this.total);
         this.#visitado = new Uint32Array(this.total);
         // O tabuleiro vazio já é uma posição da partida.
@@ -173,7 +182,7 @@ export class Motor {
      * Cria um motor a partir de um jogo de regras.js: a primeira posição
      * do jogo (a do histórico, ou a atual se não houve lance) e depois os
      * lances, um por um, para o superko conhecer todas as posições.
-     * @param {import("./regras.js").Jogo} jogo
+     * @param {PartidaParaOMotor} jogo
      * @returns {Motor}
      * @throws {Error} Se algum lance do jogo não for aceito pelo motor.
      */
@@ -511,17 +520,33 @@ export class Motor {
     /**
      * Área do preto menos a do branco (sem komi), sem criar objetos: é a
      * contagem do fim de cada partida rápida do MCTS (js/busca.js).
+     * @param {Uint8Array} [mortas] Pedras mortas (js/mortas.js): para cada
+     *     ponto, a cor da pedra morta, ou 0. Elas contam como casa vazia, se
+     *     ainda estiverem lá; o tabuleiro não muda.
      */
-    saldoDeArea() {
+    saldoDeArea(mortas) {
         const pedras = this.#pedrasContadas.fill(0);
         const territorio = this.#territorioContado.fill(0);
+        if (mortas) {
+            this.#casasGuardadas.set(this.#casas);
+            for (let ponto = 0; ponto < this.total; ponto++) {
+                if (mortas[ponto] !== VAZIO && this.#casas[ponto] === mortas[ponto]) {
+                    this.#casas[ponto] = VAZIO;
+                }
+            }
+        }
         this.#contar(pedras, territorio);
+        if (mortas) {
+            this.#casas.set(this.#casasGuardadas);
+        }
         return pedras[PRETO] + territorio[PRETO] - pedras[BRANCO] - territorio[BRANCO];
     }
 
     /** Arrays reaproveitados por `saldoDeArea`. */
     #pedrasContadas = new Int32Array(3);
     #territorioContado = new Int32Array(3);
+    /** Cópia das casas enquanto `saldoDeArea` conta sem as pedras mortas. */
+    #casasGuardadas;
 
     /**
      * Soma pedras e território de cada cor nos arrays dados (índice = cor).

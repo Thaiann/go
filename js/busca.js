@@ -17,11 +17,20 @@
 //      em cada filho cujo lance a mesma cor jogou mais tarde na partida.
 // O RAVE faz a busca aprender rápido com poucos playouts; com muitos,
 // a taxa de vitória de verdade passa a mandar (peso beta).
-// Sem tela e sem Worker aqui (os Workers e os níveis são da etapa 18b).
+// Fim por dois passes dentro da árvore: conta sem as pedras mortas (js/mortas.js),
+// senão uma pedra morta "salvaria" quem a perdeu. Se o adversário acabou de
+// passar, o computador passa também se já ganhou de verdade: a contagem dá a
+// vitória e uma busca confirma que o adversário, jogando primeiro (é ele quem
+// joga depois de "Continuar jogando"), não vira a partida. Senão, a busca trata
+// o passe como mais um lance, com o adversário podendo responder.
+// A árvore tem um teto de nós (`maxNos`): cheia, a busca segue sem crescer.
+// `buscarEmPartes` para de tempos em tempos, para o Worker (js/trabalhador.js)
+// poder ouvir um cancelamento; os níveis ficam em js/niveis.js.
 // O motor volta exatamente como estava quando a busca termina.
 // =====================================================================
 
 import { combinaComPadrao, criarSorteio, ehOlhoVerdadeiro, lanceDoPlayout } from "./heuristicas.js";
+import { estimarPosicao, passarGanha, pedrasMortas } from "./mortas.js";
 import { PASSE } from "./motor.js";
 import { BRANCO, KOMI, PRETO, VAZIO } from "./regras.js";
 
@@ -33,6 +42,21 @@ import { BRANCO, KOMI, PRETO, VAZIO } from "./regras.js";
  * pesar o mesmo que ele (o valor do programa michi, de Petr Baudiš).
  */
 export const RAVE_EQUIVALENTE = 3500;
+
+/** Playouts da busca que confere se passar é seguro (iguais em todos os níveis). */
+const PLAYOUTS_DA_CONFERENCIA = 800;
+
+/** Passar é seguro se a chance do adversário, jogando primeiro, ficar abaixo disto. */
+const CHANCE_SEGURA = 0.4;
+
+/** Com menos playouts que isto (aparelho lento, tempo no fim), a conferência não vale e o computador joga. */
+const MINIMO_DA_CONFERENCIA = 200;
+
+/** Partidas de estimativa sem as quais o computador nem pensa em passar para ganhar. */
+const MINIMO_DA_ESTIMATIVA = 64;
+
+/** Teto padrão de nós da árvore (perto de 100 bytes cada um). */
+export const MAX_NOS = 500_000;
 
 /** Notas de partida (em playouts de mentira): cada uma soma visitas e vitórias. */
 export const PRIORS = Object.freeze({
@@ -58,6 +82,8 @@ export const PRIORS = Object.freeze({
      * partida), mas só é olhado de verdade quando os lances ficam abaixo disso.
      */
     passe: 2,
+    /** O mesmo, quando o adversário acabou de passar (50%: vale conferir se passar já ganha). */
+    passeResposta: 5,
 });
 
 /** Um lance na árvore da busca. */
@@ -118,6 +144,9 @@ class No {
  * @property {number} [komi] Pontos do branco (padrão KOMI, 7,5).
  * @property {number} [semente] Semente do sorteio (padrão 1): mesma semente, mesmo lance.
  * @property {() => number} [agora] Relógio em ms (padrão performance.now).
+ * @property {number} [maxNos] Teto de nós da árvore (padrão MAX_NOS).
+ * @property {number} [quantosMelhores] Tamanho da lista `melhores` (padrão 5).
+ * @property {number} [fatia] Em `buscarEmPartes`: ms de trabalho entre duas pausas (padrão 20).
  */
 
 /**
@@ -126,13 +155,14 @@ class No {
  * @property {number} linha -1 no passe.
  * @property {number} coluna -1 no passe.
  * @property {number} visitas Playouts de verdade por este lance.
- * @property {number} taxa Chance de vitória estimada para quem joga (0 a 1).
+ * @property {number} taxa Chance de vitória estimada para quem joga (0 a 1), só
+ *     dos playouts de verdade (sem a nota de partida).
  */
 
 /**
- * @typedef {LanceAvaliado & { playouts: number, melhores: LanceAvaliado[] }} ResultadoDaBusca
- * O lance escolhido (o mais visitado), quantos playouts a busca fez e os
- * até 5 lances mais visitados (para testes e, depois, para a tela).
+ * @typedef {LanceAvaliado & { playouts: number, nos: number, melhores: LanceAvaliado[] }} ResultadoDaBusca
+ * O lance escolhido (o mais visitado), quantos playouts a busca fez, quantos
+ * nós a árvore teve e os lances mais visitados (até `quantosMelhores`).
  */
 
 /**
@@ -142,17 +172,38 @@ class No {
  * @returns {ResultadoDaBusca}
  */
 export function buscar(motor, opcoes = {}) {
+    const busca = buscarEmPartes(motor, { ...opcoes, fatia: Infinity });
+    let passo = busca.next();
+    while (!passo.done) {
+        passo = busca.next();
+    }
+    return passo.value;
+}
+
+/**
+ * A mesma busca, em partes: a cada `fatia` ms de trabalho ela para num
+ * `yield`, com o motor na posição de partida. Quem chama continua com
+ * `next()` ou abandona a busca.
+ * @param {Motor} motor Volta como estava no fim (e em cada pausa).
+ * @param {OpcoesDaBusca} [opcoes]
+ * @returns {Generator<void, ResultadoDaBusca, void>}
+ */
+export function* buscarEmPartes(motor, opcoes = {}) {
     const {
         playouts = 1000,
         milissegundos = Infinity,
         komi = KOMI,
         semente = 1,
         agora = () => performance.now(),
+        maxNos = MAX_NOS,
+        quantosMelhores = 5,
+        fatia = 20,
     } = opcoes;
     const sortear = criarSorteio(semente);
     const inicio = motor.lances;
     const limiteDoPlayout = 3 * motor.tamanho * motor.tamanho;
-    const fimDoTempo = agora() + milissegundos;
+    const comeco = agora();
+    const fimDoTempo = comeco + milissegundos;
 
     // Sequência de lances de cada playout (árvore + simulação), para o RAVE.
     let sequencia = new Int32Array(limiteDoPlayout + 64);
@@ -165,15 +216,56 @@ export function buscar(motor, opcoes = {}) {
     const vezDaRaiz = motor.vez;
     // A partida já acabou (dois passes): não há o que procurar.
     if (motor.fim) {
-        return { ponto: PASSE, linha: -1, coluna: -1, visitas: 0, taxa: 0, playouts: 0, melhores: [] };
+        return { ponto: PASSE, linha: -1, coluna: -1, visitas: 0, taxa: 0, playouts: 0, nos: 0, melhores: [] };
     }
+
+    /** As pedras mortas da posição da raiz, estimadas só se fizerem falta (contagem prudente para quem joga). @type {Uint8Array | null} */
+    let mortas = null;
+    /** A estimativa gasta no máximo 1/4 do tempo (é a única parte sem pausa). */
+    const estimar = () => estimarPosicao(motor, undefined, () => agora() < comeco + milissegundos / 4);
+    // O adversário passou e a partida já é nossa com folga: passar a termina ganha.
+    if (motor.passesSeguidos === 1) {
+        const estimativa = estimar();
+        mortas = pedrasMortas(motor, vezDaRaiz, estimativa);
+        if (estimativa.playouts >= MINIMO_DA_ESTIMATIVA && passarGanha(motor, vezDaRaiz, komi, estimativa)) {
+            const chanceDoAdversario = yield* chanceSePassar(motor, { milissegundos: fimDoTempo - agora(), komi, agora, fatia });
+            if (chanceDoAdversario < CHANCE_SEGURA) {
+                // Vale pela busca toda, para pesar na soma dos Workers.
+                const visitas = Number.isFinite(playouts) ? playouts : PLAYOUTS_DA_CONFERENCIA;
+                const passe = { ponto: PASSE, linha: -1, coluna: -1, visitas, taxa: 1 - chanceDoAdversario };
+                return { ...passe, playouts: visitas, nos: 0, melhores: [passe] };
+            }
+        }
+    }
+    // Durante a busca o passe do adversário não conta: se o computador passar,
+    // o adversário ainda responde. (Volta ao valor certo nas pausas e no fim.)
+    const passesAntes = motor.passesSeguidos;
+    motor.passesSeguidos = 0;
+
     const raiz = new No(0, vezDaRaiz === PRETO ? BRANCO : PRETO);
-    expandir(motor, raiz);
+    let nos = expandir(motor, raiz);
+    /** Vitórias da nota de partida de cada lance da raiz (fora da taxa devolvida). */
+    const vitoriasDePartida = new Map(raiz.filhos?.map(filho => [filho, filho.vitorias]));
 
     let feitos = 0;
     /** @type {No[]} */
     const caminho = [];
-    while (feitos < playouts && (feitos % 16 !== 0 || agora() < fimDoTempo)) {
+    let proximaPausa = comeco + fatia;
+    while (feitos < playouts) {
+        // O relógio só é lido a cada 16 playouts.
+        if (feitos % 16 === 0) {
+            const momento = agora();
+            // Os 16 primeiros saem sempre: sem nenhum, o lance seria só palpite.
+            if (feitos > 0 && momento >= fimDoTempo) {
+                break;
+            }
+            if (momento >= proximaPausa) {
+                motor.passesSeguidos = passesAntes;
+                yield;
+                motor.passesSeguidos = 0;
+                proximaPausa = agora() + fatia;
+            }
+        }
         // Uma raiz só com o passe: não há o que procurar.
         if (raiz.filhos?.length === 1 && raiz.filhos[0].lance === PASSE) {
             break;
@@ -202,8 +294,21 @@ export function buscar(motor, opcoes = {}) {
             sequencia[tamanhoDaSequencia++] = filho.lance;
             caminho.push(filho);
             no = filho;
-            if (no.filhos === null && no.reais >= 1 && !motor.fim) {
-                expandir(motor, no);
+            if (no.filhos === null && no.reais >= 1 && nos < maxNos && !motor.fim) {
+                nos += expandir(motor, no);
+            }
+        }
+
+        // Dois passes dentro da árvore: a contagem é sem as pedras mortas da
+        // raiz. A 1ª vez volta à raiz para estimá-las e refaz o caminho.
+        const fimNaArvore = motor.fim;
+        if (fimNaArvore && !mortas) {
+            while (motor.lances > inicio) {
+                motor.desfazer();
+            }
+            mortas = pedrasMortas(motor, vezDaRaiz, estimar());
+            for (let k = 0; k < tamanhoDaSequencia; k++) {
+                sequencia[k] === PASSE ? motor.passar() : motor.jogar(sequencia[k]);
             }
         }
 
@@ -218,7 +323,7 @@ export function buscar(motor, opcoes = {}) {
             sequencia[tamanhoDaSequencia++] = lanceDoPlayout(motor, sortear);
         }
         // Empate (só com komi inteiro) conta para o branco.
-        const vencedor = motor.saldoDeArea() - komi > 0 ? PRETO : BRANCO;
+        const vencedor = motor.saldoDeArea(fimNaArvore && mortas ? mortas : undefined) - komi > 0 ? PRETO : BRANCO;
 
         // 4. Retropropagação. A cor de cada lance da sequência alterna a
         //    partir da vez da raiz (a busca nunca faz dois lances seguidos
@@ -261,6 +366,7 @@ export function buscar(motor, opcoes = {}) {
         }
         feitos++;
     }
+    motor.passesSeguidos = passesAntes;
 
     const filhos = [...(raiz.filhos ?? [])].sort((a, b) => b.reais - a.reais || b.nota - a.nota);
     /** @param {No} filho @returns {LanceAvaliado} */
@@ -269,11 +375,37 @@ export function buscar(motor, opcoes = {}) {
         linha: filho.lance === PASSE ? -1 : motor.linhaDe(filho.lance),
         coluna: filho.lance === PASSE ? -1 : motor.colunaDe(filho.lance),
         visitas: filho.reais,
-        taxa: filho.vitorias / filho.visitas,
+        taxa: filho.reais > 0 ? (filho.vitorias - (vitoriasDePartida.get(filho) ?? 0)) / filho.reais : 0,
     });
-    const melhores = filhos.slice(0, 5).map(avaliado);
+    const melhores = filhos.slice(0, quantosMelhores).map(avaliado);
     const escolhido = melhores[0] ?? { ponto: PASSE, linha: -1, coluna: -1, visitas: 0, taxa: 0 };
-    return { ...escolhido, playouts: feitos, melhores };
+    return { ...escolhido, playouts: feitos, nos, melhores };
+}
+
+/**
+ * A chance de vitória do adversário se a cor da vez passar e ele puder jogar.
+ * A semente é fixa, para os Workers concordarem. Sem playouts suficientes, 1.
+ * @param {Motor} motor Volta como estava (e em cada pausa).
+ * @param {OpcoesDaBusca} opcoes Tempo, komi, relógio e fatia.
+ * @returns {Generator<void, number, void>}
+ */
+function* chanceSePassar(motor, opcoes) {
+    const passar = () => {
+        motor.passar();
+        motor.passesSeguidos = 0;
+    };
+    passar();
+    const busca = buscarEmPartes(motor, { ...opcoes, playouts: PLAYOUTS_DA_CONFERENCIA });
+    let passo = busca.next();
+    while (!passo.done) {
+        motor.desfazer();
+        yield;
+        passar();
+        passo = busca.next();
+    }
+    motor.desfazer();
+    const { taxa, playouts } = passo.value;
+    return playouts < MINIMO_DA_CONFERENCIA ? 1 : taxa;
 }
 
 /**
@@ -307,6 +439,7 @@ function escolherFilho(filhos, sortear) {
  * Mais o passe, sempre (nota de partida baixa: PRIORS.passe).
  * @param {Motor} motor
  * @param {No} no
+ * @returns {number} Quantos filhos criou.
  */
 function expandir(motor, no) {
     const cor = motor.vez;
@@ -323,9 +456,10 @@ function expandir(motor, no) {
     }
     // O passe está sempre entre os filhos, com nota de partida baixa.
     const passe = new No(PASSE, cor);
-    passe.somarPrior(PRIORS.igual, PRIORS.passe);
+    passe.somarPrior(PRIORS.igual, motor.passesSeguidos === 1 ? PRIORS.passeResposta : PRIORS.passe);
     filhos.push(passe);
     no.filhos = filhos;
+    return filhos.length;
 }
 
 /** Liberdades de trabalho da nota de partida. */

@@ -2421,6 +2421,16 @@ const { resultado: testador18a } = await import("./testes-testador-18a.js");
 totalPassou += testador18a.passou;
 totalFalhou += testador18a.falhou;
 
+// Testes da etapa 18b (teto da árvore, pedras mortas, níveis e Workers).
+const { resultado: etapa18b } = await import("./testes-etapa-18b.js");
+totalPassou += etapa18b.passou;
+totalFalhou += etapa18b.falhou;
+
+// Testes da etapa 18b escritos pelo testador (arquivo à parte).
+const { resultado: testador18b } = await import("./testes-testador-18b.js");
+totalPassou += testador18b.passou;
+totalFalhou += testador18b.falhou;
+
 // Resumo no topo da página.
 var resumo =existe(document.getElementById("resumo"), "#resumo");
 resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";
