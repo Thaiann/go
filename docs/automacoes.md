@@ -1,7 +1,7 @@
 # Automações do Claude Code (`.claude/`)
 
 Do projeto:
-- Hook `PostToolUse` (`hooks/trocar-versao.ps1`): ao editar um arquivo de `js/` ou `css/`, troca o `?v=` dos 4 HTML e refaz o import map com todos os módulos de `js/`.
+- Script `hooks/trocar-versao.ps1` (roda à mão, não é mais hook): troca o `?v=` dos 4 HTML e refaz o import map com todos os módulos de `js/`. Roda uma vez por etapa no `/fechar-etapa` (passo 2, antes da prova visual), ou quando o usuário quiser testar no meio da etapa. Até a etapa 17 era hook a cada edição (~35 versões numa sessão). Os testes automáticos não dependem dele: o Chrome headless usa perfil novo a cada rodada.
 - Subagentes: `revisor-do-mestre` (textos, mandarim do Mestre, linguagem para iniciantes) e `auditor-de-regras` (lógica contra as regras chinesas e casos sem teste). Só leem; não editam.
 
 Da configuração global (`~/.claude/`), que o Go usa pelas convenções:

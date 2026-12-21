@@ -1,26 +1,18 @@
-﻿# Hook PostToolUse: depois de o Claude Code editar um .js ou .css do jogo,
-# troca o "?v=AAAAMMDD+letras" de todos os <script> e <link> dos 4 HTML.
+﻿# Troca o "?v=AAAAMMDD+letras" de todos os <script> e <link> dos 4 HTML e refaz o import map.
 # Sem isso o navegador continua usando os arquivos antigos do cache.
+# Roda à mão, uma vez por etapa, no /fechar-etapa (antes da prova visual) ou quando o Thai
+# quiser testar no meio da etapa. Até a etapa 17 era hook a cada edição: ~35 versões numa sessão.
+# Uso (na raiz do projeto ou de qualquer pasta):
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .claude\hooks\trocar-versao.ps1 [-Projeto <pasta>]
 #
 # Formato da versão: data de hoje + letras que contam como um odômetro
 # (a, b, ..., z, za, zb, ...). Num dia novo, volta para "a".
 
+param([string] $Projeto = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent))
+
 $ErrorActionPreference = 'Stop'
-# Entrada e saída em UTF-8 (o PowerShell 5.1 usa a página de código antiga).
-[Console]::InputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-
-# O Claude Code manda os dados da ferramenta em JSON pela entrada padrão.
-$entrada = [Console]::In.ReadToEnd() | ConvertFrom-Json
-$arquivo = $entrada.tool_input.file_path
-if (-not $arquivo -or $arquivo -notmatch '\.(js|css)$') { exit 0 }
-
-$projeto = if ($env:CLAUDE_PROJECT_DIR) { $env:CLAUDE_PROJECT_DIR } else { $entrada.cwd }
-$caminhoCompleto = [IO.Path]::GetFullPath($arquivo)
-$pastaDoProjeto = [IO.Path]::GetFullPath($projeto).TrimEnd('\') + '\'
-# Só os arquivos do próprio jogo (js/ e css/), nunca os de fora do projeto.
-if (-not $caminhoCompleto.StartsWith($pastaDoProjeto, [StringComparison]::OrdinalIgnoreCase)) { exit 0 }
-$relativo = $caminhoCompleto.Substring($pastaDoProjeto.Length)
-if ($relativo -notmatch '^(js|css)\\') { exit 0 }
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$projeto = $Projeto
 
 $paginas = 'index.html', 'regras.html', 'testes.html', 'mestre.html' |
     ForEach-Object { Join-Path $projeto $_ } | Where-Object { Test-Path $_ }
@@ -64,13 +56,6 @@ $trocadas = foreach ($pagina in $paginas) {
     }
 }
 
-# Avisa o Claude Code (contexto extra) do que foi trocado.
-if ($trocadas) {
-    @{
-        hookSpecificOutput = @{
-            hookEventName     = 'PostToolUse'
-            additionalContext = "Hook: versão dos arquivos trocada para ?v=$nova em $($trocadas -join ', '). Não precisa trocar à mão."
-        }
-    } | ConvertTo-Json -Compress -Depth 3
-}
+if ($trocadas) { Write-Output "Versão trocada para ?v=$nova em $($trocadas -join ', ')." }
+else { Write-Output 'Nada trocado (nenhuma página com ?v= encontrada).' }
 exit 0

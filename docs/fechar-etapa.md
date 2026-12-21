@@ -3,10 +3,14 @@
 A skill `/fechar-etapa` é global (`~/.claude/skills/fechar-etapa/`) e lê este arquivo no passo 0. Aqui ficam só os passos que o Go acrescenta.
 
 - **Passo 1 (testes):** a convenção já roda `ferramentas/checar-tipos.ps1` ("Tipos OK") e `ferramentas/rodar-testes.ps1` ("N passaram, 0 falharam"). Para ver a página, abra http://localhost/go/testes.html, nunca como `file:///`. Etapa que mexe nas regras, no motor ou na IA roda também os testes pesados: `powershell -File ferramentas/rodar-testes.ps1 -Pesado` (alguns minutos; mostra a velocidade do motor).
-- **Passo 2 (tela):** o jogo fica em http://localhost/go/ (e as páginas regras.html e mestre.html). A prova visual é a skill global `verificar-site` (roteiro em `docs/verificar-site.md`, larguras 375 e 1280), em TODA etapa: etapa sem mudança na tela faz só o roteiro básico.
-- **Passo 5 (juiz):** se a etapa mexeu com textos, dicas ou falas do Mestre, chame também o `revisor-do-mestre`; se mexeu com a lógica das regras, o `auditor-de-regras` (`.claude/agents/`). O olhar de desempenho do juiz entra em mudanças no motor e na IA.
+- **Passo 2 (tela), antes da prova visual:** se a etapa mexeu em `js/` ou `css/`, troque a versão do cache uma vez: `powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/trocar-versao.ps1` (troca o `?v=` dos 4 HTML e refaz o import map). Depois disso, o jogo fica em http://localhost/go/ (e as páginas regras.html e mestre.html). A prova visual é a skill global `verificar-site` (roteiro em `docs/verificar-site.md`, larguras 375 e 1280), em TODA etapa: etapa sem mudança na tela faz só o roteiro básico.
+- **Passo 5 (juiz):** juiz sempre (e testador se o plano mandou). Os revisores extras custam caro (na etapa 17, o fechamento foi de 13% a 49% do limite de 5 h), então entram só no assunto deles:
+  - `revisor-do-mestre`: só se a etapa mexeu em fala ou texto do Mestre;
+  - `auditor-de-regras`: só se a etapa mexeu em regra do jogo (captura, suicídio, ko/superko, pontuação, fim de jogo). Motor, velocidade, IA e tela sem mudança de regra não chamam;
+  - `/code-review`: só em etapa de lógica grande, e só se o plano aprovado da etapa disse que entra.
+  O olhar de desempenho do juiz entra em mudanças no motor e na IA.
 - **Passo 7 (documentos), antes do commit:**
-  1. **Cache:** todos os `?v=` do index.html, regras.html, testes.html e mestre.html com o mesmo valor (o hook `trocar-versao` faz isso; só corrija se estiverem diferentes).
+  1. **Cache:** todos os `?v=` do index.html, regras.html, testes.html e mestre.html com o mesmo valor (o `trocar-versao.ps1` do passo 2 faz isso; se a etapa mudou `js/` ou `css/` depois do passo 2, rode-o de novo).
   2. **Plano:** em `docs/plano.md`, marque a etapa com `[x]` e resuma em uma linha o que ela entregou; marque as regras do Go que ficaram prontas, só se tiverem teste verde.
   3. **Regras do jogo:** se alguma regra mudou, atualize a página `regras.html` e o resumo rápido (`#painelResumo` no index.html).
   4. **README:** se a tela mudou bastante, refaça também os prints.

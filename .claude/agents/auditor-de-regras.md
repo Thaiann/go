@@ -1,6 +1,6 @@
 ---
 name: auditor-de-regras
-description: Audita a lógica das regras do Go (js/regras.js, e o que depende dela em js/analise.js e js/tutorial.js) contra as regras oficiais chinesas e procura casos sem teste no testes.html. Use depois de mudar a lógica do jogo ou antes de fechar uma etapa que mexeu em regras.
+description: Audita a lógica das regras do Go (js/regras.js, e o que depende dela em js/analise.js e js/tutorial.js) contra as regras oficiais chinesas e procura casos sem teste no testes.html. Use só quando a etapa mexer em regra do jogo (captura, suicídio, ko/superko, pontuação, fim de jogo); motor, velocidade, IA ou tela sem mudança de regra não chamam (custo alto).
 tools: Read, Grep, Glob
 model: opus
 ---

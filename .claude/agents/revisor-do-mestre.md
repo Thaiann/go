@@ -1,6 +1,6 @@
 ---
 name: revisor-do-mestre
-description: Revisa os textos que o jogador lê (falas do Mestre, lições, dicas, comentários, regras, botões e mensagens) e aponta o que foge das regras de escrita do projeto. Use depois de criar ou mudar textos em js/licoes.js, js/analise.js, js/dica.js, js/boasvindas.js, js/telalicoes.js, regras.html ou index.html.
+description: Revisa os textos que o jogador lê (falas do Mestre, lições, dicas, comentários, regras, botões e mensagens) e aponta o que foge das regras de escrita do projeto. Use só quando a etapa criar ou mudar fala ou texto do Mestre (lições, dicas, comentários) em js/licoes.js, js/analise.js, js/dica.js, js/boasvindas.js, js/telalicoes.js, regras.html ou index.html.
 tools: Read, Grep, Glob
 model: sonnet
 ---
