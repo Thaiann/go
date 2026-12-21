@@ -1,5 +1,5 @@
 ﻿# Roda o testes.html no Chrome sem janela (headless), pelo WAMP, e mostra
-# o resumo e as falhas. Usado pelo hook Stop (.claude/hooks/rodar-testes.ps1)
+# o resumo e as falhas. Usado pelo hook Stop global e pelo /fechar-etapa
 # e à mão:  powershell -File ferramentas/rodar-testes.ps1
 #
 # Código de saída: 0 = tudo verde; 1 = teste falhou ou a página quebrou;

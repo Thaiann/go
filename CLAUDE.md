@@ -12,13 +12,14 @@ As regras desses arquivos valem tanto quanto as daqui; só ficam separadas para 
 - `docs/regras-de-codigo.md`: **antes de escrever ou mudar `.js`, `.css` ou `.html`** (só JS puro e sem terceiros, módulos ES e import map, JSDoc + `@ts-check`, JS mais atual, prioridades, comentários, regras.js separado de tela.js, teste para toda regra nova, `?v=`).
 - `docs/textos-e-mestre.md`: **antes de mexer em texto, tela, dica, lição ou fala** (público iniciante, regra chinesa sem simplificar, mandarim do Mestre, atualizar regras.html e o resumo quando uma regra mudar).
 - `docs/plano.md`: plano das etapas (v1 e v2) e a lista das regras do Go; é onde se marca a etapa feita.
-- `docs/automacoes.md`: hooks, skill `/fechar-etapa` e subagentes do `.claude/`.
+- `docs/automacoes.md`: hooks e subagentes do `.claude/`, e o que vem da configuração global.
+- `docs/fechar-etapa.md`: passos do Go que a skill global `/fechar-etapa` acrescenta (cache `?v=`, plano, regras.html, push da `versao-2`).
 
 ## Regras de trabalho (sempre valem)
 
-- Ao fim de cada etapa: rodar os testes e a checagem de tipos, me resumir o que mudou e como testar, marcar a etapa como feita no plano (`docs/plano.md`) e fazer commit com mensagem em português.
+- Ao fim de cada etapa: sugira que eu digite `/fechar-etapa` (skill global; os passos do Go estão em `docs/fechar-etapa.md`): testes e checagem de tipos, juiz, plano marcado em `docs/plano.md`, resumo do que mudou e como testar, e commit com mensagem em português.
 - Uma etapa por vez. Ao terminar uma etapa, pare e espere eu testar antes de seguir.
 - Seja proativo: melhoria segura, gratuita e reversível, aplique; melhoria que muda a cara ou o jeito de jogar, explique em linguagem simples, recomende e espere meu ok; técnica mais avançada que eu não pedi, sugira e explique o ganho.
 - No navegador do app, abra o jogo e os testes sempre pelo WAMP (http://localhost/go/ e http://localhost/go/testes.html), nunca como arquivo (file:///).
-- Versão 2: trabalhar só na branch `versao-2`, sem `git push` e sem mexer na `main` até eu pedir (a v1 está na etiqueta `v1.0`). Não mude a visibilidade do repositório nem as configurações do GitHub Pages sem eu pedir.
+- Versão 2: trabalhar só na branch `versao-2` (a v1 está na etiqueta `v1.0`). No fechamento de etapa, com o meu ok, dá para enviar a `versao-2` ao GitHub como cópia (`git push -u origin versao-2`); lembre que o repositório é público. A `main` e o GitHub Pages só quando eu pedir. Não mude a visibilidade do repositório nem as configurações do GitHub Pages sem eu pedir.
 - A cada etapa com algo visível, atualize o README.md (vitrine pública do projeto).
