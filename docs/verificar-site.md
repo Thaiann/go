@@ -1,8 +1,8 @@
 # Roteiro da prova visual do Go
 
-O que a skill global `verificar-site` faz no Go em toda etapa (o índice fica no `CLAUDE.md`). Larguras: 375 px (celular) e 1280 px (computador). Prints em `prints/etapa-<n>/` (fora do Git).
+O que a skill global `verificar-site` faz no Go em cada etapa que mexe no que aparece na tela, no navegador embutido do Code (o índice fica no `CLAUDE.md`; etapa só de motor, regras, IA ou testes grava `prints/etapa-<n>/PULADA.txt` com o motivo). Larguras: 375 px (celular) e 1280 px (computador). Prints em `prints/etapa-<n>/` (fora do Git).
 
-Roteiro básico, nas duas larguras (prova que nada quebrou, mesmo em etapa sem mudança na tela):
+Roteiro básico, nas duas larguras (prova que nada quebrou em volta do que a etapa mudou):
 
 1. Abrir http://localhost/go/. Se aparecer a abertura (pergaminho "Clique ou toque para começar"), clicar nela. Se houver partida salva, pode usar "Continuar a partida salva" no lugar dos passos 2 e 3 (anote no LEIAME). Print `<largura>-01-inicio`.
 2. Clicar em "9x9". Na tela "Quem vai jogar?", digitar um nome para cada jogador se estiver vazio e clicar em "Começar".

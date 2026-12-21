@@ -17,7 +17,7 @@ As regras desses arquivos valem tanto quanto as daqui; só ficam separadas para 
 - `docs/decisoes.md`: **antes de mudar algo já decidido** (decisões do jogo, do visual e da v2, com o porquê; decisão nova entra lá).
 - `docs/plano.md`: plano das etapas (v1 e v2) e a lista das regras do Go; é onde se marca a etapa feita.
 - `docs/automacoes.md`: hooks e subagentes do `.claude/`, e o que vem da configuração global.
-- `docs/verificar-site.md`: roteiro da prova visual (o que a skill global `verificar-site` faz no Go em toda etapa).
+- `docs/verificar-site.md`: roteiro da prova visual (o que a skill global `verificar-site` faz no Go em etapa que mexe na tela).
 - `docs/fechar-etapa.md`: passos do Go que a skill global `/fechar-etapa` acrescenta (cache `?v=`, plano, regras.html, push da `versao-2`).
 
 ## Regras de trabalho (sempre valem)
