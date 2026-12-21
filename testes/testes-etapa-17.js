@@ -19,6 +19,9 @@ let falhou = 0;
  * @param {() => void} funcao
  */
 function teste(nome, funcao) {
+    // Progresso para o rodar-testes.ps1 (lê o console do Chrome): se a
+    // página travar, ele diz em qual teste parou.
+    console.info("[teste] " + nome);
     const item = document.createElement("li");
     try {
         funcao();

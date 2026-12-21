@@ -37,6 +37,9 @@ var totalFalhou = 0;
  * @param {() => void} funcao
  */
 function teste(nome, funcao) {
+    // Progresso para o rodar-testes.ps1 (lê o console do Chrome): se a
+    // página travar, ele diz em qual teste parou.
+    console.info("[teste] " + nome);
     var item = document.createElement("li");
     try {
         funcao();
@@ -2407,6 +2410,16 @@ teste("Superko: quando só ele impede, a dica não aponta e o Mestre passa", () 
 const { resultado: etapa17 } = await import("./testes-etapa-17.js");
 totalPassou += etapa17.passou;
 totalFalhou += etapa17.falhou;
+
+// Testes da etapa 18a (heurísticas e busca do adversário computador).
+const { resultado: etapa18 } = await import("./testes-etapa-18.js");
+totalPassou += etapa18.passou;
+totalFalhou += etapa18.falhou;
+
+// Testes da etapa 18a escritos pelo testador (arquivo à parte).
+const { resultado: testador18a } = await import("./testes-testador-18a.js");
+totalPassou += testador18a.passou;
+totalFalhou += testador18a.falhou;
 
 // Resumo no topo da página.
 var resumo =existe(document.getElementById("resumo"), "#resumo");

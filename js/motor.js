@@ -196,6 +196,9 @@ export class Motor {
         }
         motor.#superko = true;
         motor.vez = jogo.vez;
+        // "Continuar jogando" zera os passes do jogo depois de dois passes
+        // seguidos: o motor segue o jogo, senão ficaria no fim (etapa 18a).
+        motor.passesSeguidos = jogo.passesSeguidos;
         return motor;
     }
 
@@ -304,6 +307,72 @@ export class Motor {
             pedra = this.#proxima[pedra];
         } while (pedra !== ponto);
         return liberdades;
+    }
+
+    /**
+     * Escreve em `saida` as liberdades de verdade (sem repetir) do grupo
+     * da pedra no ponto, parando ao chegar em `maximo` (para saber se um
+     * grupo está em atari basta pedir 2). Usado pelas heurísticas do
+     * adversário computador (js/heuristicas.js).
+     * @param {number} ponto
+     * @param {Int32Array} saida Precisa caber `maximo` pontos.
+     * @param {number} maximo
+     * @returns {number} Quantas liberdades foram escritas (até `maximo`).
+     */
+    liberdadesEm(ponto, saida, maximo) {
+        if (this.#casas[ponto] !== PRETO && this.#casas[ponto] !== BRANCO) {
+            return 0;
+        }
+        const geracao = this.#novaGeracao();
+        let quantas = 0;
+        let pedra = ponto;
+        do {
+            for (const direcao of this.#direcoes) {
+                const vizinho = pedra + direcao;
+                if (this.#casas[vizinho] === VAZIO && this.#visitado[vizinho] !== geracao) {
+                    this.#visitado[vizinho] = geracao;
+                    saida[quantas++] = vizinho;
+                    if (quantas >= maximo) {
+                        return quantas;
+                    }
+                }
+            }
+            pedra = this.#proxima[pedra];
+        } while (pedra !== ponto);
+        return quantas;
+    }
+
+    /**
+     * Escreve em `saida` as pedras do grupo da pedra no ponto.
+     * @param {number} ponto
+     * @param {Int32Array} saida Precisa caber o grupo inteiro (`total` sempre cabe).
+     * @returns {number} Quantas pedras foram escritas.
+     */
+    pedrasEm(ponto, saida) {
+        if (this.#casas[ponto] !== PRETO && this.#casas[ponto] !== BRANCO) {
+            return 0;
+        }
+        let quantas = 0;
+        let pedra = ponto;
+        do {
+            saida[quantas++] = pedra;
+            pedra = this.#proxima[pedra];
+        } while (pedra !== ponto);
+        return quantas;
+    }
+
+    /**
+     * A pedra que representa o grupo (a mesma para todas as pedras dele):
+     * serve para não olhar o mesmo grupo duas vezes.
+     * @param {number} ponto Um ponto com pedra.
+     */
+    raizDe(ponto) {
+        return this.#raiz[ponto];
+    }
+
+    /** Os 4 deslocamentos para os vizinhos (cima, baixo, esquerda, direita). Não altere. */
+    get direcoes() {
+        return this.#direcoes;
     }
 
     /**
@@ -432,6 +501,34 @@ export class Motor {
     contarArea() {
         const pedras = new Int32Array(3);
         const territorio = new Int32Array(3);
+        this.#contar(pedras, territorio);
+        const area = new Int32Array(3);
+        area[PRETO] = pedras[PRETO] + territorio[PRETO];
+        area[BRANCO] = pedras[BRANCO] + territorio[BRANCO];
+        return { pedras, territorio, area };
+    }
+
+    /**
+     * Área do preto menos a do branco (sem komi), sem criar objetos: é a
+     * contagem do fim de cada partida rápida do MCTS (js/busca.js).
+     */
+    saldoDeArea() {
+        const pedras = this.#pedrasContadas.fill(0);
+        const territorio = this.#territorioContado.fill(0);
+        this.#contar(pedras, territorio);
+        return pedras[PRETO] + territorio[PRETO] - pedras[BRANCO] - territorio[BRANCO];
+    }
+
+    /** Arrays reaproveitados por `saldoDeArea`. */
+    #pedrasContadas = new Int32Array(3);
+    #territorioContado = new Int32Array(3);
+
+    /**
+     * Soma pedras e território de cada cor nos arrays dados (índice = cor).
+     * @param {Int32Array} pedras Zerado.
+     * @param {Int32Array} territorio Zerado.
+     */
+    #contar(pedras, territorio) {
         const geracao = this.#novaGeracao();
         for (let inicio = 0; inicio < this.total; inicio++) {
             const casa = this.#casas[inicio];
@@ -468,10 +565,6 @@ export class Motor {
                 territorio[encosta] += tamanhoDaRegiao;
             }
         }
-        const area = new Int32Array(3);
-        area[PRETO] = pedras[PRETO] + territorio[PRETO];
-        area[BRANCO] = pedras[BRANCO] + territorio[BRANCO];
-        return { pedras, territorio, area };
     }
 
     // -----------------------------------------------------------------

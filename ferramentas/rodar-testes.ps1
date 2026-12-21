@@ -4,11 +4,14 @@
 # Testes pesados (testes.html?pesado: milhares de partidas do motor e a
 # medida de velocidade; leva alguns minutos), no fechamento da etapa:
 #           powershell -File ferramentas/rodar-testes.ps1 -Pesado
+# Teto de tempo (-Teto, em segundos; padrão 300 no pesado e 90 no normal):
+# passou dele, encerra o Chrome e diz em qual teste a página parou. No
+# pesado, mostra o progresso a cada 15 s.
 #
-# Código de saída: 0 = tudo verde; 1 = teste falhou ou a página quebrou;
-# 2 = não deu para rodar (sem Chrome, ou o WAMP desligado).
+# Código de saída: 0 = tudo verde; 1 = teste falhou, a página quebrou ou
+# passou do teto; 2 = não deu para rodar (sem Chrome, ou o WAMP desligado).
 
-param([switch]$Pesado)
+param([switch]$Pesado, [int]$Teto = 0)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -31,17 +34,73 @@ try {
     exit 2
 }
 
+# Teto de tempo: passou dele, o Chrome é encerrado e o script diz em qual
+# teste a página parou (uma página presa num laço nunca terminaria sozinha).
+if ($Teto -le 0) { $Teto = if ($Pesado) { 300 } else { 90 } }
+
 # Perfil temporário próprio: não mexe no Chrome do usuário, mesmo se estiver aberto.
 $perfil = Join-Path $env:TEMP "go-testes-chrome-$PID"
-# O Chrome escreve avisos no stderr; no PowerShell 5.1 isso vira erro com 'Stop'.
-$ErrorActionPreference = 'Continue'
-try {
-    $html = & $chrome --headless=new --disable-gpu --no-first-run --user-data-dir="$perfil" `
-        --virtual-time-budget=10000 --dump-dom "${endereco}?t=$(Get-Date -Format yyyyMMddHHmmss)$(if ($Pesado) { '&pesado' })" 2>$null |
-        Out-String
-} finally {
-    Remove-Item $perfil -Recurse -Force -ErrorAction SilentlyContinue
+# Saída da página (o HTML final) e log do Chrome, com o console da página:
+# cada teste escreve "[teste] nome" antes de rodar (testes.js), e é daí
+# que sai o progresso. Com o $PID no nome (duas rodadas ao mesmo tempo não se
+# atrapalham); apagados no fim, menos o log de uma rodada que passou do teto.
+$saida = Join-Path $env:TEMP "go-testes-saida-$PID.html"
+$log = Join-Path $env:TEMP "go-testes-progresso-$PID.log"
+$utf8 = [Text.UTF8Encoding]::new($false)
+
+# Lê um arquivo que o Chrome ainda pode estar escrevendo.
+function Read-Compartilhado([string] $caminho) {
+    if (-not (Test-Path $caminho)) { return '' }
+    $fluxo = [IO.File]::Open($caminho, 'Open', 'Read', 'ReadWrite')
+    try { return [IO.StreamReader]::new($fluxo, $utf8).ReadToEnd() } finally { $fluxo.Dispose() }
 }
+
+# Os nomes dos testes que já começaram, na ordem, tirados do log.
+function Get-TestesIniciados {
+    @([regex]::Matches((Read-Compartilhado $log), '"\[teste\] (.*?)", source:') |
+        ForEach-Object { $_.Groups[1].Value })
+}
+
+$url = "${endereco}?t=$(Get-Date -Format yyyyMMddHHmmss)$(if ($Pesado) { '&pesado' })"
+$argumentos = "--headless=new --disable-gpu --no-first-run --user-data-dir=`"$perfil`" " +
+    "--enable-logging=stderr --v=0 --virtual-time-budget=10000 --dump-dom `"$url`""
+$inicio = Get-Date
+$processo = Start-Process $chrome -ArgumentList $argumentos -PassThru -WindowStyle Hidden `
+    -RedirectStandardOutput $saida -RedirectStandardError $log
+$ultimoAviso = $inicio
+$estourou = $false
+while (-not $processo.HasExited) {
+    Start-Sleep -Seconds 2
+    $passou = ((Get-Date) - $inicio).TotalSeconds
+    if ($passou -ge $Teto) { $estourou = $true; break }
+    # Progresso a cada 15 s (aparece só em rodada longa: a normal leva poucos segundos).
+    if (((Get-Date) - $ultimoAviso).TotalSeconds -ge 15) {
+        $iniciados = Get-TestesIniciados
+        Write-Output ("[{0:mm\:ss}] {1} testes começados; agora: {2}" -f [timespan]::FromSeconds($passou), $iniciados.Count, ($iniciados | Select-Object -Last 1))
+        $ultimoAviso = Get-Date
+    }
+}
+
+# Encerra o Chrome desta rodada (só os processos com o perfil dela).
+function Stop-ChromeDaRodada {
+    Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($perfil) } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
+if ($estourou) {
+    Stop-ChromeDaRodada
+    $iniciados = Get-TestesIniciados
+    Start-Sleep -Seconds 1
+    Remove-Item $perfil -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Output "Testes encerrados: passou do teto de $Teto s. $($iniciados.Count) testes começaram; a página parou em: $($iniciados | Select-Object -Last 1)"
+    Write-Output "Log do Chrome (console da página): $log"
+    exit 1
+}
+Stop-ChromeDaRodada
+Remove-Item $perfil -Recurse -Force -ErrorAction SilentlyContinue
+$html = Read-Compartilhado $saida
+Remove-Item $saida, $log -Force -ErrorAction SilentlyContinue
 
 $resumo = [regex]::Match($html, '<p id="resumo"[^>]*>([^<]*)</p>').Groups[1].Value
 $falhas = @([regex]::Matches($html, '<li class="falhou">([^<]*)</li>') |
@@ -53,9 +112,9 @@ if (-not $resumo) {
     exit 1
 }
 Write-Output "Testes: $resumo"
-# A medida de velocidade do motor (só no modo pesado).
-$velocidade = [regex]::Match($html, '<li class="medida" id="velocidade">([^<]*)</li>').Groups[1].Value
-if ($velocidade) { Write-Output ([Net.WebUtility]::HtmlDecode($velocidade)) }
+# As medidas de velocidade (motor e busca; só no modo pesado).
+[regex]::Matches($html, '<li class="medida"[^>]*>([^<]*)</li>') |
+    ForEach-Object { Write-Output ([Net.WebUtility]::HtmlDecode($_.Groups[1].Value)) }
 if ($falhas.Count -gt 0) {
     $falhas | Select-Object -First 15 | Write-Output
     exit 1
