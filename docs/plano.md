@@ -40,8 +40,9 @@ Em toda etapa: **Teto** = no máximo 3 tentativas para o mesmo erro; depois, par
   - [x] 18a. Busca e heurísticas puras, sem tela (padrões 3x3, atari, não tapar o próprio olho).
     - Pronto quando: cada heurística com testes de posição; a busca acha o lance certo em pelo menos 10 posições de teste (captura, salvar grupo, não tapar olho). · Tamanho M / M · Testador: entra.
     - Entregue (2026-12-21): `js/heuristicas.js` (padrões 3x3 do MoGo, olho verdadeiro, atari, política do playout) e `js/busca.js` (MCTS com RAVE e notas de partida; passe sempre na árvore); 11 posições de teste certas com 3 sementes no pesado; ≈4.200-5.100 playouts/s no 9x9 (Node); `rodar-testes.ps1` com teto de tempo e progresso.
-  - [ ] 18b. Web Workers paralelos (`navigator.hardwareConcurrency`) e 5 níveis.
+  - [x] 18b. Web Workers paralelos (`navigator.hardwareConcurrency`) e 5 níveis.
     - Pronto quando: no 9x9, o nível 5 ganha pelo menos 90% de 100 partidas contra o nível 1 e cada nível ganha pelo menos 60% de 50 partidas contra o anterior; tempo por lance até 1 s no nível 1 e até 5 s no nível 5 no 19x19; nenhuma tarefa acima de 50 ms na thread principal durante a busca; cancelar ou desfazer no meio da busca não deixa lance fantasma. · Tamanho G / M · Testador: entra.
+    - Entregue (2026-12-21): `js/adversario.js`, `js/trabalhador.js`, `js/niveis.js` e `js/mortas.js`; no 9x9, nível 5 x 1: 100 de 100; 5 x 4: 80%, 4 x 3: 88%, 3 x 2: 98%, 2 x 1: 92% (50 partidas cada); no 19x19, até 0,2 s por lance no nível 1 e 2,6 s no nível 5; nenhuma tarefa acima de 50 ms na tela; cancelar em 0,2 ms, sem lance fantasma. Ainda sem tela (18c).
   - [ ] 18c. Integração (ok): onde o adversário aparece, o Mestre das lições usando o motor, o computador sugerindo os grupos mortos na contagem.
     - Pronto quando: as partes com ok aprovadas; partida contra o computador do começo à contagem nas duas larguras da prova visual; testes antigos das lições verdes. · Tamanho M / M · Testador: entra (contagem).
 - [ ] 19. Revisão e biblioteca, em três partes:
