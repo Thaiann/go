@@ -28,24 +28,55 @@ O plano das etapas e a lista das regras do Go (o índice fica no `CLAUDE.md`). A
 
 ## Plano da versão 2 (branch `versao-2`)
 
-Roteiro aprovado em 2026-12-18. "(ok)" = a parte que muda a cara ou o jeito de jogar espera o ok do usuário.
+Roteiro aprovado em 2026-12-18; revisado em 2026-12-21 com as sugestões do juiz (cada etapa com "pronto quando", teto, tamanho e testador; 18, 19 e 26 divididas). "(ok)" = a parte que muda a cara ou o jeito de jogar espera o ok do usuário.
+
+Em toda etapa: **Teto** = no máximo 3 tentativas para o mesmo erro; depois, parar e contar. **Tamanho** = trabalho / uso do plano (P/M/G). **Prova visual** (skill `verificar-site`, `docs/verificar-site.md`) em toda etapa, mesmo sem mudança na tela. Testes pesados (milhares de partidas, partidas entre níveis, medidas de velocidade) ficam numa página à parte (`testes.html?pesado`), rodada no fechamento da etapa; o `testes.html` normal leva só uma amostra pequena, para não estourar os 10 s do `rodar-testes.ps1` nem deixar o hook Stop lento.
 
 - [x] 16. Base moderna: módulos ES com import map, estado compartilhado sem variáveis globais soltas, JSDoc + `@ts-check` em tudo com checagem de tipos automática, um relógio único de animação (requestAnimationFrame) no lugar dos `setInterval`, correção do bug do "Continuar jogando" (revisão e .sgf) e testes dos casos de borda que faltavam. A tela não muda.
-- [ ] 17. Motor rápido de Go (`js/motor.js`): tabuleiro em array tipado, grupos incrementais, desfazer por pilha, hash Zobrist, superko posicional (regra chinesa oficial), conferido contra `js/regras.js` em milhares de partidas sorteadas.
-- [ ] 18. Adversário computador: Monte Carlo Tree Search com RAVE e heurísticas de Go em Web Workers paralelos, 5 níveis (ok: onde aparece, Mestre das lições usando o motor, sugestão de mortos na contagem).
-- [ ] 19. Revisão com árvore de variações, SGF completo (variações e comentários), biblioteca de partidas no IndexedDB e gráfico de quem está ganhando (ok: layout).
-- [ ] 20. App instalável e offline (PWA): manifest, ícones desenhados por script próprio, Service Worker com cache versionado, aviso de nova versão (ok: botão Instalar).
-- [ ] 21. Animações: pedra caindo, capturas se desfazendo em pixels, View Transitions entre telas, brilho e partículas, tudo respeitando "reduzir movimento" (ok).
+- [ ] 17. Motor rápido de Go (`js/motor.js`): tabuleiro em array tipado, grupos incrementais, desfazer por pilha, hash Zobrist, superko posicional (regra chinesa oficial), conferido contra `js/regras.js` em milhares de partidas sorteadas. O superko entra também em `js/regras.js` (com teste), para a tela e o motor concordarem sobre o que é lance permitido; `regras.html` e o resumo rápido explicam a regra.
+  - Pronto quando: tipos OK; teste diferencial com 2.000 partidas sorteadas no 9x9 e 500 no 19x19, lance a lance contra `regras.js` (permitido, capturas, contagem), com 0 divergências; pelo menos 5 testes de superko (inclusive ko triplo); desfazer pela pilha volta ao hash Zobrist inicial em 100% das partidas; partidas aleatórias por segundo medidas no 9x9 (meta: pelo menos 20 vezes mais rápido que `regras.js`); `regras.html`, resumo e a regra do superko marcada aqui. · Tamanho M / M · Testador: entra.
+- [ ] 18. Adversário computador: Monte Carlo Tree Search com RAVE e heurísticas de Go, em três partes:
+  - [ ] 18a. Busca e heurísticas puras, sem tela (padrões 3x3, atari, não tapar o próprio olho).
+    - Pronto quando: cada heurística com testes de posição; a busca acha o lance certo em pelo menos 10 posições de teste (captura, salvar grupo, não tapar olho). · Tamanho M / M · Testador: entra.
+  - [ ] 18b. Web Workers paralelos (`navigator.hardwareConcurrency`) e 5 níveis.
+    - Pronto quando: no 9x9, o nível 5 ganha pelo menos 90% de 100 partidas contra o nível 1 e cada nível ganha pelo menos 60% de 50 partidas contra o anterior; tempo por lance até 1 s no nível 1 e até 5 s no nível 5 no 19x19; nenhuma tarefa acima de 50 ms na thread principal durante a busca; cancelar ou desfazer no meio da busca não deixa lance fantasma. · Tamanho G / M · Testador: entra.
+  - [ ] 18c. Integração (ok): onde o adversário aparece, o Mestre das lições usando o motor, o computador sugerindo os grupos mortos na contagem.
+    - Pronto quando: as partes com ok aprovadas; partida contra o computador do começo à contagem nas duas larguras da prova visual; testes antigos das lições verdes. · Tamanho M / M · Testador: entra (contagem).
+- [ ] 19. Revisão e biblioteca, em três partes:
+  - [ ] 19a. Árvore de variações e SGF completo (variações e comentários).
+    - Pronto quando: ler e gravar um SGF com variações e comentários e ler de novo dá a mesma árvore (pelo menos 5 arquivos de teste, um deles gerado por outro programa de Go); partidas e .sgf antigos continuam abrindo. · Tamanho M / M · Testador: entra.
+  - [ ] 19b. Biblioteca de partidas no IndexedDB.
+    - Pronto quando: salva, lista, abre e apaga; a partida salva no localStorage (`jogoDeGo.partidaSalva`) continua abrindo (migração testada). · Tamanho M / P · Testador: entra (dados salvos).
+  - [ ] 19c. Gráfico de quem está ganhando, pela avaliação do motor (ok: layout e gráfico).
+    - Pronto quando: ok do layout; o gráfico se calcula sem travar a tela (Worker). · Tamanho M / M · Testador: não.
+- [ ] 20. App instalável e offline (PWA): manifest, ícones desenhados por script próprio, Service Worker com cache versionado, aviso de nova versão (ok: botão Instalar e ícones). O número do cache sai do mesmo `?v=` do hook `trocar-versao`, e no localhost o Service Worker não prende arquivo velho (estratégia escrita em `docs/decisoes.md`).
+  - Pronto quando: o DevTools (Application/Lighthouse) mostra o app instalável com manifest válido; com a rede desligada, depois da 1ª visita, abrem a partida, as regras e as lições; versão nova apaga o cache antigo e mostra o aviso; ok no botão e nos ícones. · Tamanho M / M · Testador: só se mexer na lógica do cache.
+- [ ] 21. Animações: pedra caindo, capturas se desfazendo em pixels, View Transitions entre telas, brilho e partículas, tudo respeitando "reduzir movimento" (ok). As animações não dependem do desenho da pedra, para continuarem valendo quando as pedras mudarem na 22d.
+  - Pronto quando: cada animação aparece; com "reduzir movimento" nenhuma roda; o estado do jogo não muda (testes verdes); 60 fps no 19x19 com captura grande, no notebook e em 375 px; ok. · Tamanho M / M · Testador: não.
 - [ ] 22. Gráficos (ok), no estilo 16 bits caprichado com luz e efeitos modernos (arte original, inspirada em jogos atuais de pixel art, sem copiar nenhum). Dividida em partes, cada uma testada e aprovada antes da próxima:
-  - [ ] 22a. Luz e efeitos: fundo em WebGL2 com shaders num OffscreenCanvas em Worker, luz da lua e das lanternas no cenário e no tabuleiro, brilho, reflexo no lago, profundidade na paisagem; 60 fps.
+  - [ ] 22a. Luz e efeitos: fundo em WebGL2 com shaders num OffscreenCanvas em Worker, luz da lua e das lanternas no cenário e no tabuleiro, brilho, reflexo no lago, profundidade na paisagem; meta de 60 fps (pronto com pelo menos 55 de média).
+    - Pronto quando: pelo menos 55 fps médios em 1280 e 375 px (no notebook do usuário e no celular dele); sem WebGL2 ou OffscreenCanvas volta sozinho para o fundo atual (testado forçando a falha); para com "reduzir movimento" e com `data-sem-fundo`; thread principal livre; ok. · Tamanho G / M · Testador: não.
   - [ ] 22b. Mestre redesenhado em 16 bits (cerca de 15 cores, 3 a 4 tons por parte, luz de um lado, contorno colorido, mais quadros de animação): primeiro uma amostra para aprovar, depois todas as poses e expressões.
+    - Pronto quando: amostra aprovada antes do resto; todas as poses e expressões de hoje refeitas, sem perder nenhuma; `mestre.html` mostra todas; paleta conferida por script (cerca de 15 cores); ok final. · Tamanho M / M · Testador: não.
   - [ ] 22c. Os 4 personagens redesenhados no mesmo estilo.
-  - [ ] 22d. Pedras e madeira com mais tons e fonte pixel própria gerada por script no lugar das 3 fontes de terceiros.
+    - Pronto quando: os 4 com todas as reações (da vez, pensando, captura, vitória, derrota) no estilo novo; amostra e ok final. · Tamanho M / P · Testador: não.
+  - [ ] 22d. Pedras e madeira com mais tons e fonte pixel própria gerada por script no lugar das 3 fontes de terceiros (só os caracteres usados no jogo, inclusive 围棋 e o pinyin, com script que confere a cobertura contra os textos).
+    - Pronto quando: nenhuma fonte de terceiros na aba Network; a fonte cobre todos os caracteres dos textos (conferido por script); pedras e madeira com ok. · Tamanho M / M · Testador: não (só o script de cobertura ganha teste).
 - [ ] 23. Som: variações dos efeitos, som estéreo pela coluna, temas de música por tela, música que reage à partida, volumes separados (ok).
-- [ ] 24. Celular: lupa ao tocar, modo paisagem, áreas seguras, vibração, tela acesa durante a partida (ok: lupa).
+  - Pronto quando: pelo menos 3 variações por efeito; som à esquerda na 1ª coluna e à direita na última; cada tela com seu tema; volumes salvos voltam ao recarregar; nada toca antes do 1º clique; ok. · Tamanho M / P · Testador: não.
+- [ ] 24. Celular: lupa ao tocar (arrastar ajusta, soltar joga), modo paisagem, áreas seguras, vibração, tela acesa durante a partida (ok: lupa).
+  - Pronto quando: lupa conferida em 375 px; paisagem 667x375 sem cortar o tabuleiro; áreas seguras respeitadas; vibração e tela acesa só onde o navegador tem a função, sem erro onde não tem; ok da lupa. · Tamanho M / P · Testador: não.
 - [ ] 25. Acessibilidade: jogar pelo teclado, leitor de tela anunciando os lances, contraste conferido, coordenadas na borda (ok: coordenadas).
-- [ ] 26. Extras: pedras de vantagem (handicap), relógio, estatísticas (ok em cada um).
-- [ ] 27. Fechamento: revisão pelos subagentes, README da versão 2 com prints novos, juntar na `main` e publicar só quando o usuário pedir.
+  - Pronto quando: uma partida inteira só pelo teclado (inclusive passar, desfazer e contagem); o leitor de tela anuncia lance, captura e fim; contraste de pelo menos 4,5:1 nos textos (medido); Lighthouse de acessibilidade sem erros; ok das coordenadas. · Tamanho M / P · Testador: não.
+- [ ] 26. Extras, em três partes (ok em cada uma):
+  - [ ] 26a. Pedras de vantagem (handicap).
+    - Pronto quando: pedras nos pontos certos no 9x9, 13x13 e 19x19; compensação de pontos certa na regra chinesa; SGF com handicap lido e gravado (hoje `sgf.js` recusa); motor e computador aceitam; `regras.html` e o resumo atualizados; ok. · Tamanho M / M · Testador: entra.
+  - [ ] 26b. Relógio (byo-yomi, como no roteiro aprovado em 2026-12-18; o tipo de relógio e os tempos esperam o ok).
+    - Pronto quando: usa o relógio único; pausa ao trocar de aba; perde por tempo do jeito certo (testado); ok. · Tamanho M / P · Testador: entra.
+  - [ ] 26c. Estatísticas.
+    - Pronto quando: salvas e com migração testada; ok. · Tamanho P / P · Testador: entra (dados salvos).
+- [ ] 27. Fechamento: revisão pelos subagentes, README da versão 2 com prints novos (skill para refazer os prints), `/security-review` antes do push, juntar na `main` e publicar só quando o usuário pedir.
+  - Pronto quando: subagentes sem P0/P1; README da v2 com prints novos; `/security-review` sem nada grave; a junção na `main` e a publicação só depois do pedido do usuário. · Teto: 2 tentativas · Tamanho M / M · Testador: não.
 
 ## Regras do Go
 
