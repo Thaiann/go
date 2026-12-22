@@ -3,12 +3,12 @@
 # Roda à mão, uma vez por etapa, no /fechar-etapa (antes da prova visual) ou quando o Thai
 # quiser testar no meio da etapa. Até a etapa 17 era hook a cada edição: ~35 versões numa sessão.
 # Uso (na raiz do projeto ou de qualquer pasta):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .claude\hooks\trocar-versao.ps1 [-Projeto <pasta>]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File ferramentas\trocar-versao.ps1 [-Projeto <pasta>]
 #
 # Formato da versão: data de hoje + letras que contam como um odômetro
 # (a, b, ..., z, za, zb, ...). Num dia novo, volta para "a".
 
-param([string] $Projeto = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent))
+param([string] $Projeto = (Split-Path $PSScriptRoot -Parent))
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)

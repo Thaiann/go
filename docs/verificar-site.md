@@ -1,6 +1,6 @@
 # Roteiro da prova visual do Go
 
-O que a skill global `verificar-site` faz no Go em cada etapa que mexe no que aparece na tela, no navegador embutido do Code (o índice fica no `CLAUDE.md`; etapa só de motor, regras, IA ou testes grava `prints/etapa-<n>/PULADA.txt` com o motivo). Larguras: 375 px (celular) e 1280 px (computador). Prints em `prints/etapa-<n>/` (fora do Git).
+O que a skill global `verificar-site` faz no Go em cada etapa que mexe no que aparece na tela, no navegador embutido do Code (o índice fica no `CLAUDE.md`; etapa só de motor, regras, IA ou testes grava `prints/etapa-<n>/PULADA.txt` com o motivo, e também a etapa em que o usuário dispensou a prova ao aprovar o plano). Larguras: 375 px (celular) e 1280 px (computador). Prints em `prints/etapa-<n>/` (fora do Git).
 
 Roteiro básico, nas duas larguras (prova que nada quebrou em volta do que a etapa mudou):
 
