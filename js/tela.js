@@ -10,7 +10,9 @@
 // sem suavizar, para os pixels ficarem quadrados e nítidos.
 // =====================================================================
 
-import { app } from "./app.js";
+import { Adversario } from "./adversario.js";
+import { app, corDaMaquina } from "./app.js";
+import { TurnoDoComputador, podeDesfazerContraOComputador } from "./computador.js";
 import { atualizarBotaoDica, marcasDoMestre } from "./dica.js";
 import { elemento } from "./dom.js";
 import { atualizarJogadoresNaPartida, escolherJogadores, jogadoresDaPartida, reagirPersonagens } from "./jogadores.js";
@@ -25,6 +27,8 @@ import { abrirTelaLicoes, acompanharPartidaDoMestre, aoClicarNaLicao, jogarContr
 // `elemento` continua saindo daqui para quem já importava de tela.js.
 export { elemento };
 
+/** @typedef {import("./busca.js").ResultadoDaBusca} ResultadoDaBusca */
+/** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
 /** @typedef {import("./regras.js").Cor} Cor */
 /** @typedef {import("./regras.js").Casa} Casa */
 /** @typedef {import("./regras.js").Jogo} Jogo */
@@ -278,7 +282,10 @@ export function desenharPontoMouse() {
     const cor = app.jogo.tabuleiro[linha][coluna];
 
     if (!app.jogo.fim && cor === VAZIO) {
-        desenharPedra(linha, coluna, app.jogo.vez, true);
+        // Na vez do computador, a pedra fantasma seria da cor dele.
+        if (!vezDoComputador()) {
+            desenharPedra(linha, coluna, app.jogo.vez, true);
+        }
         return;
     }
     if (emContagem(app.jogo) && cor !== VAZIO) {
@@ -460,6 +467,8 @@ export function mostrarVez() {
 // Atualiza o texto que diz de quem é a vez (ou a contagem e o resultado,
 // no fim), o placar de capturas e os botões.
 export function atualizarTextos() {
+    // O computador começa a pensar, continua ou para, conforme a posição.
+    acompanharComputador();
     // Na revisão de lances, os textos e botões são outros (revisao.js),
     // e a posição revisada não é salva por cima da partida.
     mostrarPlacar();
@@ -477,10 +486,10 @@ export function atualizarTextos() {
     }
 
     // Toda mudança na partida passa por aqui, então é a hora de salvar
-    // (salvarPartida fica em js/salvar.js). A partida contra o Mestre não
-    // é salva (a partida salva de antes continua guardada); nela, é a
-    // hora de ver se o Mestre precisa jogar.
-    if (app.partidaDoMestre === null) {
+    // (salvarPartida fica em js/salvar.js). A partida contra o Mestre ou
+    // contra o computador não é salva (a partida salva de antes continua
+    // guardada); contra o Mestre, é a hora de ver se ele precisa jogar.
+    if (corDaMaquina() === null) {
         salvarPartida();
     } else {
         acompanharPartidaDoMestre();
@@ -488,17 +497,16 @@ export function atualizarTextos() {
 
     // Os botões da contagem só aparecem durante a contagem.
     const contando = emContagem(app.jogo);
-    botaoPretoConcorda.hidden = !contando;
-    botaoBrancoConcorda.hidden = !contando;
+    // O Mestre e o computador concordam junto com o jogador, e ele não
+    // joga nem passa enquanto eles pensam.
+    const maquina = corDaMaquina();
+    botaoPretoConcorda.hidden = !contando || maquina === PRETO;
+    botaoBrancoConcorda.hidden = !contando || maquina === BRANCO;
     botaoContinuar.hidden = !contando;
-    // Contra o Mestre, ele concorda junto com o Preto, e o jogador não
-    // joga nem passa enquanto o Mestre pensa.
-    const vezDoMestre = app.partidaDoMestre !== null && app.jogo.vez === app.partidaDoMestre.cor;
-    if (app.partidaDoMestre !== null) {
-        botaoBrancoConcorda.hidden = true;
-    }
-    botaoDesfazer.disabled = !podeDesfazer(app.jogo);
-    botaoPassar.disabled = app.jogo.fim || vezDoMestre;
+    botaoDesfazer.disabled = app.computador === null
+        ? !podeDesfazer(app.jogo)
+        : !podeDesfazerContraOComputador(app.jogo, app.computador.cor);
+    botaoPassar.disabled = app.jogo.fim || app.jogo.vez === maquina;
     botaoDesistir.disabled = app.jogo.fim;
     // Botão "Dica" (js/dica.js): apaga a dica se a posição mudou.
     atualizarBotaoDica();
@@ -514,6 +522,8 @@ export function atualizarTextos() {
     }
     elemento("botaoConfirmarDesistir").hidden = !desistindo;
     elemento("botaoCancelarDesistir").hidden = !desistindo;
+    // O computador não conseguiu jogar: o jogador pode pedir de novo.
+    elemento("botaoTentarDeNovo").hidden = !turnoDoComputador.falhou;
 
     // Contra o Mestre, o botão "Novo jogo" vira "Voltar às lições" (lá dá
     // para jogar contra ele de novo, em qualquer nível).
@@ -537,8 +547,10 @@ export function atualizarTextos() {
             textoResultado.textContent = `${textoDosPontos(pontos)}. ${quemJoga(nomes, pontos.vencedor)} venceu por ${formatarPontos(pontos.diferenca)} pontos! ${jogarDeNovo}`;
         } else {
             textoVez.textContent = "Contagem de pontos";
-            textoResultado.textContent = "Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. " +
-                `Pontos agora: ${textoDosPontos(pontos)} (o branco tem ${formatarPontos(KOMI)} de komi). ${textoDoAcordo()}`;
+            const pontosAgora = `Pontos agora: ${textoDosPontos(pontos)} (o branco tem ${formatarPontos(KOMI)} de komi).`;
+            textoResultado.textContent = app.computador !== null
+                ? `Marque só as pedras presas na área do outro, sem saída (clique de novo desmarca). O computador aceita a sua marcação; na dúvida, clique em Continuar jogando. ${pontosAgora}`
+                : `Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. ${pontosAgora} ${textoDoAcordo()}`;
             // Quem já concordou fica com o botão desligado.
             botaoPretoConcorda.disabled = app.jogo.acordo[PRETO];
             botaoBrancoConcorda.disabled = app.jogo.acordo[BRANCO];
@@ -546,15 +558,60 @@ export function atualizarTextos() {
         return;
     }
 
-    textoVez.textContent = textoDaVezDe(nomes, app.jogo.vez);
+    textoVez.textContent = vezDoComputador() && !desistindo && !turnoDoComputador.falhou
+        ? "O computador está pensando..."
+        : textoDaVezDe(nomes, app.jogo.vez);
     if (desistindo) {
-        textoResultado.textContent = `${nomeDoJogador(nomes, app.jogo.vez)}, quer mesmo desistir? A partida acaba e ${quemJoga(nomes, outraCor(app.jogo.vez))} vence.`;
+        const quemDesiste = corDeQuemDesiste();
+        textoResultado.textContent = `${nomeDoJogador(nomes, quemDesiste)}, quer mesmo desistir? A partida acaba e ${quemJoga(nomes, outraCor(quemDesiste))} vence.`;
+        return;
+    }
+    if (turnoDoComputador.falhou) {
+        textoResultado.textContent = "O computador não conseguiu pensar. Clique em Tentar de novo.";
         return;
     }
     // Se todas as jogadas seriam suicídio (ou ko/superko), avisa que o jeito é passar.
     textoResultado.textContent = temJogadaPermitida(app.jogo)
         ? ""
         : `${quemJoga(nomes, app.jogo.vez)} não tem nenhuma jogada permitida (todas seriam suicídio ou repetiriam uma posição, pela regra do ko). Clique em Passar a vez.`;
+}
+
+// ---------------------------------------------------------------------
+// Partida contra o computador (a lógica fica em js/computador.js)
+// ---------------------------------------------------------------------
+
+// É a vez do computador numa partida aberta na tela?
+export const vezDoComputador = () => app.computador !== null && app.revisao === null && app.licao === null
+    && !app.jogo.fim && app.jogo.vez === app.computador.cor;
+
+export const turnoDoComputador = new TurnoDoComputador({
+    quemPensa: new Adversario(),
+    jogar: jogarPeloComputador,
+    aoMudar: atualizarTudo
+});
+
+// Põe no tabuleiro o lance que o computador escolheu (ou passa).
+/** @param {ResultadoDaBusca} resultado */
+export function jogarPeloComputador({ linha, coluna }) {
+    const passou = linha < 0;
+    const motivo = comSom(() => passou ? passar(app.jogo) : jogar(app.jogo, linha, coluna));
+    if (motivo === "") {
+        mostrarMensagem(passou ? "O computador passou a vez." : "", "info");
+    }
+    return motivo;
+}
+
+// Chamado a cada mudança: o computador só pensa com a partida na tela,
+// na vez dele e sem a pergunta de desistir aberta. Fora disso, para.
+export function acompanharComputador() {
+    const deveJogar = vezDoComputador() && !areaJogo.hidden && !desistenciaPendente();
+    turnoDoComputador.acompanhar(deveJogar ? app.jogo : null, app.computador?.nivel ?? 1);
+}
+
+// Botão "Tentar de novo".
+export function aoTentarDeNovo() {
+    turnoDoComputador.tentarDeNovo();
+    atualizarTudo();
 }
 
 // Mostra o placar de pedras capturadas por cada jogador.
@@ -587,22 +644,23 @@ export function comSom(acao) {
 }
 
 // Botões "Preto concorda" e "Branco concorda".
-// Contra o Mestre, ele concorda junto (o jogador marca as pedras mortas).
+// O Mestre e o computador concordam junto (o jogador marca as pedras mortas).
 /** @param {Cor} cor */
 export function aoConcordar(cor) {
     mostrarMensagem(comSom(() => {
         const motivo = concordar(app.jogo, cor);
-        return motivo === "" && app.partidaDoMestre !== null ? concordar(app.jogo, app.partidaDoMestre.cor) : motivo;
+        const maquina = corDaMaquina();
+        return motivo === "" && maquina !== null ? concordar(app.jogo, maquina) : motivo;
     }));
     atualizarTudo();
 }
 
-// Botão "Desfazer": volta a última jogada ou passe. Contra o Mestre,
-// volta também o lance dele, para ser a vez do jogador de novo.
+// Botão "Desfazer": volta a última jogada ou passe. Contra o Mestre ou o
+// computador, volta também o lance dele, para ser a vez do jogador de novo.
 export function aoDesfazer() {
     mostrarResultadoDaAcao(comSom(() => {
         const motivo = desfazer(app.jogo);
-        if (motivo === "" && app.partidaDoMestre !== null && app.jogo.vez === app.partidaDoMestre.cor && podeDesfazer(app.jogo)) {
+        if (motivo === "" && app.jogo.vez === corDaMaquina() && podeDesfazer(app.jogo)) {
             desfazer(app.jogo);
         }
         return motivo;
@@ -623,13 +681,21 @@ export function aoPassar() {
     atualizarTudo();
 }
 
-// Botão "Desistir": quem desiste é o jogador da vez. Para não desistir
+// Quem desiste é o jogador da vez; contra o Mestre ou o computador, é
+// sempre a pessoa, mesmo enquanto eles pensam.
+/** @returns {Cor} */
+export function corDeQuemDesiste() {
+    const maquina = corDaMaquina();
+    return maquina === null ? app.jogo.vez : outraCor(maquina);
+}
+
+// Botão "Desistir": pergunta antes de encerrar. Para não desistir
 // sem querer, a pergunta aparece na própria página, como na contagem:
 // os botões da jogada dão lugar a "Sim, desistir" e "Não, continuar
 // jogando". O pedido vale só para a mesma partida, a mesma vez e o mesmo
 // número de lances; se algo mudar (desfazer, novo jogo...), ele some.
 export function aoDesistir() {
-    pedidoDeDesistencia = { jogo: app.jogo, cor: app.jogo.vez, lances: app.jogo.lances.length };
+    pedidoDeDesistencia = { jogo: app.jogo, cor: corDeQuemDesiste(), lances: app.jogo.lances.length };
     mostrarMensagem("");
     atualizarTudo();
 }
@@ -637,7 +703,7 @@ export function aoDesistir() {
 // O pedido de desistência ainda vale para a partida como ela está agora?
 export function desistenciaPendente() {
     const pedido = pedidoDeDesistencia;
-    return pedido !== null && pedido.jogo === app.jogo && pedido.cor === app.jogo.vez
+    return pedido !== null && pedido.jogo === app.jogo && pedido.cor === corDeQuemDesiste()
         && pedido.lances === app.jogo.lances.length && !app.jogo.fim;
 }
 
@@ -667,6 +733,11 @@ export function aoClicar(evento) {
     // Na revisão de lances o tabuleiro é só para olhar (veja revisao.js),
     // e enquanto a pergunta de desistir está aberta, ele espera a resposta.
     if (app.revisao !== null || desistenciaPendente()) {
+        return;
+    }
+
+    // O computador está pensando: o tabuleiro espera o lance dele.
+    if (vezDoComputador()) {
         return;
     }
 
@@ -749,6 +820,7 @@ export function iniciar() {
     botaoContinuar.addEventListener("click", aoContinuar);
     elemento("botaoConfirmarDesistir").addEventListener("click", aoConfirmarDesistencia);
     elemento("botaoCancelarDesistir").addEventListener("click", aoCancelarDesistencia);
+    elemento("botaoTentarDeNovo").addEventListener("click", aoTentarDeNovo);
 
     canvas.addEventListener("pointerdown", evento => { tipoDoUltimoToque = evento.pointerType; });
     canvas.addEventListener("click", aoClicar);
@@ -804,6 +876,7 @@ export function iniciar() {
 export function mostrarTelaNovoJogo() {
     telaNovoJogo.hidden = false;
     areaJogo.hidden = true;
+    acompanharComputador(); // fora da partida, ele para de pensar
     botaoCancelarNovoJogo.hidden = app.jogo === null;
     // Se há uma partida salva de outra visita, pergunta se quer continuar.
     mostrarAvisoPartidaSalva();
@@ -826,12 +899,17 @@ export function aoEscolherTamanho(evento) {
     }
 }
 
-// Começa uma partida nova entre dois jogadores (com o som de início, de
-// js/sons.js). Chamado pela tela de escolha dos jogadores.
-/** @param {number} tamanho */
-export function comecarPartida(tamanho) {
+// Começa uma partida nova (com o som de início, de js/sons.js), entre dois
+// jogadores ou contra o computador. Chamado pela tela de escolha dos
+// jogadores.
+/**
+ * @param {number} tamanho
+ * @param {PartidaDoComputador | null} [computador]
+ */
+export function comecarPartida(tamanho, computador = null) {
     app.jogo = criarJogo(tamanho);
-    app.partidaDoMestre = null; // partida entre dois jogadores
+    app.partidaDoMestre = null;
+    app.computador = computador;
     mostrarMensagem("");
     mostrarPartida();
     tocarSom("inicio");

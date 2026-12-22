@@ -15,11 +15,12 @@
 import { app } from "./app.js";
 import { comentarLance, dicaPara } from "./analise.js";
 import { elemento } from "./dom.js";
+import { jogadoresDaPartida } from "./jogadores.js";
 import { PARTIDA_DO_MESTRE } from "./licoes.js";
 import { BalaoDeFala, Mestre } from "./mestre.js";
 import { nomeDoJogador } from "./personagens.js";
 import { VAZIO, formatarPontos, nomeDaCor, outraCor, refazerLances, tabuleiroEmTexto } from "./regras.js";
-import { desenhar } from "./tela.js";
+import { desenhar, vezDoComputador } from "./tela.js";
 import { marcasDaLicao } from "./telalicoes.js";
 
 /** @typedef {import("./regras.js").Jogo} Jogo */
@@ -131,7 +132,7 @@ export function esconderMestreDoCanto() {
 
 // Botão "Dica" / "Mostrar o ponto".
 export function aoPedirDica() {
-    if (app.jogo.fim || app.revisao !== null) {
+    if (app.jogo.fim || app.revisao !== null || vezDoComputador()) {
         return;
     }
     let pedida = dicaDeAgora();
@@ -167,7 +168,7 @@ export function atualizarBotaoDica() {
             esconderMestreDoCanto();
         }
     }
-    botao.disabled = app.jogo.fim;
+    botao.disabled = app.jogo.fim || vezDoComputador();
     botao.textContent = dicaDeAgora()?.nivel === 1 ? "Mostrar o ponto" : "Dica";
     darParabens();
 }
@@ -193,11 +194,13 @@ export function darParabens() {
     }
     // Com os nomes digitados na escolha dos jogadores (js/jogadores.js).
     const corDoVencedor = app.jogo.vencedor;
-    if (corDoVencedor === VAZIO) {
+    // Se o computador venceu, não há parabéns: o resultado já diz.
+    if (corDoVencedor === VAZIO || corDoVencedor === app.computador?.cor) {
         return;
     }
-    const vencedor = nomeDoJogador(app.jogadores, corDoVencedor);
-    const perdedor = app.jogadores[outraCor(corDoVencedor)].nome || `O ${nomeDaCor(outraCor(corDoVencedor))}`;
+    const nomes = jogadoresDaPartida();
+    const vencedor = nomeDoJogador(nomes, corDoVencedor);
+    const perdedor = nomes?.[outraCor(corDoVencedor)].nome || `O ${nomeDaCor(outraCor(corDoVencedor))}`;
     const comoFoi = app.jogo.motivoFim === "desistencia"
         ? `${perdedor} desistiu. Saber a hora de desistir também faz parte do Go.`
         : `Venceu por ${formatarPontos(app.jogo.resultado?.diferenca ?? 0)} pontos.`;

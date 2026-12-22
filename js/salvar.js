@@ -88,7 +88,9 @@ export function aoContinuarPartidaSalva() {
         return;
     }
     app.jogo = salvo;
-    app.partidaDoMestre = null; // a partida salva é sempre entre dois jogadores
+    // A partida salva é sempre entre dois jogadores.
+    app.partidaDoMestre = null;
+    app.computador = null;
     mostrarMensagem("Partida salva carregada.", "info");
     mostrarPartida();
     tocarSom("inicio");

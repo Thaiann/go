@@ -2431,6 +2431,11 @@ const { resultado: testador18b } = await import("./testes-testador-18b.js");
 totalPassou += testador18b.passou;
 totalFalhou += testador18b.falhou;
 
+// Testes da etapa 18c (a partida contra o computador, sem a tela).
+const { resultado: etapa18c } = await import("./testes-etapa-18c.js");
+totalPassou += etapa18c.passou;
+totalFalhou += etapa18c.falhou;
+
 // Resumo no topo da página.
 var resumo =existe(document.getElementById("resumo"), "#resumo");
 resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

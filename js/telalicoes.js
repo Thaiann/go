@@ -350,6 +350,7 @@ export function comecarPartidaDoMestre(nivel) {
     cancelarLanceDoMestre();
     app.jogo = criarJogo(9);
     app.partidaDoMestre = { cor: BRANCO, nivel };
+    app.computador = null;
     elemento("telaLicoes").hidden = true;
     mostrarMensagem("");
     mostrarPartida();

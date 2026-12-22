@@ -180,9 +180,10 @@ export function jogarDaPosicaoRevisada() {
     const n = app.revisao.posicao;
     const novo = refazerLances(app.revisao.tamanho, app.revisao.lances, n).jogo;
     // Um arquivo vira partida entre dois jogadores; a partida contra o
-    // Mestre continua contra ele.
+    // Mestre ou o computador continua contra ele.
     if (app.revisao.origem !== "partida") {
         app.partidaDoMestre = null;
+        app.computador = null;
     }
     fecharRevisao();
     app.jogo = novo;

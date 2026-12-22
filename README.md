@@ -1,8 +1,8 @@
 # Jogo de Go
 
-Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular, direto no navegador. Segue as regras oficiais chinesas, sem simplificações, e foi pensado para quem nunca jogou: tem lições, dicas e um Mestre em pixel art que explica tudo.
+Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular, ou contra o computador, direto no navegador. Segue as regras oficiais chinesas, sem simplificações, e foi pensado para quem nunca jogou: tem lições, dicas e um Mestre em pixel art que explica tudo.
 
-**Jogue agora:** https://thaiann.github.io/go/ (funciona no computador, no tablet e no celular)
+**Jogue agora:** https://thaiann.github.io/go/ (funciona no computador, no tablet e no celular; o site ainda está na versão 1, sem o adversário computador)
 
 ![Tela de abertura: pergaminho com 围棋 e o título "Jogo de Go" sobre uma paisagem chinesa em pixel art ao anoitecer](imagens/abertura.png)
 
@@ -25,7 +25,11 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - Tabuleiros 9x9, 13x13 e 19x19.
 - Capturas, suicídio proibido e ko aplicados automaticamente, com o superko posicional da regra chinesa (nenhuma posição pode se repetir na partida, o que resolve até o ko triplo). Se o jogador da vez não tem nenhuma jogada permitida, o jogo avisa que ele deve passar.
 - Passar a vez, desistir (com a pergunta na própria página) e desfazer jogadas.
-- Fim com dois passes seguidos e contagem por área (regra chinesa) com komi de 7,5. Os grupos mortos são marcados por acordo entre os jogadores; se eles discordarem, a partida continua. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados como mortos: o jogo só bloqueia o que consegue provar.
+- Fim com dois passes seguidos e contagem por área (regra chinesa) com komi de 7,5. Os grupos mortos são marcados por acordo entre os jogadores; se eles discordarem, a partida continua. Contra o computador, por enquanto, ele aceita a sua marcação. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados como mortos: o jogo só bloqueia o que consegue provar.
+
+**Contra o computador**
+- Cinco níveis, do iniciante ao mais forte, nos três tamanhos de tabuleiro, jogando de Preto ou de Branco.
+- O computador usa busca em árvore Monte Carlo (MCTS com RAVE), escrita do zero, em Web Workers: a tela não trava enquanto ele pensa, e desfazer ou sair cancela na hora.
 
 **Para aprender**
 - **Lições do Mestre:** 6 lições com exercícios no tabuleiro (pedras e liberdades, capturar, suicídio, ko, olhos e grupos vivos, passar e contar pontos). O Mestre explica, confere cada jogada com as regras de verdade e corrige os erros. Os textos ficam num arquivo de dados separado (`js/licoes.js`), fácil de editar.
@@ -34,7 +38,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - **Revisão de lances** com comentários do Mestre (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), que dá para ligar e desligar. Dá para continuar jogando de qualquer ponto.
 - **Página de regras** com 19 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
 - O Mestre é chinês e solta de vez em quando uma palavra em mandarim, sempre com a tradução logo depois ("Xiǎoxīn, cuidado!").
-- Ele só afirma o que as regras provam: não há IA de rede neural, e nada de palpites.
+- O Mestre só afirma o que as regras provam: não há IA de rede neural, e nada de palpites.
 
 **Visual e som, tudo gerado por código** (sem nenhuma imagem nem arquivo de áudio)
 - Pixel art estilo 8/16 bits: tabuleiro de madeira, pedras com brilho, botões que afundam ao clicar.
@@ -44,7 +48,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - Sons 8 bits para cada ação e música de fundo: uma flauta chinesa na escala pentatônica, com cítara e eco, que inventa frases novas o tempo todo. Os dois podem ser desligados, e a escolha fica salva.
 
 **No dia a dia**
-- A partida é salva sozinha no navegador e pode ser continuada depois.
+- A partida entre dois jogadores é salva sozinha no navegador e pode ser continuada depois (contra o computador, ainda não).
 - Exportar e abrir partidas em .sgf, o formato padrão dos programas de Go.
 - No celular e no tablet, o tabuleiro ocupa a largura da tela. Quando as casas ficam pequenas para o dedo, o primeiro toque mostra a pedra e o segundo confirma a jogada.
 
@@ -57,7 +61,7 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 
 Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 146 testes automáticos ficam em `testes.html` (também online: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
+Os 248 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 
@@ -84,6 +88,8 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/licoes.js`, `js/tutorial.js`, `js/telalicoes.js` | Lições (dados, lógica e tela) |
 | `js/mestre.js`, `js/personagens.js`, `js/jogadores.js` | Mestre e personagens |
 | `js/fundo.js`, `js/musica.js`, `js/sons.js`, `js/abertura.js` | Paisagem, música, efeitos sonoros e abertura |
+| `js/motor.js`, `js/busca.js`, `js/heuristicas.js`, `js/mortas.js`, `js/niveis.js` | O motor e a busca do computador |
+| `js/adversario.js`, `js/trabalhador.js`, `js/computador.js` | Web Workers e a vez do computador na partida |
 | `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Arquivos .sgf, salvamento e revisão de lances |
 | `js/principal.js`, `js/paginaregras.js`, `js/paginamestre.js` | Entrada de cada página (módulos ES com import map) |
 | `js/app.js`, `js/dom.js`, `js/relogio.js` | Estado compartilhado, busca de elementos com tipo e um relógio único de animação |

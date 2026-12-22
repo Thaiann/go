@@ -674,6 +674,42 @@ canvas.mestre {
     margin: 12px auto;
 }
 
+/* Contra quem jogar, a cor e o nível: o botão marcado fica dourado */
+.botaoDeOpcao {
+    font-size: 11px;
+}
+
+/* Alvo de toque no celular */
+.botaoDeOpcao[data-nivel] {
+    min-width: 44px;
+}
+
+.botaoDeOpcao[aria-pressed="true"] {
+    --face: var(--destaque);
+    --base: #b8860b;
+    --brilho: #fff0a0;
+    --letra: var(--contorno);
+}
+
+#opcoesComputador {
+    box-sizing: border-box;
+    width: 448px;
+    max-width: calc(100% - 8px);
+    margin: 14px auto 20px auto;
+    padding: 10px 14px;
+}
+
+#textoNivel {
+    margin: 4px 0;
+    color: #ddd5c0;
+}
+
+/* No lugar do campo do nome, no cartão do computador */
+.computadorNoCartao {
+    margin: 4px 0;
+    color: var(--destaque);
+}
+
 .cartaoEscolha {
     width: 420px;
     max-width: calc(100vw - 40px);
@@ -823,6 +859,10 @@ canvas.mestre {
     content: "Sua vez!";
     display: block;
     color: var(--destaque);
+}
+
+.cartaoJogador.doComputador.daVez .corNoCartao::after {
+    content: "Pensando...";
 }
 
 /* Janela estreita: encostados na borda direita */
@@ -1190,6 +1230,11 @@ button,
         display: block;
     }
 
+    /* Os 5 níveis cabem numa linha só com o título em cima */
+    #tituloNivel {
+        display: block;
+    }
+
     /* Escolha de personagem: dois por linha */
     .opcoesPersonagem {
         display: grid;
@@ -1212,6 +1257,11 @@ button,
 
     .cartaoJogador p {
         overflow-wrap: break-word;
+    }
+
+    /* "Computador" e "Pensando..." são compridos para o cartão estreito */
+    .cartaoJogador.doComputador p {
+        font-size: 16px;
     }
 }
 

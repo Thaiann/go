@@ -10,6 +10,7 @@
 /** @typedef {import("./revisao.js").Revisao} Revisao */
 /** @typedef {import("./telalicoes.js").LicaoAberta} LicaoAberta */
 /** @typedef {import("./telalicoes.js").PartidaDoMestre} PartidaDoMestre */
+/** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
 /** @typedef {import("./personagens.js").Jogadores} Jogadores */
 /** @typedef {import("./analise.js").Ponto} Ponto */
 
@@ -18,8 +19,9 @@
  * @property {Jogo} jogo A partida que está no tabuleiro (criada em `iniciar()`, em tela.js).
  * @property {Revisao | null} revisao Revisão de lances aberta, ou null (revisao.js).
  * @property {LicaoAberta | null} licao Lição aberta, ou null fora das lições (telalicoes.js).
- * @property {PartidaDoMestre | null} partidaDoMestre Partida contra o Mestre, ou null numa partida entre dois jogadores.
- * @property {Jogadores} jogadores Nome e personagem de cada cor (jogadores.js; guardado no localStorage).
+ * @property {PartidaDoMestre | null} partidaDoMestre Partida contra o Mestre, ou null nas outras.
+ * @property {PartidaDoComputador | null} computador Partida contra o computador (cor e nível dele, e os jogadores dela), ou null nas outras.
+ * @property {Jogadores} jogadores Nome e personagem de cada cor na partida entre dois jogadores (jogadores.js; guardado no localStorage).
  * @property {Ponto | null} pontoDoComentario Ponto marcado pelo comentário do Mestre na revisão (dica.js).
  */
 
@@ -33,6 +35,10 @@ export const app = {
     revisao: null,
     licao: null,
     partidaDoMestre: null,
+    computador: null,
     jogadores: /** @type {Jogadores} */ (/** @type {unknown} */ (null)),
     pontoDoComentario: null
 };
+
+/** A cor que o jogo joga sozinho (o Mestre ou o computador), ou null entre dois jogadores. */
+export const corDaMaquina = () => (app.partidaDoMestre ?? app.computador)?.cor ?? null;
