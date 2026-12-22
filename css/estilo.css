@@ -368,6 +368,7 @@ button:focus-visible,
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: 20; /* por cima do Mestre e dos painéis ao lado do tabuleiro */
     background: rgba(10, 14, 20, 0.75);
     display: flex;
     align-items: center;
@@ -428,6 +429,67 @@ button:focus-visible,
 
 .navegacaoRevisao button {
     margin: 6px 5px;
+}
+
+/* Botões das variações. A altura de uma linha fica reservada, para o
+   tabuleiro não mudar de tamanho a cada lance. */
+#escolhaVariacao {
+    min-height: 46px;
+    max-height: 116px;
+    overflow-y: auto;
+    scrollbar-color: var(--madeira-clara) transparent;
+}
+
+#escolhaVariacao button {
+    margin: 6px 5px;
+}
+
+/* Comentário do .sgf: painel escuro de altura fixa (pelo mesmo motivo);
+   texto comprido rola dentro dele. */
+#comentarioRevisao {
+    box-sizing: border-box;
+    width: min(640px, 100%);
+    height: 74px;
+    margin: 6px auto;
+    padding: 6px 12px;
+    overflow-y: auto;
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+    text-align: left;
+    background: rgba(18, 26, 38, 0.9);
+    scrollbar-color: var(--madeira-clara) transparent;
+}
+
+/* Janela mais larga que alta: as variações e o comentário vão para a
+   direita do tabuleiro (onde ficam os personagens na partida), para ele
+   não encolher. Numa janela alta, sobra espaço embaixo e falta ao lado. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+    #painelVariacoes {
+        position: absolute;
+        top: calc(var(--topo-tabuleiro, 160px) + 4px);
+        left: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px);
+        right: 12px;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        max-width: 360px;
+        /* Da altura do tabuleiro: não cobre o texto embaixo dele */
+        max-height: calc(var(--lado-tabuleiro, 420px) - 8px);
+    }
+
+    #escolhaVariacao {
+        flex: none;
+        max-height: calc(var(--lado-tabuleiro, 420px) / 2);
+        text-align: left;
+    }
+
+    #comentarioRevisao {
+        flex: 0 1 auto;
+        width: auto;
+        height: auto;
+        min-height: 0;
+        margin: 6px 5px;
+    }
 }
 
 /* ---------------------------------------------------------------------

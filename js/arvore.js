@@ -113,3 +113,61 @@ export function linhaDe(no) {
  * @returns {Lance[]}
  */
 export const lancesDe = nos => nos.flatMap(({ lance }) => lance ?? []);
+
+// ---------------------------------------------------------------------
+// Andar pela árvore, para a revisão (js/revisao.js). A revisão só para
+// nos nós que mostram algo: os sem lance e sem comentário (programas de
+// Go gravam alguns, só com marcas) são pulados.
+// ---------------------------------------------------------------------
+
+/** @param {No} no */
+const mostraAlgo = ({ lance, comentario, pai }) => pai === null || lance !== null || comentario !== "";
+
+/**
+ * Os nós que podem vir depois deste: a continuação e as variações, na
+ * ordem do arquivo. No lugar de um nó pulado entram os filhos dele.
+ * @param {No} no
+ * @returns {No[]}
+ */
+export function proximosDe(no) {
+    /** @type {No[]} */
+    const proximos = [];
+    const pendentes = no.filhos.toReversed();
+    for (let filho = pendentes.pop(); filho; filho = pendentes.pop()) {
+        if (mostraAlgo(filho)) {
+            proximos.push(filho);
+        } else {
+            pendentes.push(...filho.filhos.toReversed());
+        }
+    }
+    return proximos;
+}
+
+/**
+ * O caminho da revisão que passa por este nó: da raiz até ele e, daí em
+ * diante, sempre pelo primeiro dos próximos.
+ * @param {No} no
+ * @returns {No[]}
+ */
+export function caminhoPor(no) {
+    const caminho = caminhoAte(no).filter(mostraAlgo);
+    for (let [proximo] = proximosDe(no); proximo; [proximo] = proximosDe(proximo)) {
+        caminho.push(proximo);
+    }
+    return caminho;
+}
+
+/**
+ * Todos os nós da árvore, a partir deste.
+ * @param {No} raiz
+ * @returns {Generator<No, void>}
+ */
+export function* todosOsNos(raiz) {
+    const pendentes = [raiz];
+    for (let no = pendentes.pop(); no; no = pendentes.pop()) {
+        yield no;
+        for (const filho of no.filhos) {
+            pendentes.push(filho);
+        }
+    }
+}

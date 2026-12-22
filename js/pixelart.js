@@ -170,3 +170,28 @@ export function desenharMadeiraPixel(ctx, lado, moldura) {
     pintar(moldura, lado - moldura - 1, dentro, 1, COR.madeira);
     pintar(lado - moldura - 1, moldura, 1, dentro, COR.madeira);
 }
+
+// Letras de A a Z com 3 pixels de largura e 5 de altura. Cada algarismo é
+// uma linha da letra: 4 = pixel da esquerda, 2 = do meio, 1 = da direita
+// (somados). Marcam as variações no tabuleiro (js/tela.js).
+export const LETRAS = Object.freeze(["25755", "65656", "34443", "65556", "74647", "74644", "34553", "55755", "72227", "11152", "55655", "44447", "57755", "65555", "25552", "65644", "25563", "65655", "34216", "72222", "55557", "55552", "55775", "55255", "55222", "71247"]);
+
+// Desenha a letra número "indice" (0 = A) com o canto de cima à esquerda
+// em (x, y). Cada pixel dela vira um quadrado de lado "escala".
+/**
+ * @param {Pintar} pintar
+ * @param {number} indice
+ * @param {number} x
+ * @param {number} y
+ * @param {number} escala
+ * @param {string} cor
+ */
+export function desenharLetra(pintar, indice, x, y, escala, cor) {
+    [...LETRAS[indice]].forEach((algarismo, linha) => {
+        for (let coluna = 0; coluna < 3; coluna++) {
+            if (Number(algarismo) & (4 >> coluna)) {
+                pintar(x + coluna * escala, y + linha * escala, escala, escala, cor);
+            }
+        }
+    });
+}

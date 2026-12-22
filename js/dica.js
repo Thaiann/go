@@ -13,6 +13,7 @@
 // =====================================================================
 
 import { app } from "./app.js";
+import { caminhoAte, lancesDe } from "./arvore.js";
 import { comentarLance, dicaPara } from "./analise.js";
 import { elemento } from "./dom.js";
 import { jogadoresDaPartida } from "./jogadores.js";
@@ -235,9 +236,10 @@ export function darParabens() {
 export function comentarNaRevisao() {
     app.pontoDoComentario = null;
     const { revisao } = app;
-    const n = revisao?.posicao ?? 0;
-    const comentarios = revisao !== null && comentariosLigados && n > 0
-        ? comentarLance(refazerLances(revisao.tamanho, revisao.lances, n - 1).jogo, app.jogo, revisao.lances[n - 1])
+    // Só os lances até aqui: a revisão pode estar dentro de uma variação.
+    const no = revisao?.linha[revisao.posicao];
+    const comentarios = revisao !== null && comentariosLigados && no?.lance
+        ? comentarLance(refazerLances(revisao.arvore.tamanho, lancesDe(caminhoAte(no)).slice(0, -1), Infinity).jogo, app.jogo, no.lance)
         : [];
     if (comentarios.length === 0) {
         // Nada a dizer: o Mestre se cala (e uma dica aberta antes de

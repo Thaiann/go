@@ -2453,7 +2453,8 @@ const ARQUIVOS = [
     "testes-etapa-18d", // partida salva, escolha guardada e pedras mortas
     "testador-18d",
     "testes-etapa-19a1", // árvore de variações e SGF completo
-    "testador-19a1"
+    "testador-19a1",
+    "testes-etapa-19a2" // variações na revisão
 ];
 for (const arquivo of ARQUIVOS) {
     if (SO === null || SO === arquivo) {

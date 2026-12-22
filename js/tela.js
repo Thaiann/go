@@ -18,9 +18,9 @@ import { atualizarBotaoDica, marcasDoMestre } from "./dica.js";
 import { elemento } from "./dom.js";
 import { atualizarJogadoresNaPartida, escolherJogadores, jogadoresDaPartida, reagirPersonagens } from "./jogadores.js";
 import { nomeDoJogador, quemJoga, resumoParaPersonagens, textoDaVezDe } from "./personagens.js";
-import { COR, contexto2d, desenharMadeiraPixel, pincel, spriteDaPedra } from "./pixelart.js";
+import { COR, contexto2d, desenharLetra, desenharMadeiraPixel, pincel, spriteDaPedra } from "./pixelart.js";
 import { BRANCO, KOMI, PRETO, VAZIO, calcularPontos, chaveDe, concordar, continuarJogando, criarJogo, dentroDoTabuleiro, desfazer, desistir, emContagem, formatarPontos, jogar, marcarGrupoMorto, outraCor, passar, podeDesfazer, pontosDeEstrela, temJogadaPermitida } from "./regras.js";
-import { mostrarBarraRevisao } from "./revisao.js";
+import { marcasDasVariacoes, mostrarBarraRevisao } from "./revisao.js";
 import { mostrarAvisoPartidaSalva, salvarPartida } from "./salvar.js";
 import { resumoParaSom, somDaAcao, tocarSom } from "./sons.js";
 import { abrirTelaLicoes, aoClicarNaLicao, jogarContraOMestre, jogarPeloMestre, lanceDeReservaDoMestre, mostrarBarraLicao, nivelNoMotor } from "./telalicoes.js";
@@ -218,6 +218,7 @@ export function desenhar() {
     desenharMarcasDoMestre(marcasDoMestre());
 
     desenharPontoMouse();
+    desenharVariacoes();
 
     // Amplia o desenho na página, sem suavizar (pixels nítidos).
     contexto.imageSmoothingEnabled = false;
@@ -315,6 +316,24 @@ export function desenharPontoMouse() {
             pintar(Math.min(cx, cx - sx * 2), cy, 3, 1, COR.destaque);
             pintar(cx, Math.min(cy, cy - sy * 2), 1, 3, COR.destaque);
         }
+    }
+}
+
+// Na revisão, quando a partida pode seguir por mais de um caminho, uma
+// letra marca o ponto de cada um (a mesma do botão, veja js/revisao.js).
+// O caminho escolhido tem fundo escuro e letra amarela.
+export function desenharVariacoes() {
+    const escala = CASA >= 16 ? 2 : 1;
+    for (const { linha, coluna, indice, escolhida } of marcasDasVariacoes()) {
+        const largura = 5 * escala;
+        const altura = 7 * escala;
+        const x = posicaoEmPixels(coluna) - Math.floor(largura / 2);
+        const y = posicaoEmPixels(linha) - Math.floor(altura / 2);
+        pintar(x - 1, y - 1, largura + 2, altura + 2, COR.contorno);
+        if (!escolhida) {
+            pintar(x, y, largura, altura, COR.veioClaro);
+        }
+        desenharLetra(pintar, indice, x + escala, y + escala, escala, escolhida ? COR.destaque : COR.contorno);
     }
 }
 

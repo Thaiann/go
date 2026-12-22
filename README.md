@@ -36,6 +36,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - **Partida contra o Mestre**, liberada depois das lições: o jogador joga de Preto no 9x9, em dois níveis (aprendiz e de verdade), contra o mesmo motor do computador.
 - **Dica:** o Mestre destaca as pedras em questão e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio).
 - **Revisão de lances** com comentários do Mestre (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), que dá para ligar e desligar. Dá para continuar jogando de qualquer ponto.
+- **Variações na revisão:** ao abrir um .sgf com variações, dá para trocar entre os caminhos (A, B, C...) e ler os comentários do arquivo.
 - **Página de regras** com 19 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
 - O Mestre é chinês e solta de vez em quando uma palavra em mandarim, sempre com a tradução logo depois ("Xiǎoxīn, cuidado!").
 - O Mestre só afirma o que as regras provam: não há IA de rede neural, e nada de palpites.
