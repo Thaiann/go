@@ -7,7 +7,7 @@
 // =====================================================================
 
 import { app } from "./app.js";
-import { caminhoAte, caminhoPor, criarArvore, lancesDe, linhaDe, proximosDe, todosOsNos } from "./arvore.js";
+import { caminhoAte, caminhoPor, continuacaoDe, criarArvore, lancesDe, linhaDe, proximosDe, todosOsNos } from "./arvore.js";
 import { esquecerDiscordancia } from "./contagem.js";
 import { comentarNaRevisao, esconderMestreDoCanto } from "./dica.js";
 import { elemento } from "./dom.js";
@@ -30,6 +30,7 @@ import { ajustarTamanho, areaJogo, atualizarTudo, desenhar, mostrarMensagem, mos
  * @property {No[]} linha O caminho que "Voltar" e "Avançar" seguem: da raiz até o fim da partida ou de uma variação.
  * @property {number} posicao Onde a revisão está nesse caminho (0 = o começo).
  * @property {boolean} entreIrmaos Acabou de escolher um caminho: a escolha segue entre os mesmos, até andar para os lados.
+ * @property {Map<No, No>} lembrados O próximo escolhido em cada nó por onde já se passou: voltar a um caminho segue a escolha de antes.
  * @property {boolean} temVariacoes Há mais de um caminho em algum ponto?
  * @property {boolean} temComentarios Algum nó traz um comentário do arquivo?
  * @property {Jogo | null} jogoAntes A partida aberta antes de entrar na revisão (volta para ela ao sair).
@@ -64,6 +65,7 @@ export function entrarRevisao(origem, arvore, posicao) {
         linha: caminhoPor(arvore.raiz),
         posicao: 0,
         entreIrmaos: false,
+        lembrados: new Map(),
         temVariacoes: nos.some(no => no.filhos.length > 1),
         temComentarios: nos.some(no => no.comentario !== ""),
         jogoAntes: app.jogo
@@ -141,19 +143,34 @@ function mostrarPosicao(revisao, destino, tocar) {
  * só, os que podiam ter vindo no lugar do lance mostrado. Logo depois de
  * uma escolha a ordem é a contrária: senão, num caminho que também se
  * divide, as setas para cima e para baixo não voltariam ao anterior.
- * "escolhido" é o que "Avançar" segue ou o que está no tabuleiro; "daqui"
- * diz se são os que saem da posição mostrada.
+ * "escolhido" é o que "Avançar" segue ou o que está no tabuleiro (nenhum,
+ * se a partida acaba aqui e só há variações); "daqui" diz se são os que
+ * saem da posição mostrada.
  * @param {Revisao} revisao
  * @returns {{ caminhos: No[], escolhido: No | undefined, daqui: boolean }}
  */
 function escolhaDeAgora({ linha, posicao, entreIrmaos }) {
     for (const base of entreIrmaos ? [posicao - 1, posicao] : [posicao, posicao - 1]) {
         const caminhos = base < 0 ? [] : proximosDe(linha[base]);
-        if (caminhos.length > 1) {
+        // Um caminho só também é escolha quando é variação: a partida acaba ali.
+        if (caminhos.length > 1 || (caminhos.length === 1 && caminhos[0] !== continuacaoDe(linha[base]))) {
             return { caminhos, escolhido: linha[base + 1], daqui: base === posicao };
         }
     }
     return { caminhos: [], escolhido: undefined, daqui: false };
+}
+
+// Guarda o caminho de agora, antes de trocar por outro.
+/** @param {Revisao} revisao */
+function lembrarEscolhas({ linha, lembrados }) {
+    linha.forEach((no, indice) => {
+        const proximo = linha[indice + 1];
+        if (proximo) {
+            lembrados.set(no, proximo);
+        } else {
+            lembrados.delete(no);
+        }
+    });
 }
 
 // Vai para um nó da escolha; "Avançar" passa a seguir por ele.
@@ -161,7 +178,8 @@ function escolhaDeAgora({ linha, posicao, entreIrmaos }) {
 function seguirPor(no) {
     const { revisao } = app;
     if (revisao !== null && no !== noAtual(revisao)) {
-        revisao.linha = caminhoPor(no);
+        lembrarEscolhas(revisao);
+        revisao.linha = caminhoPor(no, revisao.lembrados);
         revisao.entreIrmaos = true;
         mostrarPosicao(revisao, revisao.linha.indexOf(no), true);
     }
@@ -176,10 +194,12 @@ export function trocarVariacao(passo) {
         return false;
     }
     const { caminhos, escolhido } = escolhaDeAgora(revisao);
-    if (escolhido === undefined) {
+    if (caminhos.length === 0) {
         return false;
     }
-    seguirPor(caminhos[(caminhos.indexOf(escolhido) + passo + caminhos.length) % caminhos.length]);
+    // Sem escolhido, para baixo vai ao primeiro e para cima, ao último.
+    const agora = escolhido === undefined ? (passo === 1 ? -1 : 0) : caminhos.indexOf(escolhido);
+    seguirPor(caminhos[(agora + passo + caminhos.length) % caminhos.length]);
     return true;
 }
 
@@ -191,6 +211,7 @@ export function aoVoltarAPartida() {
         return;
     }
     const daPartida = revisao.linha.slice(0, revisao.posicao + 1).findLastIndex(no => revisao.partida.has(no));
+    lembrarEscolhas(revisao);
     revisao.linha = caminhoPor(revisao.linha[daPartida]);
     irParaLance(daPartida);
 }

@@ -144,14 +144,30 @@ export function proximosDe(no) {
 }
 
 /**
- * O caminho da revisão que passa por este nó: da raiz até ele e, daí em
- * diante, sempre pelo primeiro dos próximos.
+ * O próximo nó da linha do 1º filho, sem os pulados. Nenhum, se ela acaba.
  * @param {No} no
+ * @returns {No | undefined}
+ */
+export function continuacaoDe(no) {
+    let filho = no.filhos[0];
+    while (filho && !mostraAlgo(filho)) {
+        filho = filho.filhos[0];
+    }
+    return filho;
+}
+
+/**
+ * O caminho da revisão que passa por este nó: da raiz até ele e, daí em
+ * diante, pela escolha lembrada em cada nó ou, sem ela, pelo 1º filho. Se a
+ * linha do 1º filho acaba num nó pulado, o caminho acaba ali: um nó ao
+ * lado dela é variação, e não a continuação.
+ * @param {No} no
+ * @param {ReadonlyMap<No, No>} [lembrados] De um nó para o próximo escolhido.
  * @returns {No[]}
  */
-export function caminhoPor(no) {
+export function caminhoPor(no, lembrados = new Map()) {
     const caminho = caminhoAte(no).filter(mostraAlgo);
-    for (let [proximo] = proximosDe(no); proximo; [proximo] = proximosDe(proximo)) {
+    for (let atual = no, proximo; (proximo = lembrados.get(atual) ?? continuacaoDe(atual)); atual = proximo) {
         caminho.push(proximo);
     }
     return caminho;

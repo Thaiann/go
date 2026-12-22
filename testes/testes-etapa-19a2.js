@@ -97,6 +97,12 @@ await teste("O caminho passa pelo nó pedido e segue pelo primeiro dos próximos
     igual(pontos, "0,3,4,5", "raiz, variação e a continuação dela");
 });
 
+await teste("Partida que acaba num nó só com marcas: a variação ao lado não vira continuação", () => {
+    const { arvore } = importarSgf("(;SZ[9];B[aa](;TR[aa])(;W[bb]))");
+    igual(lancesDe(caminhoPor(arvore.raiz)).length, 1, "o caminho acaba com a partida");
+    igual(proximosDe(arvore.raiz.filhos[0]).length, 1, "e a variação continua entre os próximos");
+});
+
 await teste("As 26 letras das variações têm 5 linhas de 3 pixels e são todas diferentes", () => {
     igual(LETRAS.length, 26, "de A a Z");
     igual(new Set(LETRAS).size, 26, "nenhuma repetida");
@@ -351,6 +357,55 @@ await teste("Página: o aviso sobre o arquivo continua na tela ao andar pelos la
         tecla("ArrowRight");
         tecla("ArrowDown");
         igual(texto("mensagem"), aviso, "e o aviso fica");
+    }));
+
+await teste("Página: no fim da partida com uma variação ao lado, ela aparece como escolha", () =>
+    naPagina({ sgf: "(;SZ[9];B[ee](;TR[ee])(;W[cc]))" }, ({ app, clicar, opcoes, pegar, revisao, tecla, texto }) => {
+        clicar("botaoRevisaoFim");
+        igual(texto("textoRevisao").startsWith("Lance 1 de 1: Preto"), true, "o fim é o da partida");
+        igual(pegar("botaoRevisaoAvancar").disabled, true, "não há como avançar");
+        igual(opcoes(), "A: variação", "a variação aparece, sem estar escolhida");
+        igual(revisao.marcasDasVariacoes().length, 1, "com a letra no tabuleiro");
+        igual(tecla("ArrowUp"), true, "a seta entra nela");
+        igual(app.jogo.tabuleiro[2][2], BRANCO, "com o lance dela");
+        igual(opcoes(), "[A: variação]", "o botão continua à vista");
+        tecla("ArrowLeft");
+        igual(opcoes(), "[A: variação]", "também ao voltar um lance");
+        igual(revisao.marcasDasVariacoes().length, 1, "com a letra");
+        tecla("ArrowRight");
+        clicar("botaoVoltarAPartida");
+        igual(texto("textoRevisao").startsWith("Lance 1 de 1"), true, "e dá para voltar");
+        igual(opcoes(), "A: variação", "sem a variação virar a partida");
+    }));
+
+await teste("Página: ir para outra variação e voltar segue a escolha feita mais adiante", () =>
+    naPagina({ sgf: "(;SZ[9];B[ee](;W[cc](;B[gg])(;B[cg]))(;W[gc]))" }, ({ app, clicar, tecla, texto }) => {
+        ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowDown"].forEach(tecla);
+        igual(app.jogo.tabuleiro[6][2], PRETO, "escolheu a 2ª resposta dentro de A");
+        ["ArrowLeft", "ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"].forEach(tecla);
+        igual(app.jogo.tabuleiro[6][2], PRETO, "de A para B e de volta, ela continua escolhida");
+        clicar("botaoVoltarAPartida");
+        clicar("botaoRevisaoFim");
+        igual(texto("textoRevisao").startsWith("Lance 3 de 3"), true, "Voltar à partida segue a partida");
+        igual(app.jogo.tabuleiro[6][6], PRETO, "com o lance dela");
+    }));
+
+await teste("Página: Voltar à partida e entrar de novo na variação segue a última escolha feita nela", () =>
+    naPagina({ sgf: "(;SZ[9];B[ee](;W[cc])(;W[gc](;B[aa])(;B[bb])(;B[ch])))" }, ({ app, clicar, tecla }) => {
+        ["ArrowRight", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowDown"].forEach(tecla);
+        igual(app.jogo.tabuleiro[7][2], PRETO, "a 3ª resposta dentro de B");
+        clicar("botaoVoltarAPartida");
+        ["ArrowDown", "ArrowRight"].forEach(tecla);
+        igual(app.jogo.tabuleiro[7][2], PRETO, "é a que Avançar segue depois");
+    }));
+
+await teste("Página: o tabuleiro cabe na largura da página, mesmo com innerWidth maior (celular girado)", () =>
+    naPagina({ jogo: partidaCom([4, 4]) }, ({ janela, pegar }) => {
+        janela.frameElement.style.width = "375px";
+        Object.defineProperty(janela, "innerWidth", { value: 445, configurable: true });
+        janela.dispatchEvent(new janela.Event("resize"));
+        const { width } = pegar("tabuleiro").getBoundingClientRect();
+        igual(width <= 375 - 16 && width > 280, true, "largura " + width);
     }));
 
 export const resultado = { passou, falhou };

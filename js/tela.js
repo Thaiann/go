@@ -1123,17 +1123,21 @@ export function comecarPartida(tamanho, computador = null) {
 // Espaço que sobra para o tabuleiro na janela, em pixels da página.
 // Mede de verdade o que os textos e botões ocupam (a página inteira
 // menos o próprio tabuleiro), em vez de reservar um espaço fixo.
+// A largura é a da página (clientWidth), e não window.innerWidth: no
+// celular, innerWidth cresce junto com o que passa da tela, e o tabuleiro
+// grande demais (ao girar o aparelho, por exemplo) nunca encolheria.
 export function ladoDisponivel() {
+    const largura = document.documentElement.clientWidth;
     const alturaPagina = document.body.getBoundingClientRect().height;
     const alturaTabuleiro = canvas.getBoundingClientRect().height;
     const resto = alturaPagina - alturaTabuleiro;
-    let lado = Math.min(window.innerWidth - 32, window.innerHeight - resto - FOLGA);
+    let lado = Math.min(largura - 32, window.innerHeight - resto - FOLGA);
     // Celular em pé: a largura manda. O tabuleiro ocupa a tela de lado a
     // lado (até onde a altura da janela deixar) e os botões ficam embaixo,
     // rolando a página, em vez de o tabuleiro encolher para caber tudo.
-    if (window.innerWidth <= 560) {
+    if (window.matchMedia("(max-width: 560px)").matches) {
         const topo = canvas.getBoundingClientRect().top + window.scrollY;
-        lado = Math.max(lado, Math.min(window.innerWidth - 16, window.innerHeight - topo - FOLGA));
+        lado = Math.max(lado, Math.min(largura - 16, window.innerHeight - topo - FOLGA));
     }
     // Fica entre o mínimo e o máximo.
     return Math.min(LADO_MAXIMO, Math.max(LADO_MINIMO, lado));
