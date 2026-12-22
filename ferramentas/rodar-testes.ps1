@@ -4,17 +4,29 @@
 # Testes pesados (testes.html?pesado: milhares de partidas do motor e a
 # medida de velocidade; leva alguns minutos), no fechamento da etapa:
 #           powershell -File ferramentas/rodar-testes.ps1 -Pesado
+# Só um arquivo de testes/ (com ou sem .js; "testes" é o testes.js), para
+# conferir o que mudou sem a bateria inteira:
+#           powershell -File ferramentas/rodar-testes.ps1 -So testes-etapa-18b
 # Teto de tempo (-Teto, em segundos; padrão 300 no pesado e 90 no normal):
 # passou dele, encerra o Chrome e diz em qual teste a página parou. No
 # pesado, mostra o progresso a cada 15 s.
 #
 # Código de saída: 0 = tudo verde; 1 = teste falhou, a página quebrou ou
-# passou do teto; 2 = não deu para rodar (sem Chrome, ou o WAMP desligado).
+# passou do teto; 2 = não deu para rodar (sem Chrome, WAMP desligado, ou o
+# arquivo do -So não existe).
 
-param([switch]$Pesado, [int]$Teto = 0)
+param([switch]$Pesado, [int]$Teto = 0, [string]$So = '')
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
+if ($So) {
+    $So = [IO.Path]::GetFileNameWithoutExtension($So)
+    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "..\testes\$So.js"))) {
+        Write-Output "Testes não rodados: testes/$So.js não existe."
+        exit 2
+    }
+}
 
 $chrome = @(
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
@@ -61,7 +73,7 @@ function Get-TestesIniciados {
         ForEach-Object { $_.Groups[1].Value })
 }
 
-$url = "${endereco}?t=$(Get-Date -Format yyyyMMddHHmmss)$(if ($Pesado) { '&pesado' })"
+$url = "${endereco}?t=$(Get-Date -Format yyyyMMddHHmmss)$(if ($Pesado) { '&pesado' })$(if ($So) { "&so=$So" })"
 $argumentos = "--headless=new --disable-gpu --no-first-run --user-data-dir=`"$perfil`" " +
     "--enable-logging=stderr --v=0 --virtual-time-budget=10000 --dump-dom `"$url`""
 $inicio = Get-Date
@@ -111,7 +123,7 @@ if (-not $resumo) {
     Write-Output "O testes.html não chegou ao fim (algum .js deu erro ao carregar). Abra $endereco e veja o console."
     exit 1
 }
-Write-Output "Testes: $resumo"
+Write-Output "Testes$(if ($So) { " (só $So)" }): $resumo"
 # As medidas de velocidade (motor e busca; só no modo pesado).
 [regex]::Matches($html, '<li class="medida"[^>]*>([^<]*)</li>') |
     ForEach-Object { Write-Output ([Net.WebUtility]::HtmlDecode($_.Groups[1].Value)) }

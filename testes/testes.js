@@ -31,12 +31,19 @@ import { agirNaLicao, comentarioNaPartida, escolherLanceDoMestre, iniciarExercic
 var totalPassou = 0;
 var totalFalhou = 0;
 
+// testes.html?so=<arquivo> (rodar-testes.ps1 -So) roda só um arquivo de
+// testes/: "testes" é este aqui; os outros nomes estão em ARQUIVOS, no fim.
+const SO = new URLSearchParams(location.search).get("so");
+
 // Roda um teste. Se "funcao" der erro, o teste falhou.
 /**
  * @param {string} nome
  * @param {() => void} funcao
  */
 function teste(nome, funcao) {
+    if (SO !== null && SO !== "testes") {
+        return;
+    }
     // Progresso para o rodar-testes.ps1 (lê o console do Chrome): se a
     // página travar, ele diz em qual teste parou.
     console.info("[teste] " + nome);
@@ -2239,19 +2246,21 @@ function partidaSorteada(qual, tamanho, sortear) {
 }
 
 /**
- * Partidas por segundo de um dos dois (roda por pelo menos "milissegundos").
+ * Partidas por segundo de um dos dois, com um número fixo de partidas, e
+ * não "até passar N ms": no Chrome sem janela do rodar-testes.ps1 o relógio
+ * da página pode parar, e o laço por tempo nunca terminaria.
  * @param {"motor" | "regras"} qual
- * @param {number} milissegundos
+ * @param {number} partidas
+ * @returns {number | null} null = relógio parado, sem medida.
  */
-function partidasPorSegundo(qual, milissegundos) {
+function partidasPorSegundo(qual, partidas) {
     const sortear = sorteador(17);
     const inicio = performance.now();
-    let partidas = 0;
-    while (performance.now() - inicio < milissegundos) {
+    for (let feitas = 0; feitas < partidas; feitas++) {
         partidaSorteada(qual, 9, sortear);
-        partidas++;
     }
-    return partidas / ((performance.now() - inicio) / 1000);
+    const segundos = (performance.now() - inicio) / 1000;
+    return segundos > 0 ? partidas / segundos : null;
 }
 
 teste("Motor: captura de uma pedra e de um grupo, com as capturas contadas", () => {
@@ -2370,11 +2379,15 @@ teste(`Motor x regras.js: ${PESADO ? "500" : "2"} partidas sorteadas no 19x19, 0
     }
 });
 
-if (PESADO) {
+if (PESADO && (SO === null || SO === "testes")) {
     const nomeDaMedida = { texto: "" };
     teste("Motor: velocidade no 9x9 (meta: 20 vezes regras.js)", () => {
-        const motor = partidasPorSegundo("motor", 3000);
-        const regras = partidasPorSegundo("regras", 3000);
+        const motor = partidasPorSegundo("motor", 8000);
+        const regras = partidasPorSegundo("regras", 200);
+        if (motor === null || regras === null) {
+            nomeDaMedida.texto = "Velocidade no 9x9: (relógio parado, sem medida)";
+            return;
+        }
         const vezes = motor / regras;
         nomeDaMedida.texto = `Velocidade no 9x9: motor ${Math.round(motor)} partidas/s, regras.js ${Math.round(regras)} partidas/s (${vezes.toFixed(1)} vezes)`;
         if (vezes < 20) {
@@ -2427,57 +2440,37 @@ teste("Superko: quando só ele impede, a dica não aponta e o Mestre passa", () 
     igual(escolherLanceDoMestre(jogo, "mestre", () => 0), null, "o Mestre passa");
 });
 
-// Testes da etapa 17 escritos pelo testador (arquivo à parte). Importado
-// aqui, no fim, para somar no resumo: se ele não carregar, a página não
-// chega ao resumo e o rodar-testes.ps1 acusa.
-const { resultado: etapa17 } = await import("./testes-etapa-17.js");
-totalPassou += etapa17.passou;
-totalFalhou += etapa17.falhou;
-
-// Testes da etapa 18a (heurísticas e busca do adversário computador).
-const { resultado: etapa18 } = await import("./testes-etapa-18.js");
-totalPassou += etapa18.passou;
-totalFalhou += etapa18.falhou;
-
-// Testes da etapa 18a escritos pelo testador (arquivo à parte).
-const { resultado: testador18a } = await import("./testes-testador-18a.js");
-totalPassou += testador18a.passou;
-totalFalhou += testador18a.falhou;
-
-// Testes da etapa 18b (teto da árvore, pedras mortas, níveis e Workers).
-const { resultado: etapa18b } = await import("./testes-etapa-18b.js");
-totalPassou += etapa18b.passou;
-totalFalhou += etapa18b.falhou;
-
-// Testes da etapa 18b escritos pelo testador (arquivo à parte).
-const { resultado: testador18b } = await import("./testes-testador-18b.js");
-totalPassou += testador18b.passou;
-totalFalhou += testador18b.falhou;
-
-// Testes da etapa 18c (a partida contra o computador, sem a tela).
-const { resultado: etapa18c } = await import("./testes-etapa-18c.js");
-totalPassou += etapa18c.passou;
-totalFalhou += etapa18c.falhou;
-
-// Testes da etapa 18d (partida salva, escolha guardada e pedras mortas).
-const { resultado: etapa18d } = await import("./testes-etapa-18d.js");
-totalPassou += etapa18d.passou;
-totalFalhou += etapa18d.falhou;
-
-// Testes da etapa 18d escritos pelo testador (arquivo à parte).
-const { resultado: testador18d } = await import("./testador-18d.js");
-totalPassou += testador18d.passou;
-totalFalhou += testador18d.falhou;
-
-// Testes da etapa 19a1 (árvore de variações e SGF completo).
-const { resultado: etapa19a1 } = await import("./testes-etapa-19a1.js");
-totalPassou += etapa19a1.passou;
-totalFalhou += etapa19a1.falhou;
-
-// Testes da etapa 19a1 escritos pelo testador (arquivo à parte).
-const { resultado: testador19a1 } = await import("./testador-19a1.js");
-totalPassou += testador19a1.passou;
-totalFalhou += testador19a1.falhou;
+// Os outros arquivos de testes, na ordem em que rodam. Importados aqui, no
+// fim, para somar no resumo: se um não carregar, a página não chega ao
+// resumo e o rodar-testes.ps1 acusa. Arquivo novo de testes entra na lista.
+const ARQUIVOS = [
+    "testes-etapa-17", // achados do testador na etapa 17
+    "testes-etapa-18", // 18a: heurísticas e busca do adversário computador
+    "testes-testador-18a",
+    "testes-etapa-18b", // teto da árvore, pedras mortas, níveis e Workers
+    "testes-testador-18b",
+    "testes-etapa-18c", // a partida contra o computador, sem a tela
+    "testes-etapa-18d", // partida salva, escolha guardada e pedras mortas
+    "testador-18d",
+    "testes-etapa-19a1", // árvore de variações e SGF completo
+    "testador-19a1"
+];
+for (const arquivo of ARQUIVOS) {
+    if (SO === null || SO === arquivo) {
+        /** @type {{ resultado: { passou: number, falhou: number } }} */
+        const { resultado } = await import(`./${arquivo}.js`);
+        totalPassou += resultado.passou;
+        totalFalhou += resultado.falhou;
+    }
+}
+// Nome fora da lista: falha, em vez de um "0 passaram, 0 falharam" verde.
+if (SO !== null && SO !== "testes" && !ARQUIVOS.includes(SO)) {
+    const item = document.createElement("li");
+    item.className = "falhou";
+    item.textContent = `FALHOU - ${SO} não está na lista ARQUIVOS do testes/testes.js`;
+    document.getElementById("lista")?.appendChild(item);
+    totalFalhou++;
+}
 
 // Resumo no topo da página.
 var resumo =existe(document.getElementById("resumo"), "#resumo");
