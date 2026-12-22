@@ -60,9 +60,9 @@ export function lerComputadorSalvo(guardado) {
     if (typeof guardado !== "object" || guardado === null) {
         return null;
     }
-    const { cor, nivel, jogadores, discordou, discordouNoLance } = /** @type {Record<string, unknown>} */ (guardado);
+    const { cor, nivel, jogadores, discordou, discordouNoLance, marcou } = /** @type {Record<string, unknown>} */ (guardado);
     return ehCor(cor) && ehNivel(nivel)
-        ? { cor, nivel, jogadores: lerJogadores(JSON.stringify(jogadores ?? {})), discordou: discordou === true, ...(typeof discordouNoLance === "number" ? { discordouNoLance } : {}) }
+        ? { cor, nivel, jogadores: lerJogadores(JSON.stringify(jogadores ?? {})), discordou: discordou === true, ...(typeof discordouNoLance === "number" ? { discordouNoLance } : {}), ...(marcou === true ? { marcou } : {}) }
         : null;
 }
 

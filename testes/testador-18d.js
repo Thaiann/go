@@ -380,4 +380,30 @@ await teste("Página: Voltar às lições enquanto o Mestre pensa cancela o lanc
         igual(cancelou, 1, "cancelou ao abrir a lista");
     }));
 
+await teste("Página: quem tirou todas as marcas e recarregou continua sem marcas", () =>
+    naPagina(contagemPeloPreto(), { ...oComputador(false), marcou: true }, async ({ app, tela, texto }) => {
+        await esperarAte(() => tela.sugestaoDeMortas.marcas !== null || tela.sugestaoDeMortas.falhou, "as marcas do Worker");
+        igual(Object.keys(app.jogo.mortas).length, 0, "as marcas do jogador ficaram como estavam");
+        igual(texto("resultado").includes("discorda"), true, "e o computador discorda");
+    }));
+
+// Achado do juiz: voltar um lance na revisão fazia as marcas dele voltarem ao recarregar.
+await teste("Página: as marcas tiradas sobrevivem à revisão; desfazer e passar marca de novo", () =>
+    naPagina(contagemPeloPreto(), oComputador(false), async ({ app, tela, revisao, clicar }) => {
+        const salvo = () => JSON.parse(localStorage.getItem(CHAVE_PARTIDA_SALVA) ?? "{}");
+        await esperarAte(() => tela.sugestaoDeMortas.marcas !== null, "as marcas do Worker");
+        igual(app.computador.marcou, true, "anotou que já marcou");
+        app.jogo.mortas = {};
+        tela.atualizarTudo();
+        clicar("botaoRevisar");
+        revisao.irParaLance(0);
+        clicar("botaoSairRevisao");
+        igual(Object.keys(salvo().jogo.mortas).length, 0, "sem marcas na partida salva");
+        igual(salvo().computador.marcou, true, "e salvou que ele já marcou");
+        clicar("botaoDesfazer");
+        igual(app.computador.marcou === true, false, "fora da contagem, esquece");
+        clicar("botaoPassar");
+        await esperarAte(() => Object.keys(app.jogo.mortas).length > 0, "ele marca na contagem nova");
+    }));
+
 export const resultado = { passou, falhou };

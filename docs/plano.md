@@ -50,10 +50,10 @@ Em toda etapa: **Teto** = no máximo 3 tentativas para o mesmo erro; depois, par
     - Pronto quando: recarregar retoma a partida com o mesmo adversário e as partidas salvas antigas abrem; pedras mortas sugeridas sem travar a tela; marcas diferentes das do computador levam a "Continuar jogando"; testes antigos das lições verdes. · Tamanho M / M · Testador: entra (contagem e dados salvos). · Prova visual: sim.
     - Entregue (2026-12-21): `js/contagem.js` e `js/escolha.js`; a partida contra o computador é salva e retomada, o computador e o Mestre marcam as pedras mortas e discordam, o Mestre das lições joga com o motor e consola quem perde do computador. A pedido do usuário, a dica contorna só as pedras de que fala e avisa das que não dá para salvar. Sugestão das mortas no 19x19 em 0,2 s, sem tarefa acima de 50 ms.
 - [ ] 19. Revisão e biblioteca, em três partes:
-  - [ ] 19a. Árvore de variações e SGF completo (variações e comentários).
-    - Pronto quando: ler e gravar um SGF com variações e comentários e ler de novo dá a mesma árvore (pelo menos 5 arquivos de teste, um deles gerado por outro programa de Go); partidas e .sgf antigos continuam abrindo. · Tamanho M / M · Testador: entra.
-  - [ ] 19b. Biblioteca de partidas no IndexedDB.
-    - Pronto quando: salva, lista, abre e apaga; a partida salva no localStorage (`jogoDeGo.partidaSalva`) continua abrindo (migração testada). · Tamanho M / P · Testador: entra (dados salvos).
+  - [ ] 19a. Árvore de variações e SGF completo (variações e comentários). Junto: na revisão, contornar o grupo de que o Mestre fala (como na dica) e avisar quando o .sgf aberto repete uma posição.
+    - Pronto quando: ler e gravar um SGF com variações e comentários e ler de novo dá a mesma árvore (pelo menos 5 arquivos de teste, um deles gerado por outro programa de Go); partidas e .sgf antigos continuam abrindo; a revisão contorna o grupo de que o Mestre fala; abrir um .sgf que repete posição mostra o aviso. · Tamanho M / M · Testador: entra.
+  - [ ] 19b. Biblioteca de partidas no IndexedDB. Junto: em "Quem vai jogar?", ao trocar para "Contra o computador", levar também o personagem escolhido (hoje só vai o nome, e só se não houver outro guardado), com teste.
+    - Pronto quando: salva, lista, abre e apaga; a partida salva no localStorage (`jogoDeGo.partidaSalva`) continua abrindo (migração testada); o personagem vai junto ao trocar de modo (testado). · Tamanho M / P · Testador: entra (dados salvos).
   - [ ] 19c. Gráfico de quem está ganhando, pela avaliação do motor (ok: layout e gráfico).
     - Pronto quando: ok do layout; o gráfico se calcula sem travar a tela (Worker). · Tamanho M / M · Testador: não.
 - [ ] 20. App instalável e offline (PWA): manifest, ícones desenhados por script próprio, Service Worker com cache versionado, aviso de nova versão (ok: botão Instalar e ícones). O número do cache sai do mesmo `?v=` do script `trocar-versao.ps1`, e no localhost o Service Worker não prende arquivo velho (estratégia escrita em `docs/decisoes.md`).
@@ -75,13 +75,15 @@ Em toda etapa: **Teto** = no máximo 3 tentativas para o mesmo erro; depois, par
   - Pronto quando: lupa conferida em 375 px; paisagem 667x375 sem cortar o tabuleiro; áreas seguras respeitadas; vibração e tela acesa só onde o navegador tem a função, sem erro onde não tem; ok da lupa. · Tamanho M / P · Testador: não.
 - [ ] 25. Acessibilidade: jogar pelo teclado, leitor de tela anunciando os lances, contraste conferido, coordenadas na borda (ok: coordenadas).
   - Pronto quando: uma partida inteira só pelo teclado (inclusive passar, desfazer e contagem); o leitor de tela anuncia lance, captura e fim; contraste de pelo menos 4,5:1 nos textos (medido); Lighthouse de acessibilidade sem erros; ok das coordenadas. · Tamanho M / P · Testador: não.
-- [ ] 26. Extras, em três partes (ok em cada uma):
+- [ ] 26. Extras, em quatro partes (ok em cada uma):
   - [ ] 26a. Pedras de vantagem (handicap).
     - Pronto quando: pedras nos pontos certos no 9x9, 13x13 e 19x19; compensação de pontos certa na regra chinesa; SGF com handicap lido e gravado (hoje `sgf.js` recusa); motor e computador aceitam; `regras.html` e o resumo atualizados; ok. · Tamanho M / M · Testador: entra.
   - [ ] 26b. Relógio (byo-yomi, como no roteiro aprovado em 2026-12-18; o tipo de relógio e os tempos esperam o ok).
     - Pronto quando: usa o relógio único; pausa ao trocar de aba; perde por tempo do jeito certo (testado); ok. · Tamanho M / P · Testador: entra.
   - [ ] 26c. Estatísticas.
     - Pronto quando: salvas e com migração testada; ok. · Tamanho P / P · Testador: entra (dados salvos).
+  - [ ] 26d. Dica antes do atari: o Mestre avisa quando um grupo do jogador com duas liberdades corre perigo de verdade.
+    - Pronto quando: o aviso só sai quando o jogo prova o perigo (uma sequência que captura), com testes de posição em que o grupo escapa e em que não; falas curtas no celular; ok. · Tamanho M / P · Testador: entra.
 - [ ] 27. Fechamento: revisão pelos subagentes, README da versão 2 com prints novos (skill para refazer os prints), `/security-review` antes do push, juntar na `main` e publicar só quando o usuário pedir.
   - Pronto quando: subagentes sem P0/P1; README da v2 com prints novos; `/security-review` sem nada grave; a junção na `main` e a publicação só depois do pedido do usuário. · Teto: 2 tentativas · Tamanho M / M · Testador: não.
 

@@ -672,8 +672,12 @@ export const sugestaoDeMortas = new SugestaoDeMortas({
  * @param {readonly string[]} marcas
  */
 export function receberMarcas(jogo, marcas) {
-    if (corDaMaquina() === null || Object.keys(jogo.mortas).length === 0) {
+    const { computador } = app;
+    if (corDaMaquina() === null || (Object.keys(jogo.mortas).length === 0 && !computador?.marcou)) {
         usarMarcas(jogo, marcas);
+    }
+    if (computador !== null) {
+        computador.marcou = true;
     }
 }
 
@@ -759,6 +763,11 @@ export function acompanharMaquina() {
     sugestaoDeMortas.acompanhar(contando && (corDaMaquina() !== null || sugestaoPedida === app.jogo) ? app.jogo : null);
 
     const { computador, partidaDoMestre } = app;
+    // Saiu da contagem (desfazer, continuar jogando): na próxima, ele marca de novo.
+    // Na revisão, app.jogo é a posição revisada, não a partida.
+    if (computador !== null && app.licao === null && app.revisao === null && app.jogo !== null && !emContagem(app.jogo)) {
+        delete computador.marcou;
+    }
     const deveJogar = naTela && app.jogo !== null && vezDaMaquina() && !desistenciaPendente();
     const nivel = partidaDoMestre !== null ? nivelNoMotor(partidaDoMestre.nivel) : computador?.nivel ?? 1;
     turnoDoComputador.acompanhar(deveJogar ? app.jogo : null, nivel, (partidaDoMestre ?? computador)?.discordou);

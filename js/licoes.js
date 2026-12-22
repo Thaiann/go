@@ -260,7 +260,7 @@ export const LICOES = [
                     {
                         objetivo: "Capture o grupo de duas pedras brancas.",
                         meta: { tipo: "capturar", pedras: 2 },
-                        acerto: [{ texto: "Tízi, as duas de uma vez! Pedras ligadas vivem juntas e são capturadas juntas.", expressao: "feliz" }],
+                        acerto: [{ texto: "Tízi, captura! As duas de uma vez: pedras ligadas vivem juntas e são capturadas juntas.", expressao: "feliz" }],
                         erro: { texto: "O grupo branco ainda tem uma liberdade. Procure embaixo dele.", expressao: "preocupado" },
                         solucao: [5, 5]
                     }
@@ -318,14 +318,14 @@ export const LICOES = [
             {
                 desenho: ["", "", "", "..XO", ".XO.O", "..XO"],
                 falas: [
-                    { texto: "Agora uma regra especial, o ko, em chinês jié. Primeiro, capture a pedra branca que está em atari.", pose: "apontando" }
+                    { texto: "Agora uma regra especial: jié, o ko. Primeiro, capture a pedra branca que está em atari.", pose: "apontando" }
                 ],
                 passos: [
                     {
                         objetivo: "Capture a pedra branca.",
                         meta: { tipo: "capturar", pedras: 1 },
                         acerto: [
-                            { texto: "Tízi! Mas olhe: a sua pedra nova também ficou com uma liberdade só, bem no lugar da pedra que saiu.", pose: "apontando" },
+                            { texto: "Tízi, captura! Mas olhe: a sua pedra nova também ficou com uma liberdade só, bem no lugar da pedra que saiu.", pose: "apontando" },
                             { texto: "Se o Branco pudesse recapturar na hora, os dois ficariam capturando para sempre. Por isso existe a regra do ko.", pose: "explicando" }
                         ],
                         erro: { texto: "A pedra branca em atari é a que está entre as pretas. Jogue na última liberdade dela.", expressao: "preocupado" },

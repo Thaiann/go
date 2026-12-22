@@ -32,6 +32,7 @@ import { BRANCO, PRETO, podeDesfazer } from "./regras.js";
  * @property {Jogadores} jogadores Nome e personagem de cada cor só nesta partida (os de app.jogadores são da partida entre dois jogadores).
  * @property {boolean} [discordou] Já continuaram a partida por discordar das pedras mortas (js/contagem.js).
  * @property {number} [discordouNoLance] Quantos lances a partida tinha nessa hora.
+ * @property {boolean} [marcou] Já pôs as marcas dele nesta contagem: daí em diante, valem as do jogador, mesmo que ele tire todas.
  */
 
 export const NOME_DO_COMPUTADOR = "Computador";
