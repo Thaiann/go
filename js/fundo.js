@@ -531,8 +531,10 @@ export function iniciarFundo() {
     const montar = () => {
         const escalaTela = window.devicePixelRatio || 1;
         const pixel = Math.max(2, Math.round(3 * escalaTela));
-        const largura = Math.ceil(window.innerWidth * escalaTela / pixel);
-        const altura = Math.ceil(window.innerHeight * escalaTela / pixel);
+        // Aberta escondida, a janela pode medir 0 (e o canvas não aceita 0): a
+        // cena certa vem no resize, quando ela aparece.
+        const largura = Math.max(1, Math.ceil(window.innerWidth * escalaTela / pixel));
+        const altura = Math.max(1, Math.ceil(window.innerHeight * escalaTela / pixel));
         canvas.width = largura;
         canvas.height = altura;
         canvas.style.width = `${largura * pixel / escalaTela}px`;

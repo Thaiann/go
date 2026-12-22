@@ -7,7 +7,8 @@
 //    que foi pedida: qualquer lance, passe ou desfazer apaga.
 // 2. Comentários na revisão de lances: o Mestre comenta o lance mostrado
 //    (captura, ko, atari, auto-atari, captura perdida...). Um botão liga
-//    e desliga, e a escolha fica salva.
+//    e desliga, e a escolha fica salva. O tabuleiro marca o ponto e
+//    contorna as pedras da fala que está no balão.
 // A lógica (o que dá para provar) fica em js/analise.js; o desenho das
 // marcas no tabuleiro fica em js/tela.js (desenharMarcasDoMestre).
 // =====================================================================
@@ -95,7 +96,8 @@ export function marcasDoMestre() {
         return marcasDaLicao(app.licao); // js/telalicoes.js
     }
     if (app.revisao !== null) {
-        return { regiao: null, ponto: comentariosLigados ? app.pontoDoComentario : null, cor: VAZIO };
+        const { pedras, ponto = null } = (comentariosLigados ? app.comentario : null) ?? {};
+        return { pedras, regiao: null, ponto, cor: VAZIO };
     }
     const pedida = dicaDeAgora();
     if (pedida === null) {
@@ -234,7 +236,7 @@ export function darParabens() {
 // Comenta o lance mostrado agora na revisão (chamado por revisao.js a
 // cada mudança de lance, antes de redesenhar).
 export function comentarNaRevisao() {
-    app.pontoDoComentario = null;
+    app.comentario = null;
     const { revisao } = app;
     // Só os lances até aqui: a revisão pode estar dentro de uma variação.
     const no = revisao?.linha[revisao.posicao];
@@ -247,7 +249,7 @@ export function comentarNaRevisao() {
         esconderMestreDoCanto();
         return;
     }
-    app.pontoDoComentario = comentarios.find(comentario => comentario.ponto)?.ponto ?? null;
+    app.comentario = comentarios[0];
     abrirMestreDoCanto(comentarios, "revisao");
 }
 
@@ -274,6 +276,13 @@ export function iniciarDica() {
     mestreDoCanto = mestre;
     balaoDoCanto = new BalaoDeFala(elemento("balaoCanto"), {
         mestre,
+        // Dois comentários no mesmo lance: as marcas acompanham a fala.
+        aoMudarFala: fala => {
+            if (assuntoDoCanto === "revisao" && app.comentario !== fala) {
+                app.comentario = fala;
+                desenhar();
+            }
+        },
         aoTerminar: () => {
             cena.hidden = true;
             assuntoDoCanto = "";

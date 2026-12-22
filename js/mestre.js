@@ -596,6 +596,7 @@ export const TEMPO_LETRA = 32;
 /**
  * @typedef {object} OpcoesDoBalao
  * @property {Mestre | null} [mestre] O Mestre que mexe a boca enquanto o texto aparece.
+ * @property {(fala: Fala) => void} [aoMudarFala] Chamado quando cada fala começa.
  * @property {() => void} [aoTerminar] Chamado quando a conversa acaba (ou é pulada).
  */
 
@@ -612,6 +613,8 @@ export class BalaoDeFala {
     #elemento;
     /** @type {Mestre | null} */
     #mestre;
+    /** @type {(fala: Fala) => void} */
+    #aoMudarFala;
     /** @type {() => void} */
     #aoTerminar;
     #conversa = criarConversa([]);
@@ -624,9 +627,10 @@ export class BalaoDeFala {
      * @param {HTMLElement} elemento A caixa onde o balão é montado.
      * @param {OpcoesDoBalao} [opcoes]
      */
-    constructor(elemento, { mestre = null, aoTerminar = () => {} } = {}) {
+    constructor(elemento, { mestre = null, aoMudarFala = () => {}, aoTerminar = () => {} } = {}) {
         this.#elemento = elemento;
         this.#mestre = mestre;
+        this.#aoMudarFala = aoMudarFala;
         this.#aoTerminar = aoTerminar;
         elemento.classList.add("balao", "caixaPixel");
         // O texto que ainda não apareceu fica invisível no lugar dele:
@@ -688,7 +692,11 @@ export class BalaoDeFala {
 
     /** Começa a escrever a fala atual, letra por letra. */
     #comecarFala() {
-        const { pose = "maos", expressao = "neutro" } = falaAtual(this.#conversa) ?? {};
+        const fala = falaAtual(this.#conversa);
+        const { pose = "maos", expressao = "neutro" } = fala ?? {};
+        if (fala) {
+            this.#aoMudarFala(fala);
+        }
         this.#mestre?.mudar({ pose, expressao });
         this.#mestre?.falar(true);
         this.#partes.continuar.textContent = "Continuar";

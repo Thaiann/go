@@ -12,7 +12,7 @@
 /** @typedef {import("./telalicoes.js").PartidaDoMestre} PartidaDoMestre */
 /** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
 /** @typedef {import("./personagens.js").Jogadores} Jogadores */
-/** @typedef {import("./analise.js").Ponto} Ponto */
+/** @typedef {import("./analise.js").Comentario} Comentario */
 
 /**
  * @typedef {object} EstadoDoApp
@@ -22,7 +22,7 @@
  * @property {PartidaDoMestre | null} partidaDoMestre Partida contra o Mestre, ou null nas outras.
  * @property {PartidaDoComputador | null} computador Partida contra o computador (cor e nível dele, e os jogadores dela), ou null nas outras.
  * @property {Jogadores} jogadores Nome e personagem de cada cor na partida entre dois jogadores (jogadores.js; guardado no localStorage).
- * @property {Ponto | null} pontoDoComentario Ponto marcado pelo comentário do Mestre na revisão (dica.js).
+ * @property {Comentario | null} comentario Comentário do Mestre na revisão marcado no tabuleiro: o que ele está falando ou o último que falou deste lance (dica.js).
  */
 
 /**
@@ -37,7 +37,7 @@ export const app = {
     partidaDoMestre: null,
     computador: null,
     jogadores: /** @type {Jogadores} */ (/** @type {unknown} */ (null)),
-    pontoDoComentario: null
+    comentario: null
 };
 
 /** A cor que o jogo joga sozinho (o Mestre ou o computador), ou null entre dois jogadores. */

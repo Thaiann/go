@@ -1,6 +1,6 @@
 // @ts-check
-// testes-etapa-19a2.js - Testes das variações na revisão de lances
-// (js/arvore.js, js/revisao.js). O testes.js importa no fim.
+// testes-etapa-19a2.js - Testes das variações na revisão de lances e dos
+// avisos da 19a3 (js/arvore.js, js/revisao.js, js/sgf.js, js/dica.js). O testes.js importa no fim.
 
 import { caminhoPor, criarArvore, criarNo, lancesDe, proximosDe, todosOsNos } from "../js/arvore.js";
 import { LETRAS } from "../js/pixelart.js";
@@ -110,6 +110,34 @@ await teste("As 26 letras das variações têm 5 linhas de 3 pixels e são todas
 });
 
 // ---------------------------------------------------------------
+// 19a3: aviso de posição repetida (superko)
+// ---------------------------------------------------------------
+
+/** @param {string} cor @param {string} pontos */
+const pedras = (cor, pontos) => pontos.split(" ").map(ponto => `;${cor}[${ponto}]`).join("");
+
+// Dois kos (o de cima com o branco, o de baixo com o preto), em 14 lances;
+// o ciclo de 5 lances volta à posição do começo.
+const DOIS_KOS = pedras("B", "ba ab bc bf ag bh cg") + pedras("W", "ca db cc bb cf dg ch");
+const CICLO = ";B[cb];W[bg];B[];W[bb]";
+
+await teste("Um .sgf que repete uma posição abre com o aviso e o número do lance", () => {
+    const { aviso, jogo } = importarSgf(`(;SZ[9]${DOIS_KOS}${CICLO};B[cg];W[])`);
+    igual(jogo.lances.length, 20, "abre inteiro");
+    igual(aviso, "O arquivo repete uma posição (no lance 19), o que a regra do ko completa (superko) não permite aqui; os lances aparecem como foram jogados.", "aviso");
+    igual(importarSgf(`(;SZ[9]${DOIS_KOS}${CICLO};B[ii])`).aviso, "", "sem repetir, sem aviso");
+    igual(importarSgf("(;SZ[9];B[ee];W[];B[cc];W[])").aviso, "", "passar não é repetir");
+});
+
+await teste("A repetição dentro de uma variação é avisada, e cada caminho só conta as próprias posições", () => {
+    const variacao = importarSgf(`(;SZ[9]${DOIS_KOS}${CICLO}(;B[ii])(;B[cg]))`).aviso;
+    igual(variacao.includes("(numa variação, no lance 19)"), true, variacao);
+    const ambas = importarSgf(`(;SZ[9]${DOIS_KOS}${CICLO}(;B[cg])(;C[outro];B[cg]))`).aviso;
+    igual(ambas.includes("(no lance 19 e numa variação, no lance 19)"), true, ambas);
+    igual(importarSgf("(;SZ[9];B[aa](;W[bb];B[cc])(;W[bb];B[cc]))").aviso, "", "variações iguais entre si não são repetição");
+});
+
+// ---------------------------------------------------------------
 // A página de verdade, num iframe
 // ---------------------------------------------------------------
 
@@ -117,6 +145,7 @@ await teste("As 26 letras das variações têm 5 linhas de 3 pixels e são todas
  * @typedef {object} Pagina
  * @property {any} app
  * @property {any} revisao O módulo js/revisao.js da página.
+ * @property {() => any} marcas O que o Mestre marca no tabuleiro (marcasDoMestre).
  * @property {any} janela
  * @property {(id: string) => any} pegar
  * @property {(id: string) => string} texto
@@ -154,10 +183,10 @@ async function naPagina({ jogo, sgf, computador }, funcao) {
         // Um script de lá dentro: assim o import map é o da página.
         const script = janela.document.createElement("script");
         script.type = "module";
-        script.textContent = 'const [{ app }, revisao, tela] = await Promise.all(["app", "revisao", "tela"].map(nome => import(`./js/${nome}.js`))); window.doTeste = { app, revisao, tela };';
+        script.textContent = 'const [{ app }, revisao, tela, { marcasDoMestre }] = await Promise.all(["app", "revisao", "tela", "dica"].map(nome => import(`./js/${nome}.js`))); window.doTeste = { app, revisao, tela, marcasDoMestre };';
         janela.document.head.append(script);
         await esperarAte(() => janela.doTeste !== undefined, "os módulos da página");
-        const { app, revisao, tela } = janela.doTeste;
+        const { app, revisao, tela, marcasDoMestre } = janela.doTeste;
         /** @param {string} id */
         const pegar = id => janela.document.getElementById(id);
         // A 1ª tecla só fecha a tela de abertura.
@@ -169,7 +198,7 @@ async function naPagina({ jogo, sgf, computador }, funcao) {
             pegar("botaoContinuarSalva").click();
         }
         await funcao({
-            app, revisao, janela, pegar,
+            app, revisao, janela, pegar, marcas: marcasDoMestre,
             texto: id => pegar(id).textContent,
             clicar: id => pegar(id).click(),
             jogarEm: (linha, coluna) => {
@@ -351,8 +380,10 @@ await teste("Página: num caminho que também se divide, as setas ficam no mesmo
     }));
 
 await teste("Página: o aviso sobre o arquivo continua na tela ao andar pelos lances", () =>
-    naPagina({ sgf: "(;SZ[9]KM[6.5];B[ee](;W[cc])(;W[cg]))" }, ({ tecla, texto }) => {
+    naPagina({ sgf: `(;SZ[9]KM[6.5]${DOIS_KOS}${CICLO}(;B[cg])(;B[ii]))` }, ({ janela, tecla, texto }) => {
         const aviso = texto("mensagem");
+        igual(janela.document.documentElement.scrollHeight <= janela.innerHeight, true, "o tabuleiro cede espaço ao aviso: nada passa da janela");
+        igual(aviso.includes("superko"), true, "avisa da posição repetida");
         igual(aviso.includes("6.5"), true, "avisa do komi diferente");
         tecla("ArrowRight");
         tecla("ArrowDown");
@@ -406,6 +437,52 @@ await teste("Página: o tabuleiro cabe na largura da página, mesmo com innerWid
         janela.dispatchEvent(new janela.Event("resize"));
         const { width } = pegar("tabuleiro").getBoundingClientRect();
         igual(width <= 375 - 16 && width > 280, true, "largura " + width);
+    }));
+
+await teste("Página: na revisão, o contorno e o ponto acompanham a fala do Mestre e somem no lance seguinte", () =>
+    naPagina({ sgf: "(;SZ[9];B[ba];W[aa];B[ii];W[bb];B[ih])" }, ({ clicar, marcas, pegar, tecla }) => {
+        const agora = () => JSON.stringify([marcas().pedras ?? [], marcas().ponto]);
+        /** @param {string} classe */
+        const noBalao = classe => pegar("balaoCanto").querySelector(classe);
+        igual(agora(), "[[],null]", "nada no começo");
+        tecla("ArrowRight");
+        tecla("ArrowRight");
+        igual(agora(), "[[[0,0]],[1,0]]", "auto-atari: a pedra e o ponto da captura");
+        tecla("ArrowRight");
+        igual(agora(), "[[[0,0]],[1,0]]", "captura perdida: a pedra que dava para capturar");
+        clicar("botaoComentarios");
+        igual(agora(), "[[],null]", "comentários desligados: sem marcas");
+        clicar("botaoComentarios");
+        igual(agora(), "[[[0,0]],[1,0]]", "ligados de novo");
+        noBalao(".botaoPular").click();
+        igual(agora(), "[[[0,0]],[1,0]]", "fechar o balão não apaga as marcas do lance");
+        tecla("Home");
+        igual(agora(), "[[],null]", "outro lance apaga");
+    }));
+
+await teste("Página: com dois comentários no lance, cada fala tem as próprias marcas", () =>
+    naPagina({ sgf: "(;SZ[9];B[aa];W[ba];B[ii];W[cb];B[ca];W[ih];B[hi])" }, ({ app, marcas, pegar, revisao }) => {
+        // Procura um lance com duas falas, para não depender da ordem delas.
+        const balao = pegar("balaoCanto");
+        let achou = false;
+        for (let lance = 1; lance <= 7 && !achou; lance++) {
+            revisao.irParaLance(lance);
+            const primeira = app.comentario;
+            if (primeira === null) {
+                continue;
+            }
+            balao.querySelector(".botaoContinuar").click(); // completa a fala
+            if (balao.querySelector(".botaoContinuar").textContent === "Continuar") {
+                igual(JSON.stringify(marcas().pedras ?? []), JSON.stringify(primeira.pedras ?? []), "a 1ª fala");
+                balao.querySelector(".botaoContinuar").click();
+                igual(app.comentario !== primeira, true, "passou para a 2ª fala");
+                igual(balao.querySelector(".textoBalao").textContent, app.comentario.texto, "a do balão");
+                igual(JSON.stringify(marcas().pedras ?? []), JSON.stringify(app.comentario.pedras ?? []), "com as marcas dela");
+                igual(JSON.stringify(marcas().pedras) !== JSON.stringify(primeira.pedras), true, "que são outras");
+                achou = true;
+            }
+        }
+        igual(achou, true, "há um lance com duas falas");
     }));
 
 export const resultado = { passou, falhou };

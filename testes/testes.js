@@ -1406,12 +1406,14 @@ teste("Dica: respeita o ko e não manda recapturar na hora", () => {
 teste("Comentário: captura", () => {
     const [comentario] = comentar(posicao(["OX"]), { cor: PRETO, linha: 1, coluna: 0 });
     igual(comentario.texto.includes("tirou 1 pedra"), true, comentario.texto);
+    igual(comentario.pedras, undefined, "a pedra saiu: nada para contornar");
 });
 
 teste("Comentário: ko explicado, marcando o ponto que não pode ser retomado", () => {
     const comentarios = comentar(posicao([".XO", "XO.O", ".XO"]), { cor: PRETO, linha: 1, coluna: 2 });
     igual(comentarios[0].texto.includes("ko"), true, comentarios[0].texto);
     mesmoPonto(comentarios[0].ponto, [1, 1], "ponto do ko");
+    mesmoPonto(comentarios[0].pedras, [[1, 2]], "contorna a pedra nova");
     igual(comentarios.some(c => c.texto.includes("Xiǎoxīn")), false, "ko não é auto-atari");
 });
 
@@ -1439,6 +1441,20 @@ teste("Comentário: atari dado e defesa", () => {
     const defesa = comentar(posicao(["XO"]), { cor: PRETO, linha: 1, coluna: 0 });
     igual(defesa.some(c => c.texto.startsWith("Boa defesa")), true, "saiu do atari");
     igual(defesa.some(c => c.texto.startsWith("Dava para capturar")), false, "defesa não conta como captura perdida");
+});
+
+teste("Comentário: contorna só as pedras de que o Mestre fala", () => {
+    /** @type {(inicio: string, desenho: string[], lance: [number, number]) => string} */
+    const contorno = (inicio, desenho, [linha, coluna]) => {
+        const comentario = existe(comentar(posicao(desenho), { cor: PRETO, linha, coluna }).find(({ texto }) => texto.includes(inicio)), inicio);
+        return existe(comentario.pedras, "pedras").map(pedra => pedra.join(",")).sort().join(" ");
+    };
+    igual(contorno("ficou em atari", [".O.", "X.O", "XO.", "O.."], [0, 0]), "0,0 1,0 2,0", "auto-atari: o grupo inteiro");
+    igual(contorno("continuou assim", ["XXO", "O.."], [8, 8]), "0,0 0,1", "grupo abandonado");
+    igual(contorno("Dava para capturar", ["OOX", "X.OX", "..X"], [8, 8]), "0,0 0,1 1,2", "captura perdida: os dois grupos do mesmo ponto");
+    igual(contorno("Atari!", ["XO.OX", "X...X"], [0, 2]), "0,1 0,3", "atari nos dois lados");
+    igual(contorno("Atari!", ["OX", "...X", "..XO"], [2, 4]), "2,3", "atari: não inclui a pedra longe, também em atari");
+    igual(contorno("Boa defesa", ["XO"], [1, 0]), "0,0 1,0", "defesa: com a pedra nova");
 });
 
 teste("Comentário: passe e fim da partida; lance comum não tem comentário", () => {
@@ -2454,7 +2470,7 @@ const ARQUIVOS = [
     "testador-18d",
     "testes-etapa-19a1", // árvore de variações e SGF completo
     "testador-19a1",
-    "testes-etapa-19a2" // variações na revisão
+    "testes-etapa-19a2" // variações na revisão, contorno e aviso de posição repetida (19a3)
 ];
 for (const arquivo of ARQUIVOS) {
     if (SO === null || SO === arquivo) {

@@ -203,11 +203,21 @@ button:focus-visible,
     margin: 4px 0;
 }
 
-/* Aviso de jogada proibida (fica vazio quando não há aviso) */
+/* Aviso de jogada proibida (fica vazio quando não há aviso). O fundo
+   escuro e a largura limitada deixam o texto legível sobre a lua. */
 #mensagem {
-    color: var(--erro);
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: min(640px, 100%);
     min-height: 24px;
-    margin: 2px 0;
+    margin: 2px auto;
+    padding: 0 12px;
+    color: var(--erro);
+    background: rgba(18, 26, 38, 0.9);
+}
+
+#mensagem:empty {
+    background: none;
 }
 
 /* Aviso informativo, como "Preto passou a vez." */

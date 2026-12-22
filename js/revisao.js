@@ -15,7 +15,7 @@ import { nomeDaCor, refazerLances } from "./regras.js";
 import { lerPartidaSalva } from "./salvar.js";
 import { importarSgf } from "./sgf.js";
 import { resumoParaSom, somDaAcao, tocarSom } from "./sons.js";
-import { ajustarTamanho, areaJogo, atualizarTudo, desenhar, mostrarMensagem, mostrarPartida, mostrarTelaNovoJogo, telaNovoJogo, textoResultado, textoVez } from "./tela.js";
+import { ajustarTamanho, areaJogo, atualizarTudo, desenhar, mostrarMensagem, mostrarPartida, mostrarTelaNovoJogo, reencaixarTabuleiro, telaNovoJogo, textoResultado, textoVez } from "./tela.js";
 
 /** @typedef {import("./arvore.js").Arvore} Arvore */
 /** @typedef {import("./arvore.js").No} No */
@@ -315,7 +315,7 @@ export function mostrarBarraRevisao() {
 export function fecharRevisao() {
     app.revisao = null;
     // O comentário do Mestre era sobre um lance da revisão: some junto.
-    app.pontoDoComentario = null;
+    app.comentario = null;
     esconderMestreDoCanto();
     mostrarControlesDaRevisao(false);
     mostrarMensagem("");
@@ -420,6 +420,7 @@ export function abrirRevisaoDeTexto(texto) {
     entrarRevisao("arquivo", lido.arvore, 0);
     if (lido.aviso !== "") {
         mostrarMensagem(lido.aviso, "info");
+        reencaixarTabuleiro(); // o aviso pode ocupar várias linhas
     }
     return "";
 }

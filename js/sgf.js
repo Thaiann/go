@@ -14,7 +14,7 @@
 // =====================================================================
 
 import { criarArvore, criarNo, lancesDe, linhaDe } from "./arvore.js";
-import { BRANCO, KOMI, PRETO, VAZIO, avaliarJogada, criarGrade, refazerLances, tabuleiroEmTexto } from "./regras.js";
+import { BRANCO, KOMI, PRETO, VAZIO, avaliarJogada, contarPedras, criarGrade, refazerLances, tabuleiroEmTexto } from "./regras.js";
 
 /** @typedef {import("./arvore.js").Arvore} Arvore */
 /** @typedef {import("./arvore.js").No} No */
@@ -411,6 +411,12 @@ function copiarDados(no, { propriedades }) {
 }
 
 /**
+ * As posições por onde o caminho passou, da mais nova para a mais antiga.
+ * As variações irmãs dividem o mesmo começo da lista.
+ * @typedef {{ texto: string, pedras: number, antes: Percurso | null }} Percurso
+ */
+
+/**
  * O que a conferência precisa saber de uma posição. Nunca muda depois de
  * criada, então variações irmãs podem partir da mesma sem cópias.
  * @typedef {object} PosicaoConferida
@@ -418,18 +424,19 @@ function copiarDados(no, { propriedades }) {
  * @property {string | null} posicaoAnterior O tabuleiro de antes do último lance (ko simples).
  * @property {number} passesSeguidos
  * @property {number} lances Quantos lances já foram feitos.
+ * @property {Percurso} percurso As posições até aqui, contando esta.
  */
 
 /**
  * Confere o nó do arquivo na posição e devolve o lance dele (null se não
- * tem) e a posição depois. Lança um ErroDeSgf explicando, se não dá.
+ * tem), a posição depois e se a pedra repetiu uma posição. Lança um ErroDeSgf explicando, se não dá.
  *
  * Segue as mesmas regras de fazerLance (regras.js), mas sem as cópias
  * para o "Desfazer", que deixariam lento um arquivo com milhares de
- * variações. É um registro: o superko não se aplica.
+ * variações. É um registro: o superko não recusa, só gera um aviso.
  * @param {PosicaoConferida} posicao
  * @param {NoSgf} noSgf
- * @returns {{ lance: Lance | null, depois: PosicaoConferida }}
+ * @returns {{ lance: Lance | null, depois: PosicaoConferida, repetiu: boolean }}
  */
 function conferirNo(posicao, noSgf) {
     const { AB, AW, AE } = noSgf.propriedades;
@@ -441,10 +448,10 @@ function conferirNo(posicao, noSgf) {
     if (noSgf.quebrado) {
         throw new ErroDeSgf("Arquivo com formato inválido.");
     }
-    const { tabuleiro, posicaoAnterior, passesSeguidos } = posicao;
+    const { tabuleiro, posicaoAnterior, passesSeguidos, percurso } = posicao;
     const lance = lerLance(noSgf, tabuleiro.length);
     if (lance === null) {
-        return { lance, depois: posicao };
+        return { lance, depois: posicao, repetiu: false };
     }
 
     const lances = posicao.lances + 1;
@@ -454,7 +461,7 @@ function conferirNo(posicao, noSgf) {
         if (passesSeguidos >= 2) {
             throw new ErroDeSgf(`O arquivo tem lances depois do fim da partida (dois passes seguidos), no lance ${lances}.`);
         }
-        return { lance, depois: { tabuleiro, posicaoAnterior: tabuleiroEmTexto(tabuleiro), passesSeguidos: passesSeguidos + 1, lances } };
+        return { lance, depois: { tabuleiro, posicaoAnterior: percurso.texto, passesSeguidos: passesSeguidos + 1, lances, percurso }, repetiu: false };
     }
     // Normalmente as cores alternam. Se o arquivo tiver duas jogadas
     // seguidas da mesma cor, o lance é feito pela cor do arquivo.
@@ -462,26 +469,43 @@ function conferirNo(posicao, noSgf) {
     if (jogada.tabuleiro === null) {
         throw new ErroDeSgf(`O lance ${lances} do arquivo não é permitido pelas regras deste jogo: ${jogada.motivo}`);
     }
-    return { lance, depois: { tabuleiro: jogada.tabuleiro, posicaoAnterior: tabuleiroEmTexto(tabuleiro), passesSeguidos: 0, lances } };
+    const texto = tabuleiroEmTexto(jogada.tabuleiro);
+    const pedras = contarPedras(jogada.tabuleiro);
+    /** @type {Percurso | null} */
+    let igual = percurso;
+    // O número de pedras descarta quase tudo sem comparar os textos.
+    while (igual !== null && (igual.pedras !== pedras || igual.texto !== texto)) {
+        igual = igual.antes;
+    }
+    return {
+        lance,
+        depois: { tabuleiro: jogada.tabuleiro, posicaoAnterior: percurso.texto, passesSeguidos: 0, lances, percurso: { texto, pedras, antes: percurso } },
+        repetiu: igual !== null
+    };
 }
 
 /**
  * Monta a árvore da partida a partir dos nós do arquivo, conferindo
  * todos os lances. Um problema na linha principal lança um ErroDeSgf;
  * numa variação, ela é cortada ali e contada em "cortadas".
+ * "repeticoes" traz o número do 1º lance da partida que repete uma posição
+ * (superko) e o de um lance que repete numa das variações (null = nenhum).
  * @param {NoSgf} raizSgf
  * @param {number} tamanho
- * @returns {{ arvore: Arvore, cortadas: number }}
+ * @returns {{ arvore: Arvore, cortadas: number, repeticoes: { partida: number | null, variacao: number | null } }}
  */
 function montarArvore(raizSgf, tamanho) {
+    const tabuleiro = criarGrade(tamanho, /** @type {Casa} */ (VAZIO));
     /** @type {PosicaoConferida} */
-    const vazia = { tabuleiro: criarGrade(tamanho, /** @type {Casa} */ (VAZIO)), posicaoAnterior: null, passesSeguidos: 0, lances: 0 };
+    const vazia = { tabuleiro, posicaoAnterior: null, passesSeguidos: 0, lances: 0, percurso: { texto: tabuleiroEmTexto(tabuleiro), pedras: 0, antes: null } };
     // A raiz sai primeiro: um problema nela sempre recusa o arquivo.
     const daRaiz = conferirNo(vazia, raizSgf);
     const raiz = criarNo(null, daRaiz.lance);
     copiarDados(raiz, raizSgf);
 
     let cortadas = 0;
+    /** @type {{ partida: number | null, variacao: number | null }} */
+    const repeticoes = { partida: null, variacao: null };
     /** @type {{ noSgf: NoSgf, pai: No, posicao: PosicaoConferida, principal: boolean }[]} */
     const pendentes = [];
     // De trás para a frente, para o 1º filho sair primeiro da pilha.
@@ -495,7 +519,10 @@ function montarArvore(raizSgf, tamanho) {
     for (let item = pendentes.pop(); item; item = pendentes.pop()) {
         const { noSgf, pai, posicao, principal } = item;
         try {
-            const { lance, depois } = conferirNo(posicao, noSgf);
+            const { lance, depois, repetiu } = conferirNo(posicao, noSgf);
+            if (repetiu) {
+                repeticoes[principal ? "partida" : "variacao"] ??= depois.lances;
+            }
             const no = criarNo(pai, lance);
             copiarDados(no, noSgf);
             agendarFilhos(noSgf, no, depois, principal);
@@ -506,7 +533,7 @@ function montarArvore(raizSgf, tamanho) {
             cortadas++;
         }
     }
-    return { arvore: { tamanho, raiz }, cortadas };
+    return { arvore: { tamanho, raiz }, cortadas, repeticoes };
 }
 
 // Lê um texto SGF e devolve { jogo, arvore, aviso }: a linha principal
@@ -539,11 +566,18 @@ export function importarSgf(texto) {
         avisos.push(`O arquivo usava komi ${KM[0]}; aqui a contagem usa sempre 7,5.`);
     }
 
-    const { arvore, cortadas } = montarArvore(raizSgf, tamanho);
+    const { arvore, cortadas, repeticoes: { partida, variacao } } = montarArvore(raizSgf, tamanho);
     if (cortadas > 0) {
         avisos.push(cortadas === 1
             ? "A partida abriu completa. Uma variação do arquivo (outro caminho que a partida podia seguir) foi cortada: ela tem algo que este jogo não aceita."
             : `A partida abriu completa. ${cortadas} variações do arquivo (outros caminhos que a partida podia seguir) foram cortadas: elas têm algo que este jogo não aceita.`);
+    }
+    if (partida !== null || variacao !== null) {
+        const onde = [
+            ...(partida === null ? [] : [`no lance ${partida}`]),
+            ...(variacao === null ? [] : [`numa variação, no lance ${variacao}`])
+        ].join(" e ");
+        avisos.push(`O arquivo repete uma posição (${onde}), o que a regra do ko completa (superko) não permite aqui; os lances aparecem como foram jogados.`);
     }
 
     // montarArvore já conferiu todos os lances: refazer não falha.

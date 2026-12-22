@@ -24,8 +24,9 @@ import { VAZIO, chaveDe, copiarTabuleiro, criarJogo, grupoDe, jogar, nomeDaCor, 
  */
 
 /**
- * Um comentário do Mestre sobre um lance; `ponto` é marcado no tabuleiro.
- * @typedef {Fala & { ponto?: Ponto }} Comentario
+ * Um comentário do Mestre sobre um lance; no tabuleiro, `ponto` é marcado e
+ * `pedras`, as pedras de que ele fala, são contornadas.
+ * @typedef {Fala & { ponto?: Ponto, pedras?: Ponto[] }} Comentario
  */
 
 /**
@@ -369,7 +370,8 @@ export function dicaPara(jogo) {
 // Comenta o lance que levou do jogo "antes" ao jogo "depois".
 // "lance" é { cor, linha, coluna } ou { cor, passe: true }.
 // Devolve no máximo 2 comentários, do mais importante para o menos:
-// [{ texto, pose, expressao, ponto? }] ("ponto" é marcado no tabuleiro).
+// [{ texto, pose, expressao, ponto?, pedras? }] ("ponto" é marcado no
+// tabuleiro e "pedras", contornadas; pedras capturadas já saíram dele).
 // Lista vazia = nada que valha comentar.
 /**
  * @param {Jogo} antes
@@ -403,7 +405,8 @@ export function comentarLance(antes, depois, lance) {
         const [l, c] = grupo.pedras[0];
         return { grupo, liberdadesDepois: liberdadesEm(depois, l, c) };
     });
-    const salvou = ameacados.some(({ liberdadesDepois }) => liberdadesDepois >= 2);
+    const salvas = new Set(ameacados.filter(({ liberdadesDepois }) => liberdadesDepois >= 2).map(({ grupo }) => chaveDe(...grupo.pedras[0])));
+    const salvou = salvas.size > 0;
 
     // Ko: capturou exatamente 1 pedra, a pedra nova está sozinha e com uma
     // liberdade só, e essa liberdade é onde estava a pedra capturada. O
@@ -415,7 +418,7 @@ export function comentarLance(antes, depois, lance) {
         simularLance(depois, adversario, ...liberdadeUnica) === null;
 
     if (tomouKo) {
-        comentarios.push({ texto: `Isso é um ko! ${nome} capturou uma pedra, mas a pedra nova também ficou em atari. O ${nomeAdversario} não pode recapturar agora: precisa jogar em outro lugar primeiro.`, pose: "explicando", expressao: "feliz", ponto: liberdadeUnica });
+        comentarios.push({ texto: `Isso é um ko! ${nome} capturou uma pedra, mas a pedra nova também ficou em atari. O ${nomeAdversario} não pode recapturar agora: precisa jogar em outro lugar primeiro.`, pose: "explicando", expressao: "feliz", ponto: liberdadeUnica, pedras: [[linha, coluna]] });
     } else if (capturadas > 0) {
         comentarios.push({ texto: `Tízi, captura! ${nome} tirou ${pedrasEmTexto(capturadas)} do tabuleiro.`, pose: "apontando", expressao: "feliz" });
     }
@@ -423,9 +426,9 @@ export function comentarLance(antes, depois, lance) {
     // Auto-atari: o próprio grupo ficou com uma liberdade só, e o
     // adversário pode mesmo capturar ali (fora o caso do ko, já comentado).
     if (!tomouKo && liberdadesDaNova === 1) {
-        const [ponto] = grupoDe(depois, linha, coluna).liberdades;
+        const { pedras, liberdades: [ponto] } = grupoDe(depois, linha, coluna);
         if (simularLance(depois, adversario, ...ponto)) {
-            comentarios.push({ texto: `Xiǎoxīn, cuidado! Com esse lance, ${tamanhoDaNova === 1 ? "a pedra do " + nome + " ficou" : "o grupo do " + nome + " ficou"} em atari: o ${nomeAdversario} pode capturar no ponto marcado.`, pose: "apontando", expressao: "preocupado", ponto });
+            comentarios.push({ texto: `Xiǎoxīn, cuidado! Com esse lance, ${tamanhoDaNova === 1 ? "a pedra do " + nome + " ficou" : "o grupo do " + nome + " ficou"} em atari: o ${nomeAdversario} pode capturar no ponto marcado.`, pose: "apontando", expressao: "preocupado", ponto, pedras });
         }
     }
 
@@ -440,30 +443,37 @@ export function comentarLance(antes, depois, lance) {
         const [ponto] = grupoDe(depois, l, c).liberdades;
         if (simularLance(depois, adversario, ...ponto)) {
             const quantas = abandonado.grupo.pedras.length;
-            comentarios.push({ texto: `${quantas === 1 ? "Uma pedra do " + nome + " estava" : "Um grupo de " + quantas + " pedras do " + nome + " estava"} em atari e continuou assim: o ${nomeAdversario} pode capturar no ponto marcado.`, pose: "apontando", expressao: "preocupado", ponto });
+            comentarios.push({ texto: `${quantas === 1 ? "Uma pedra do " + nome + " estava" : "Um grupo de " + quantas + " pedras do " + nome + " estava"} em atari e continuou assim: o ${nomeAdversario} pode capturar no ponto marcado.`, pose: "apontando", expressao: "preocupado", ponto, pedras: abandonado.grupo.pedras });
         }
     }
 
     // Captura perdida: dava para capturar e o lance não capturou nada
     // (nem tirou um grupo próprio do atari, o que poderia ser mais urgente).
     if (capturadas === 0 && !salvou) {
-        const perdida = capturasPossiveis(antes, cor)[0];
+        const capturas = capturasPossiveis(antes, cor);
+        const [perdida] = capturas;
         if (perdida) {
-            comentarios.push({ texto: `Dava para capturar ${pedrasEmTexto(perdida.capturadas)} do ${nomeAdversario} no ponto marcado. Fique de olho nos grupos com uma liberdade só!`, pose: "apontando", expressao: "preocupado", ponto: perdida.ponto });
+            // Um lance só podia capturar mais de um grupo: contorna todos.
+            const pedras = capturas.filter(({ ponto }) => chaveDe(...ponto) === chaveDe(...perdida.ponto)).flatMap(({ grupo }) => grupo.pedras);
+            comentarios.push({ texto: `Dava para capturar ${pedrasEmTexto(perdida.capturadas)} do ${nomeAdversario} no ponto marcado. Fique de olho nos grupos com uma liberdade só!`, pose: "apontando", expressao: "preocupado", ponto: perdida.ponto, pedras });
         }
     }
 
     // Deu atari: algum grupo adversário encostado na pedra nova ficou com
     // uma liberdade só.
-    const deuAtari = vizinhos(depois, linha, coluna)
-        .some(([l, c]) => depois.tabuleiro[l][c] === adversario && liberdadesEm(depois, l, c) === 1);
-    if (deuAtari && !tomouKo) {
-        comentarios.push({ texto: `Atari! ${nome} deixou pedras do ${nomeAdversario} com uma liberdade só. Agora o ${nomeAdversario} precisa se defender.`, pose: "apontando" });
+    const emAtari = gruposEmAtari(depois, adversario)
+        .filter(({ pedras }) => pedras.some(([l, c]) => Math.abs(l - linha) + Math.abs(c - coluna) === 1));
+    if (emAtari.length > 0 && !tomouKo) {
+        comentarios.push({ texto: `Atari! ${nome} deixou pedras do ${nomeAdversario} com uma liberdade só. Agora o ${nomeAdversario} precisa se defender.`, pose: "apontando", pedras: emAtari.flatMap(({ pedras }) => pedras) });
     }
 
     // Tirou um grupo próprio do atari.
     if (salvou) {
-        comentarios.push({ texto: `Boa defesa! ${nome} tirou o grupo do atari: agora ele tem mais de uma liberdade.`, expressao: "feliz" });
+        // O grupo como ficou, já com a pedra nova quando ela se juntou a ele.
+        const pedras = gruposDaCor(depois, cor)
+            .filter(grupo => grupo.pedras.some(([l, c]) => salvas.has(chaveDe(l, c))))
+            .flatMap(grupo => grupo.pedras);
+        comentarios.push({ texto: `Boa defesa! ${nome} tirou o grupo do atari: agora ele tem mais de uma liberdade.`, expressao: "feliz", pedras });
     }
 
     return comentarios.slice(0, 2);
