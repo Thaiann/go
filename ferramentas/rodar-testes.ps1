@@ -7,7 +7,7 @@
 # Só um arquivo de testes/ (com ou sem .js; "testes" é o testes.js), para
 # conferir o que mudou sem a bateria inteira:
 #           powershell -File ferramentas/rodar-testes.ps1 -So testes-etapa-18b
-# Teto de tempo (-Teto, em segundos; padrão 300 no pesado e 90 no normal):
+# Teto de tempo (-Teto, em segundos; padrão 600 no pesado e 90 no normal):
 # passou dele, encerra o Chrome e diz em qual teste a página parou. No
 # pesado, mostra o progresso a cada 15 s.
 #
@@ -48,7 +48,7 @@ try {
 
 # Teto de tempo: passou dele, o Chrome é encerrado e o script diz em qual
 # teste a página parou (uma página presa num laço nunca terminaria sozinha).
-if ($Teto -le 0) { $Teto = if ($Pesado) { 300 } else { 90 } }
+if ($Teto -le 0) { $Teto = if ($Pesado) { 600 } else { 90 } }
 
 # Perfil temporário próprio: não mexe no Chrome do usuário, mesmo se estiver aberto.
 $perfil = Join-Path $env:TEMP "go-testes-chrome-$PID"

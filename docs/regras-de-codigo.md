@@ -9,5 +9,5 @@ Parte das regras de trabalho do projeto (o índice fica no `CLAUDE.md`). Leia an
 - Prioridades: 60 fps sem travar a tela, acessibilidade (teclado, leitor de tela, contraste), respeitar "reduzir movimento", código robusto e testado.
 - Comentários em português explicando cada parte.
 - Lógica das regras (`js/regras.js`) separada do desenho na tela (`js/tela.js`). Não altere as regras já testadas sem necessidade.
-- Toda regra nova ganha teste no `testes.html`.
+- Toda regra nova ganha teste em `testes/*.js` (o `testes.html` só os carrega).
 - Ao mudar qualquer .js ou .css, o `?v=` de todos os `<script>`, `<link>` e do import map do index.html, regras.html, testes.html e mestre.html precisa de um valor novo (data + letras, ex.: `20261217c`; depois do `z` vem `za`). Não troque a cada edição: o `.claude/hooks/trocar-versao.ps1` faz isso uma vez por etapa, no `/fechar-etapa` (passo 2 de `docs/fechar-etapa.md`), ou quando o usuário pedir para testar no meio da etapa.
