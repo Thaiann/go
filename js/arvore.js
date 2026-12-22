@@ -1,0 +1,115 @@
+// @ts-check
+// =====================================================================
+// arvore.js - A árvore de variações de uma partida. Só dados e lógica:
+// não desenha nada e não conhece o formato .sgf (isso é do sgf.js).
+//
+// Cada nó é um momento da partida: um lance (ou nenhum, como na raiz e
+// em nós que só trazem um comentário). O 1º filho de um nó continua a
+// linha dele; os outros são variações, lances alternativos dali.
+//
+//   raiz ─ B e5 ─ W c3 ─ B g7      linha principal (sempre o 1º filho)
+//               └ W d4 ─ B g3      variação no 2º lance
+//
+// As partidas podem ter centenas de lances em fila, então nada aqui usa
+// recursão (nem deve usar JSON ou structuredClone, por causa de "pai").
+// =====================================================================
+
+/** @typedef {import("./regras.js").Lance} Lance */
+
+/**
+ * Um nó da árvore.
+ * @typedef {object} No
+ * @property {Lance | null} lance O lance deste nó; null na raiz e em nós só de comentário.
+ * @property {string} comentario O texto do comentário ("" = sem comentário).
+ * @property {Record<string, string[]>} propriedades O que o jogo não usa (marcas, nomes dos jogadores...), do jeito que veio do .sgf, para voltar igual ao gravar.
+ * @property {No | null} pai O nó anterior; null só na raiz.
+ * @property {No[]} filhos A continuação (o 1º) e as variações (os outros).
+ */
+
+/**
+ * @typedef {object} Arvore
+ * @property {number} tamanho Tamanho do tabuleiro.
+ * @property {No} raiz O começo da partida (tabuleiro vazio).
+ */
+
+/**
+ * Cria um nó e, com "pai", o põe como último filho dele.
+ * @param {No | null} pai
+ * @param {Lance | null} [lance]
+ * @returns {No}
+ */
+export function criarNo(pai, lance = null) {
+    /** @type {No} */
+    const no = { lance, comentario: "", propriedades: {}, pai, filhos: [] };
+    pai?.filhos.push(no);
+    return no;
+}
+
+/**
+ * Os dois lances são o mesmo? (Mesma cor e mesmo ponto, ou dois passes.)
+ * @param {Lance | null} a
+ * @param {Lance | null} b
+ */
+export const mesmoLance = (a, b) => a !== null && b !== null
+    && a.cor === b.cor && Boolean(a.passe) === Boolean(b.passe) && a.linha === b.linha && a.coluna === b.coluna;
+
+/**
+ * Acrescenta um lance depois do nó. Se ele já existe ali, devolve o que
+ * existe, em vez de repetir; se o nó já tem continuação, vira variação.
+ * Não confere as regras: quem chama confere antes.
+ * @param {No} no
+ * @param {Lance} lance
+ * @returns {No}
+ */
+export const acrescentarLance = (no, lance) =>
+    no.filhos.find(filho => mesmoLance(filho.lance, lance)) ?? criarNo(no, lance);
+
+/**
+ * Cria a árvore de uma partida sem variações, a partir da lista de lances.
+ * @param {number} tamanho
+ * @param {readonly Lance[]} [lances]
+ * @returns {Arvore}
+ */
+export function criarArvore(tamanho, lances = []) {
+    const raiz = criarNo(null);
+    let no = raiz;
+    for (const lance of lances) {
+        no = criarNo(no, lance);
+    }
+    return { tamanho, raiz };
+}
+
+/**
+ * Os nós da raiz até este, na ordem (com os dois).
+ * @param {No} no
+ * @returns {No[]}
+ */
+export function caminhoAte(no) {
+    /** @type {No[]} */
+    const caminho = [];
+    for (let atual = /** @type {No | null} */ (no); atual !== null; atual = atual.pai) {
+        caminho.push(atual);
+    }
+    return caminho.reverse();
+}
+
+/**
+ * Este nó e a continuação dele, sempre pelo 1º filho. A partir da raiz,
+ * é a linha principal: a partida de verdade.
+ * @param {No} no
+ * @returns {No[]}
+ */
+export function linhaDe(no) {
+    const linha = [no];
+    for (let atual = no.filhos[0]; atual; atual = atual.filhos[0]) {
+        linha.push(atual);
+    }
+    return linha;
+}
+
+/**
+ * Só os lances de uma lista de nós (pula os nós sem lance).
+ * @param {readonly No[]} nos
+ * @returns {Lance[]}
+ */
+export const lancesDe = nos => nos.flatMap(({ lance }) => lance ?? []);

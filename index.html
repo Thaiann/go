@@ -8,54 +8,55 @@
     <!-- O "?v=..." no fim dos endereços é a versão dos arquivos: quando um
          .js ou .css muda, a versão muda, e o navegador busca o arquivo novo
          em vez de usar o guardado no cache. -->
-    <link rel="stylesheet" href="css/fontes.css?v=20261221zze">
-    <link rel="stylesheet" href="css/estilo.css?v=20261221zze">
+    <link rel="stylesheet" href="css/fontes.css?v=20261222d">
+    <link rel="stylesheet" href="css/estilo.css?v=20261222d">
     <!-- Módulos ES: o import map dá a cada arquivo de js/ a versão atual
          (?v=), para o navegador não usar a cópia velha do cache. Ele é
          refeito pelo script .claude/hooks/trocar-versao.ps1 no /fechar-etapa. -->
     <script type="importmap">
     {
       "imports": {
-        "./js/abertura.js": "./js/abertura.js?v=20261221zze",
-        "./js/adversario.js": "./js/adversario.js?v=20261221zze",
-        "./js/analise.js": "./js/analise.js?v=20261221zze",
-        "./js/app.js": "./js/app.js?v=20261221zze",
-        "./js/boasvindas.js": "./js/boasvindas.js?v=20261221zze",
-        "./js/busca.js": "./js/busca.js?v=20261221zze",
-        "./js/computador.js": "./js/computador.js?v=20261221zze",
-        "./js/contagem.js": "./js/contagem.js?v=20261221zze",
-        "./js/diagramas.js": "./js/diagramas.js?v=20261221zze",
-        "./js/dica.js": "./js/dica.js?v=20261221zze",
-        "./js/dom.js": "./js/dom.js?v=20261221zze",
-        "./js/escolha.js": "./js/escolha.js?v=20261221zze",
-        "./js/fundo.js": "./js/fundo.js?v=20261221zze",
-        "./js/heuristicas.js": "./js/heuristicas.js?v=20261221zze",
-        "./js/jogadores.js": "./js/jogadores.js?v=20261221zze",
-        "./js/licoes.js": "./js/licoes.js?v=20261221zze",
-        "./js/mestre.js": "./js/mestre.js?v=20261221zze",
-        "./js/mortas.js": "./js/mortas.js?v=20261221zze",
-        "./js/motor.js": "./js/motor.js?v=20261221zze",
-        "./js/musica.js": "./js/musica.js?v=20261221zze",
-        "./js/niveis.js": "./js/niveis.js?v=20261221zze",
-        "./js/paginamestre.js": "./js/paginamestre.js?v=20261221zze",
-        "./js/paginaregras.js": "./js/paginaregras.js?v=20261221zze",
-        "./js/personagens.js": "./js/personagens.js?v=20261221zze",
-        "./js/pixelart.js": "./js/pixelart.js?v=20261221zze",
-        "./js/principal.js": "./js/principal.js?v=20261221zze",
-        "./js/regras.js": "./js/regras.js?v=20261221zze",
-        "./js/relogio.js": "./js/relogio.js?v=20261221zze",
-        "./js/revisao.js": "./js/revisao.js?v=20261221zze",
-        "./js/salvar.js": "./js/salvar.js?v=20261221zze",
-        "./js/sgf.js": "./js/sgf.js?v=20261221zze",
-        "./js/sons.js": "./js/sons.js?v=20261221zze",
-        "./js/tela.js": "./js/tela.js?v=20261221zze",
-        "./js/telalicoes.js": "./js/telalicoes.js?v=20261221zze",
-        "./js/trabalhador.js": "./js/trabalhador.js?v=20261221zze",
-        "./js/tutorial.js": "./js/tutorial.js?v=20261221zze"
+        "./js/abertura.js": "./js/abertura.js?v=20261222d",
+        "./js/adversario.js": "./js/adversario.js?v=20261222d",
+        "./js/analise.js": "./js/analise.js?v=20261222d",
+        "./js/app.js": "./js/app.js?v=20261222d",
+        "./js/arvore.js": "./js/arvore.js?v=20261222d",
+        "./js/boasvindas.js": "./js/boasvindas.js?v=20261222d",
+        "./js/busca.js": "./js/busca.js?v=20261222d",
+        "./js/computador.js": "./js/computador.js?v=20261222d",
+        "./js/contagem.js": "./js/contagem.js?v=20261222d",
+        "./js/diagramas.js": "./js/diagramas.js?v=20261222d",
+        "./js/dica.js": "./js/dica.js?v=20261222d",
+        "./js/dom.js": "./js/dom.js?v=20261222d",
+        "./js/escolha.js": "./js/escolha.js?v=20261222d",
+        "./js/fundo.js": "./js/fundo.js?v=20261222d",
+        "./js/heuristicas.js": "./js/heuristicas.js?v=20261222d",
+        "./js/jogadores.js": "./js/jogadores.js?v=20261222d",
+        "./js/licoes.js": "./js/licoes.js?v=20261222d",
+        "./js/mestre.js": "./js/mestre.js?v=20261222d",
+        "./js/mortas.js": "./js/mortas.js?v=20261222d",
+        "./js/motor.js": "./js/motor.js?v=20261222d",
+        "./js/musica.js": "./js/musica.js?v=20261222d",
+        "./js/niveis.js": "./js/niveis.js?v=20261222d",
+        "./js/paginamestre.js": "./js/paginamestre.js?v=20261222d",
+        "./js/paginaregras.js": "./js/paginaregras.js?v=20261222d",
+        "./js/personagens.js": "./js/personagens.js?v=20261222d",
+        "./js/pixelart.js": "./js/pixelart.js?v=20261222d",
+        "./js/principal.js": "./js/principal.js?v=20261222d",
+        "./js/regras.js": "./js/regras.js?v=20261222d",
+        "./js/relogio.js": "./js/relogio.js?v=20261222d",
+        "./js/revisao.js": "./js/revisao.js?v=20261222d",
+        "./js/salvar.js": "./js/salvar.js?v=20261222d",
+        "./js/sgf.js": "./js/sgf.js?v=20261222d",
+        "./js/sons.js": "./js/sons.js?v=20261222d",
+        "./js/tela.js": "./js/tela.js?v=20261222d",
+        "./js/telalicoes.js": "./js/telalicoes.js?v=20261222d",
+        "./js/trabalhador.js": "./js/trabalhador.js?v=20261222d",
+        "./js/tutorial.js": "./js/tutorial.js?v=20261222d"
       }
     }
     </script>
-    <script type="module" src="./js/principal.js?v=20261221zze"></script>
+    <script type="module" src="./js/principal.js?v=20261222d"></script>
 </head>
 <body>
     <!-- Tela de abertura (js/abertura.js): título sobre a paisagem e

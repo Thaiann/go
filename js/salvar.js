@@ -15,7 +15,7 @@ import { ehCor, ehNivel } from "./escolha.js";
 import { lerJogadores } from "./personagens.js";
 import { BRANCO, PRETO, VAZIO, nomeDaCor } from "./regras.js";
 import { abrirRevisaoDeTexto } from "./revisao.js";
-import { dataDeHojeSgf, gerarSgf } from "./sgf.js";
+import { dataDeHojeSgf, decodificarSgf, gerarSgf } from "./sgf.js";
 import { tocarSom } from "./sons.js";
 import { mostrarMensagem, mostrarPartida } from "./tela.js";
 
@@ -185,7 +185,7 @@ export async function aoEscolherArquivoSgf(evento) {
     }
     let texto = "";
     try {
-        texto = await arquivo.text();
+        texto = decodificarSgf(await arquivo.arrayBuffer());
     } catch {
         mostrarErroDoArquivo("Não deu para ler o arquivo.");
         return;

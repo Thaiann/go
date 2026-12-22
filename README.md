@@ -61,7 +61,7 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 
 Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 282 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
+Os 310 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 
@@ -91,7 +91,7 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/motor.js`, `js/busca.js`, `js/heuristicas.js`, `js/mortas.js`, `js/niveis.js` | O motor e a busca do computador |
 | `js/adversario.js`, `js/trabalhador.js`, `js/computador.js` | Web Workers e a vez do computador na partida |
 | `js/contagem.js`, `js/escolha.js` | Pedras mortas na contagem e a escolha de quem joga |
-| `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Arquivos .sgf, salvamento e revisão de lances |
+| `js/arvore.js`, `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Árvore de variações, arquivos .sgf, salvamento e revisão de lances |
 | `js/principal.js`, `js/paginaregras.js`, `js/paginamestre.js` | Entrada de cada página (módulos ES com import map) |
 | `js/app.js`, `js/dom.js`, `js/relogio.js` | Estado compartilhado, busca de elementos com tipo e um relógio único de animação |
 | `ferramentas/` | Scripts para rodar os testes e a checagem de tipos sem instalar nada |

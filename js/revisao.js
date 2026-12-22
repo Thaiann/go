@@ -75,10 +75,12 @@ export function irParaLance(numero, tocar = true) {
     if (tocar && destino === revisao.posicao) {
         return;
     }
-    const antes = resumoParaSom(app.jogo);
+    // Ao entrar na revisão (sem "tocar") pode não haver partida nenhuma:
+    // um .sgf aberto logo na tela inicial encontra app.jogo ainda null.
+    const antes = tocar ? resumoParaSom(app.jogo) : null;
     revisao.posicao = destino;
     app.jogo = refazerLances(revisao.tamanho, revisao.lances, destino).jogo;
-    if (tocar) {
+    if (antes !== null) {
         tocarSom(somDaAcao(antes, resumoParaSom(app.jogo), ""));
     }
     // O Mestre comenta o lance, se os comentários estão ligados (js/dica.js).
@@ -131,11 +133,10 @@ export function aoSairRevisao() {
         return;
     }
     const { origem, jogoAntes } = app.revisao;
-    // Sem partida antes (arquivo aberto logo ao entrar), o tabuleiro
-    // revisado fica no lugar: a tela inicial nem mostra o "Voltar".
-    if (jogoAntes !== null) {
-        app.jogo = jogoAntes;
-    }
+    // Sem partida antes (arquivo aberto logo ao entrar), volta a não haver
+    // nenhuma: se o tabuleiro do arquivo ficasse, o "Voltar para a partida"
+    // o salvaria por cima da partida salva.
+    app.jogo = /** @type {Jogo} */ (jogoAntes);
     fecharRevisao();
     if (origem === "partida") {
         mostrarPartida();

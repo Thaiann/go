@@ -2469,6 +2469,16 @@ const { resultado: testador18d } = await import("./testador-18d.js");
 totalPassou += testador18d.passou;
 totalFalhou += testador18d.falhou;
 
+// Testes da etapa 19a1 (árvore de variações e SGF completo).
+const { resultado: etapa19a1 } = await import("./testes-etapa-19a1.js");
+totalPassou += etapa19a1.passou;
+totalFalhou += etapa19a1.falhou;
+
+// Testes da etapa 19a1 escritos pelo testador (arquivo à parte).
+const { resultado: testador19a1 } = await import("./testador-19a1.js");
+totalPassou += testador19a1.passou;
+totalFalhou += testador19a1.falhou;
+
 // Resumo no topo da página.
 var resumo =existe(document.getElementById("resumo"), "#resumo");
 resumo.textContent = totalPassou + " passaram, " + totalFalhou + " falharam";

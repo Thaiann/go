@@ -187,9 +187,9 @@ export function sairDoModoLicao() {
         return;
     }
     app.licao = null;
-    // (jogoForaDasLicoes só é null se não havia partida: aí fica o tabuleiro
-    // da lição, que ninguém vê até começar uma partida nova.)
-    app.jogo = jogoForaDasLicoes ?? app.jogo;
+    // Sem partida antes, volta a não haver nenhuma: se o tabuleiro da lição
+    // ficasse, o "Voltar para a partida" o salvaria por cima da partida salva.
+    app.jogo = /** @type {Jogo} */ (jogoForaDasLicoes);
     jogoForaDasLicoes = null;
     mostrarControlesDaLicao(false);
     mostrarMensagem("");

@@ -442,7 +442,10 @@ export function aoSairMouse(evento) {
     }
     if (pontoMouse !== null) {
         pontoMouse = null;
-        desenhar();
+        // Ao sair de uma revisão ou lição pode não haver partida nenhuma.
+        if (app.jogo !== null) {
+            desenhar();
+        }
     }
 }
 
