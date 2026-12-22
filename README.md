@@ -13,7 +13,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 | ![Tela inicial com o Mestre dando as boas-vindas e os tamanhos de tabuleiro](imagens/inicio.png) | ![Partida 9x9 com os personagens dos dois jogadores ao lado do tabuleiro](imagens/partida.png) |
 | **Tela inicial:** o Mestre dá as boas-vindas e o jogador escolhe o tabuleiro. | **Partida:** os personagens dos jogadores reagem às jogadas. |
 | ![O Mestre mostra a dica no tabuleiro: a região e o ponto para tirar um grupo do atari](imagens/dica.png) | ![Revisão de lances com o comentário do Mestre sobre uma captura](imagens/revisao.png) |
-| **Dica:** primeiro a região, depois o ponto, sempre com o porquê. | **Revisão:** lance por lance, com comentários do Mestre. |
+| **Dica:** primeiro onde olhar, depois o ponto, sempre com o porquê. | **Revisão:** lance por lance, com comentários do Mestre. |
 | ![Lição 2, Capturar: o Mestre explica e o exercício pede para capturar a pedra branca](imagens/licao.png) | ![Página de regras com diagramas das liberdades e o Mestre explicando](imagens/regras.png) |
 | **Lições:** 6 lições com exercícios conferidos pelas regras. | **Regras:** tudo explicado com diagramas. |
 
@@ -25,7 +25,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - Tabuleiros 9x9, 13x13 e 19x19.
 - Capturas, suicídio proibido e ko aplicados automaticamente, com o superko posicional da regra chinesa (nenhuma posição pode se repetir na partida, o que resolve até o ko triplo). Se o jogador da vez não tem nenhuma jogada permitida, o jogo avisa que ele deve passar.
 - Passar a vez, desistir (com a pergunta na própria página) e desfazer jogadas.
-- Fim com dois passes seguidos e contagem por área (regra chinesa) com komi de 7,5. Os grupos mortos são marcados por acordo entre os jogadores; se eles discordarem, a partida continua. Contra o computador, por enquanto, ele aceita a sua marcação. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados como mortos: o jogo só bloqueia o que consegue provar.
+- Fim com dois passes seguidos e contagem por área (regra chinesa) com komi de 7,5. Os grupos mortos são marcados por acordo entre os jogadores; se eles discordarem, a partida continua. O jogo sugere as pedras mortas; contra o computador, ele marca as dele e discorda se as suas forem diferentes. Grupos com vida garantida (algoritmo de Benson) não podem ser marcados como mortos: o jogo só bloqueia o que consegue provar.
 
 **Contra o computador**
 - Cinco níveis, do iniciante ao mais forte, nos três tamanhos de tabuleiro, jogando de Preto ou de Branco.
@@ -33,8 +33,8 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 
 **Para aprender**
 - **Lições do Mestre:** 6 lições com exercícios no tabuleiro (pedras e liberdades, capturar, suicídio, ko, olhos e grupos vivos, passar e contar pontos). O Mestre explica, confere cada jogada com as regras de verdade e corrige os erros. Os textos ficam num arquivo de dados separado (`js/licoes.js`), fácil de editar.
-- **Partida contra o Mestre**, liberada depois das lições: o jogador joga de Preto no 9x9, em dois níveis (aprendiz e de verdade).
-- **Dica:** o Mestre mostra a região e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio).
+- **Partida contra o Mestre**, liberada depois das lições: o jogador joga de Preto no 9x9, em dois níveis (aprendiz e de verdade), contra o mesmo motor do computador.
+- **Dica:** o Mestre destaca as pedras em questão e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio).
 - **Revisão de lances** com comentários do Mestre (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), que dá para ligar e desligar. Dá para continuar jogando de qualquer ponto.
 - **Página de regras** com 19 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
 - O Mestre é chinês e solta de vez em quando uma palavra em mandarim, sempre com a tradução logo depois ("Xiǎoxīn, cuidado!").
@@ -48,7 +48,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - Sons 8 bits para cada ação e música de fundo: uma flauta chinesa na escala pentatônica, com cítara e eco, que inventa frases novas o tempo todo. Os dois podem ser desligados, e a escolha fica salva.
 
 **No dia a dia**
-- A partida entre dois jogadores é salva sozinha no navegador e pode ser continuada depois (contra o computador, ainda não).
+- A partida é salva sozinha no navegador e pode ser continuada depois, também contra o computador (com o mesmo nível e a mesma cor).
 - Exportar e abrir partidas em .sgf, o formato padrão dos programas de Go.
 - No celular e no tablet, o tabuleiro ocupa a largura da tela. Quando as casas ficam pequenas para o dedo, o primeiro toque mostra a pedra e o segundo confirma a jogada.
 
@@ -61,7 +61,7 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 
 Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 248 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
+Os 280 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 
@@ -90,6 +90,7 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/fundo.js`, `js/musica.js`, `js/sons.js`, `js/abertura.js` | Paisagem, música, efeitos sonoros e abertura |
 | `js/motor.js`, `js/busca.js`, `js/heuristicas.js`, `js/mortas.js`, `js/niveis.js` | O motor e a busca do computador |
 | `js/adversario.js`, `js/trabalhador.js`, `js/computador.js` | Web Workers e a vez do computador na partida |
+| `js/contagem.js`, `js/escolha.js` | Pedras mortas na contagem e a escolha de quem joga |
 | `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Arquivos .sgf, salvamento e revisão de lances |
 | `js/principal.js`, `js/paginaregras.js`, `js/paginamestre.js` | Entrada de cada página (módulos ES com import map) |
 | `js/app.js`, `js/dom.js`, `js/relogio.js` | Estado compartilhado, busca de elementos com tipo e um relógio único de animação |

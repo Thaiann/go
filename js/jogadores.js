@@ -1,9 +1,9 @@
 // @ts-check
 // =====================================================================
 // jogadores.js - A tela dos personagens (etapa 14).
-// 1. Escolha "Quem vai jogar?": depois do tamanho do tabuleiro, cada
-//    jogador digita o nome e escolhe um dos 4 personagens. A escolha da
-//    partida entre dois jogadores fica guardada no localStorage. Contra o
+// 1. Escolha "Quem vai jogar?" (a lógica fica em js/escolha.js): depois
+//    do tamanho do tabuleiro, cada jogador digita o nome e escolhe um dos
+//    4 personagens. A escolha fica guardada no localStorage. Contra o
 //    computador, um dos cartões vira o dele, e aparecem a cor e o nível.
 // 2. Na partida entre dois jogadores ou contra o computador, os dois personagens ficam ao lado
 //    do tabuleiro: o da vez fica em destaque. Eles comemoram capturas,
@@ -14,12 +14,13 @@
 // =====================================================================
 
 import { app } from "./app.js";
-import { DESCRICAO_DO_NIVEL, NOME_DO_COMPUTADOR, comOComputador, trocarCores } from "./computador.js";
+import { DESCRICAO_DO_NIVEL, NOME_DO_COMPUTADOR, comOComputador } from "./computador.js";
 import { dentroDe, elemento } from "./dom.js";
+import { escolhaEmTexto, lerEscolha, rascunhoAtual, trocarModo, trocarSuaCor } from "./escolha.js";
 import { IDS_DOS_PERSONAGENS, PERSONAGENS, Personagem, expressaoDoJogador, lerJogadores, limparNome, reacoesDoLance, resumoParaPersonagens } from "./personagens.js";
 import { NIVEIS } from "./niveis.js";
 import { BRANCO, PRETO, nomeDaCor, outraCor } from "./regras.js";
-import { comecarPartida, mostrarTelaNovoJogo } from "./tela.js";
+import { comecarPartida, mostrarTelaNovoJogo, turnoDoComputador } from "./tela.js";
 
 /** @typedef {import("./regras.js").Cor} Cor */
 /** @typedef {import("./niveis.js").NumeroDoNivel} NumeroDoNivel */
@@ -33,21 +34,19 @@ const CORES = [PRETO, BRANCO];
 // Gaveta do localStorage com a escolha dos jogadores.
 export const CHAVE_JOGADORES = "jogoDeGo.jogadores";
 
+// Gaveta com o modo da última partida e a cor, o nível, os nomes e os
+// personagens contra o computador.
+export const CHAVE_ESCOLHA = "jogoDeGo.escolha";
+
 // Jogadores da partida entre dois: { [PRETO]: { personagem, nome }, [BRANCO]: { ... } }.
 app.jogadores = lerJogadores(lerTextoGuardado(CHAVE_JOGADORES));
 
-// O que está sendo escolhido na tela. É uma cópia: só vale quando a partida
+// O que está sendo escolhido na tela. São cópias: só valem quando a partida
 // começa, para não trocar os nomes de uma partida aberta ou salva.
-/** @type {Jogadores} */
-let rascunho = structuredClone(app.jogadores);
+export const escolha = lerEscolha(lerTextoGuardado(CHAVE_ESCOLHA), app.jogadores);
 
 // Tamanho escolhido na tela "Novo jogo", esperando a escolha dos jogadores.
 export let tamanhoEscolhido = 9;
-
-// Contra quem jogar: outro jogador ou o computador (com a cor do jogador e
-// o nível). Vale enquanto a página está aberta.
-/** @type {{ contraComputador: boolean, suaCor: Cor, nivel: NumeroDoNivel }} */
-export const escolhaDoAdversario = { contraComputador: false, suaCor: PRETO, nivel: 1 };
 
 // Personagens animados: os 4 de cada cor na tela de escolha
 // (cor → Map de id → Personagem) e os 2 da partida (cor → Personagem).
@@ -72,9 +71,10 @@ export function lerTextoGuardado(chave) {
     }
 }
 
-export function guardarJogadores() {
+export function guardarEscolha() {
     try {
         localStorage.setItem(CHAVE_JOGADORES, JSON.stringify(app.jogadores));
+        localStorage.setItem(CHAVE_ESCOLHA, escolhaEmTexto(escolha));
     } catch {
         // Sem localStorage: a escolha vale só até fechar a página.
     }
@@ -106,11 +106,12 @@ export function escolherJogadores(tamanho) {
     for (const opcoes of Object.values(opcoesNaEscolha)) {
         opcoes.forEach(personagem => personagem.continuar());
     }
-    campoDoNome(escolhaDoAdversario.contraComputador ? escolhaDoAdversario.suaCor : PRETO).focus();
+    campoDoNome(escolha.contraComputador ? escolha.suaCor : PRETO).focus();
 }
 
 // Põe nos campos os nomes do rascunho.
 export function mostrarNomes() {
+    const rascunho = rascunhoAtual(escolha);
     for (const cor of CORES) {
         campoDoNome(cor).value = rascunho[cor].nome;
     }
@@ -118,6 +119,7 @@ export function mostrarNomes() {
 
 // Passa os nomes digitados nos campos para o rascunho.
 export function lerNomes() {
+    const rascunho = rascunhoAtual(escolha);
     for (const cor of CORES) {
         rascunho[cor].nome = limparNome(campoDoNome(cor).value);
     }
@@ -127,12 +129,17 @@ export function lerNomes() {
 // personagem dele para a cor nova.
 /** @param {Cor} cor */
 export function aoEscolherCor(cor) {
-    if (cor === escolhaDoAdversario.suaCor) {
-        return;
-    }
-    escolhaDoAdversario.suaCor = cor;
     lerNomes();
-    rascunho = trocarCores(rascunho);
+    trocarSuaCor(escolha, cor);
+    mostrarNomes();
+    atualizarEscolha();
+}
+
+// Escolheu contra quem jogar: cada modo tem os seus nomes e personagens.
+/** @param {boolean} contraComputador */
+export function aoEscolherModo(contraComputador) {
+    lerNomes();
+    trocarModo(escolha, contraComputador);
     mostrarNomes();
     atualizarEscolha();
 }
@@ -140,7 +147,7 @@ export function aoEscolherCor(cor) {
 // Mostra contra quem é a partida: os botões marcados, a caixa da cor e do
 // nível, e qual dos dois cartões é o do computador (sem campo de nome).
 export function atualizarAdversario() {
-    const { contraComputador, suaCor, nivel } = escolhaDoAdversario;
+    const { contraComputador, suaCor, nivel } = escolha;
     /** @type {(seletor: string, marcado: (botao: HTMLElement) => boolean) => void} */
     const marcar = (seletor, marcado) => {
         for (const botao of elemento("telaJogadores").querySelectorAll(seletor)) {
@@ -183,6 +190,7 @@ export const cartaoDaEscolha = cor => dentroDe(document, `#telaJogadores .cartao
 // personagem que o outro jogador já pegou.
 export function atualizarEscolha() {
     atualizarAdversario();
+    const rascunho = rascunhoAtual(escolha);
     for (const cor of CORES) {
         const escolhido = rascunho[cor].personagem;
         const doOutro = rascunho[outraCor(cor)].personagem;
@@ -206,7 +214,7 @@ export function atualizarEscolha() {
  * @param {string} id
  */
 export function aoEscolherPersonagem(cor, id) {
-    rascunho[cor].personagem = id;
+    rascunhoAtual(escolha)[cor].personagem = id;
     atualizarEscolha();
     opcoesNaEscolha[cor].get(id)?.reagir("escolhido");
 }
@@ -214,14 +222,12 @@ export function aoEscolherPersonagem(cor, id) {
 export function aoComecarPartida() {
     lerNomes();
     fecharEscolha();
-    const { contraComputador, suaCor, nivel } = escolhaDoAdversario;
-    const jogadores = structuredClone(rascunho);
+    const { contraComputador, suaCor, nivel } = escolha;
+    const jogadores = structuredClone(rascunhoAtual(escolha));
     if (!contraComputador) {
-        // Contra o computador não guarda: pode haver uma partida salva entre
-        // dois jogadores, que usa os nomes guardados.
         app.jogadores = jogadores;
-        guardarJogadores();
     }
+    guardarEscolha();
     comecarPartida(tamanhoEscolhido, contraComputador ? { cor: outraCor(suaCor), nivel, jogadores } : null); // js/tela.js
 }
 
@@ -274,11 +280,11 @@ export function prepararEscolha() {
             return;
         }
         if (modo !== undefined) {
-            escolhaDoAdversario.contraComputador = modo === "computador";
+            aoEscolherModo(modo === "computador");
         } else if (nivel !== undefined) {
-            escolhaDoAdversario.nivel = /** @type {NumeroDoNivel} */ (Number(nivel));
+            escolha.nivel = /** @type {NumeroDoNivel} */ (Number(nivel));
+            atualizarAdversario();
         }
-        atualizarAdversario();
     });
     elemento("botaoComecarPartida").addEventListener("click", aoComecarPartida);
     elemento("botaoVoltarJogadores").addEventListener("click", () => {
@@ -314,7 +320,9 @@ export function atualizarJogadoresNaPartida() {
         const cartao = cartaoNaPartida(cor);
         const { personagem: id, nome } = (jogadoresDaPartida() ?? app.jogadores)[cor];
         const doComputador = app.computador?.cor === cor;
-        const expressao = expressaoDoJogador(resumo, cor);
+        // Se o computador falhou, ele não está pensando: espera o "Tentar de novo".
+        const parado = doComputador && turnoDoComputador.falhou;
+        const expressao = parado ? "neutro" : expressaoDoJogador(resumo, cor);
         // O da vez fica pensando, com o balão de reticências em cima.
         const personagem = personagensNaPartida[cor] ??= new Personagem(dentroDe(cartao, ".desenhoJogador", HTMLCanvasElement), id, {
             escala: ESCALA_NA_PARTIDA,
@@ -326,7 +334,7 @@ export function atualizarJogadoresNaPartida() {
         dentroDe(cartao, ".nomeNoCartao").textContent = nome || PERSONAGENS[id].nome;
         dentroDe(cartao, ".corNoCartao").textContent = doComputador ? `${nomeDaCor(cor)} · nível ${app.computador?.nivel}` : nomeDaCor(cor);
         cartao.classList.toggle("doComputador", doComputador);
-        cartao.classList.toggle("daVez", !app.jogo.fim && app.jogo.vez === cor);
+        cartao.classList.toggle("daVez", !app.jogo.fim && app.jogo.vez === cor && !parado);
         cartao.classList.toggle("venceu", resumo.acabou && resumo.vencedor === cor);
     }
 }

@@ -1,7 +1,8 @@
 // @ts-check
 // =====================================================================
 // trabalhador.js - O Web Worker do adversário computador: recebe a
-// partida, faz a parte dele da busca (js/busca.js) e responde. Quem cria e
+// partida, faz a parte dele da busca (js/busca.js) ou acha as pedras mortas
+// da contagem (js/mortas.js) e responde. Quem cria e
 // fala com ele é js/adversario.js.
 // A busca roda em fatias de ~20 ms; entre elas o Worker ouve as mensagens,
 // então cancelar vale quase na hora, sem destruir e recriar o Worker.
@@ -10,6 +11,7 @@
 // =====================================================================
 
 import { buscarEmPartes } from "./busca.js";
+import { chavesMortas } from "./mortas.js";
 import { Motor } from "./motor.js";
 
 /** @typedef {import("./adversario.js").MensagemParaOTrabalhador} MensagemParaOTrabalhador */
@@ -49,10 +51,22 @@ async function pensar({ id, partida, parte }) {
     }
 }
 
+/** @param {Extract<MensagemParaOTrabalhador, { tipo: "mortas" }>} pedido */
+function acharMortas({ id, partida }) {
+    try {
+        responder({ tipo: "resultado", id, resultado: chavesMortas(Motor.doJogo(partida)) });
+    } catch (erro) {
+        responder({ tipo: "erro", id, mensagem: erro instanceof Error ? erro.message : String(erro) });
+    }
+}
+
 self.onmessage = (/** @type {MessageEvent<MensagemParaOTrabalhador>} */ { data }) => {
     if (data.tipo === "pensar") {
         pedidoAtual = data.id;
         void pensar(data);
+    } else if (data.tipo === "mortas") {
+        pedidoAtual = data.id;
+        acharMortas(data);
     } else {
         pedidoAtual = 0;
     }

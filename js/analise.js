@@ -33,9 +33,12 @@ import { VAZIO, chaveDe, copiarTabuleiro, criarJogo, grupoDe, jogar, nomeDaCor, 
  * @typedef {object} Dica
  * @property {"capturar" | "salvar" | "atari" | "canto" | "nada"} tipo
  * @property {Ponto | null} ponto O ponto recomendado (null no "nada").
- * @property {Regiao | null} regiao A região mostrada no 1º clique.
- * @property {Fala | null} falaRegiao Fala do 1º clique (só a região).
+ * @property {Ponto[]} pedras As pedras destacadas no 1º clique ([] sem grupo).
+ * @property {Regiao | null} regiao A região do 1º clique, só no "canto".
+ * @property {Fala | null} falaOndeOlhar Fala do 1º clique (sem o ponto).
  * @property {Fala} falaPonto Fala do 2º clique (o ponto, com o porquê).
+ * @property {Fala | null} aviso Segunda fala do 1º clique: as pedras em atari
+ *     de quem joga que nenhum lance salva agora (por isso a dica é outra).
  */
 
 // ---------------------------------------------------------------------
@@ -109,44 +112,6 @@ export function simularLance(jogo, cor, linha, coluna) {
  */
 export const liberdadesEm = (jogo, linha, coluna) =>
     jogo.tabuleiro[linha][coluna] === VAZIO ? 0 : grupoDe(jogo, linha, coluna).liberdades.length;
-
-// Retângulo { linhaMin, linhaMax, colunaMin, colunaMax } que cobre todos
-// os pontos, com uma "folga" de casas em volta e pelo menos "minimo"
-// casas de lado (assim a região não entrega o ponto exato da dica).
-// Nunca passa da borda do tabuleiro.
-/**
- * @param {number} tamanho
- * @param {Ponto[]} pontos
- * @param {number} [folga]
- * @param {number} [minimo]
- * @returns {Regiao}
- */
-export function regiaoEmVolta(tamanho, pontos, folga = 1, minimo = 4) {
-    const linhas = pontos.map(([l]) => l);
-    const colunas = pontos.map(([, c]) => c);
-    /**
-     * @param {number} menor
-     * @param {number} maior
-     * @returns {[number, number]}
-     */
-    const ajustar = (menor, maior) => {
-        let inicio = Math.max(0, menor - folga);
-        let fim = Math.min(tamanho - 1, maior + folga);
-        // Cresce para os dois lados até ter o lado mínimo.
-        while (fim - inicio + 1 < Math.min(minimo, tamanho)) {
-            if (inicio > 0) {
-                inicio--;
-            }
-            if (fim - inicio + 1 < minimo && fim < tamanho - 1) {
-                fim++;
-            }
-        }
-        return [inicio, fim];
-    };
-    const [linhaMin, linhaMax] = ajustar(Math.min(...linhas), Math.max(...linhas));
-    const [colunaMin, colunaMax] = ajustar(Math.min(...colunas), Math.max(...colunas));
-    return { linhaMin, linhaMax, colunaMin, colunaMax };
-}
 
 /** "1 pedra", "3 pedras". @param {number} quantas */
 export const pedrasEmTexto = quantas => `${quantas} ${quantas === 1 ? "pedra" : "pedras"}`;
@@ -277,13 +242,28 @@ export function regiaoDoCanto(tamanho, [linha, coluna]) {
 // 3. Dica para o jogador da vez
 // ---------------------------------------------------------------------
 
+// Curta de propósito: no celular o balão fica em cima da tela do jogo.
+/**
+ * @param {number} quantas
+ * @returns {Fala}
+ */
+const falaDasPerdidas = quantas => ({
+    texto: quantas === 1
+        ? "Já a sua pedra em atari não dá para salvar agora: nenhum lance dá a ela duas liberdades."
+        : `Já as suas ${quantas} pedras em atari não dá para salvar agora: nenhum lance dá a elas duas liberdades.`,
+    pose: "explicando",
+    expressao: "preocupado"
+});
+
 // Escolhe a dica para quem joga agora. Devolve
 // {
 //   tipo: "capturar", "salvar", "atari", "canto" ou "nada",
 //   ponto: [linha, coluna] ou null (no "nada"),
-//   regiao: { linhaMin, linhaMax, colunaMin, colunaMax } ou null,
-//   falaRegiao: fala do 1º clique (só a região) ou null (no "nada"),
-//   falaPonto: fala do 2º clique (o ponto, com o porquê)
+//   pedras: as pedras de que a dica fala, [[linha, coluna], ...],
+//   regiao: { linhaMin, linhaMax, colunaMin, colunaMax } (só no "canto") ou null,
+//   falaOndeOlhar: fala do 1º clique (sem o ponto) ou null (no "nada"),
+//   falaPonto: fala do 2º clique (o ponto, com o porquê),
+//   aviso: fala sobre as próprias pedras em atari sem salvação, ou null
 // }
 // As falas têm o formato do balão: { texto, pose, expressao }.
 // Prioridade: o que vale mais pedras entre capturar e salvar (no empate,
@@ -300,22 +280,31 @@ export function dicaPara(jogo) {
     const cor = jogo.vez;
     const { tamanho } = jogo;
 
-    const captura = capturasPossiveis(jogo, cor)[0];
-    const salvamento = gruposEmAtari(jogo, cor)
-        .flatMap(grupo => {
-            const opcao = salvamentosPossiveis(jogo, cor, grupo).at(0);
-            return opcao ? [{ grupo, opcao }] : [];
-        })
+    const capturas = capturasPossiveis(jogo, cor);
+    const captura = capturas[0];
+    const emAtari = gruposEmAtari(jogo, cor).map(grupo => ({ grupo, opcao: salvamentosPossiveis(jogo, cor, grupo).at(0) }));
+    const salvamento = emAtari
+        .flatMap(({ grupo, opcao }) => opcao ? [{ grupo, opcao }] : [])
         .sort((a, b) => b.grupo.pedras.length - a.grupo.pedras.length)[0];
+    const perdidas = emAtari.reduce((soma, { grupo, opcao }) => opcao ? soma : soma + grupo.pedras.length, 0);
+    const aviso = perdidas > 0 ? falaDasPerdidas(perdidas) : null;
 
     if (captura && (!salvamento || captura.capturadas >= salvamento.grupo.pedras.length)) {
-        const { ponto, capturadas, grupo } = captura;
+        const { ponto, capturadas } = captura;
+        // Um lance só pode capturar mais de um grupo: destaca todos.
+        const grupos = capturas.filter(outra => chaveDe(...outra.ponto) === chaveDe(...ponto)).map(({ grupo }) => grupo);
+        const dono = nomeDaCor(outraCor(cor));
+        const ondeOlhar = grupos.length > 1 ? `estes grupos do ${dono}: cada um tem`
+            : capturadas === 1 ? `esta pedra do ${dono}: ela tem`
+            : `estas pedras do ${dono}: elas têm`;
         return {
             tipo: "capturar",
             ponto,
-            regiao: regiaoEmVolta(tamanho, [...grupo.pedras, ponto]),
-            falaRegiao: { texto: `Olhe com atenção esta região: tem ${capturadas === 1 ? "uma pedra" : "pedras"} do ${nomeDaCor(outraCor(cor))} com uma liberdade só.`, pose: "apontando" },
-            falaPonto: { texto: `Tízi, captura! Jogando no ponto marcado, ${capturadas === 1 ? "a pedra sai" : `as ${capturadas} pedras saem`} do tabuleiro.`, pose: "apontando", expressao: "feliz" }
+            pedras: grupos.flatMap(({ pedras }) => pedras),
+            regiao: null,
+            falaOndeOlhar: { texto: `Olhe com atenção ${ondeOlhar} uma liberdade só.`, pose: "apontando" },
+            falaPonto: { texto: `Tízi, captura! Jogando no ponto marcado, ${capturadas === 1 ? "a pedra sai" : `as ${capturadas} pedras saem`} do tabuleiro.`, pose: "apontando", expressao: "feliz" },
+            aviso
         };
     }
 
@@ -327,9 +316,11 @@ export function dicaPara(jogo) {
         return {
             tipo: "salvar",
             ponto: opcao.ponto,
-            regiao: regiaoEmVolta(tamanho, [...grupo.pedras, opcao.ponto]),
-            falaRegiao: { texto: `Xiǎoxīn, cuidado! ${grupo.pedras.length === 1 ? "Uma pedra sua" : "Um grupo seu"} nesta região está em atari, com uma liberdade só.`, pose: "explicando", expressao: "preocupado" },
-            falaPonto: { texto: comoSalva, pose: "apontando" }
+            pedras: grupo.pedras,
+            regiao: null,
+            falaOndeOlhar: { texto: `Xiǎoxīn, cuidado! ${grupo.pedras.length === 1 ? "Esta pedra sua" : "Este grupo seu"} está em atari, com uma liberdade só.`, pose: "explicando", expressao: "preocupado" },
+            falaPonto: { texto: comoSalva, pose: "apontando" },
+            aviso
         };
     }
 
@@ -339,9 +330,11 @@ export function dicaPara(jogo) {
         return {
             tipo: "atari",
             ponto,
-            regiao: regiaoEmVolta(tamanho, [...grupo.pedras, ponto]),
-            falaRegiao: { texto: `Nesta região, ${grupo.pedras.length === 1 ? "uma pedra" : "um grupo"} do ${nomeDaCor(outraCor(cor))} tem só duas liberdades.`, pose: "explicando" },
-            falaPonto: { texto: `Jogando no ponto marcado você dá atari: ${grupo.pedras.length === 1 ? "a pedra fica" : "o grupo fica"} com uma liberdade só e o adversário vai ter que se defender.`, pose: "apontando" }
+            pedras: grupo.pedras,
+            regiao: null,
+            falaOndeOlhar: { texto: `${grupo.pedras.length === 1 ? "Esta pedra" : "Estas pedras"} do ${nomeDaCor(outraCor(cor))} ${grupo.pedras.length === 1 ? "tem" : "têm"} só duas liberdades. Onde você jogaria?`, pose: "explicando" },
+            falaPonto: { texto: `Jogando no ponto marcado você dá atari: ${grupo.pedras.length === 1 ? "a pedra fica" : "o grupo fica"} com uma liberdade só e o adversário vai ter que se defender.`, pose: "apontando" },
+            aviso
         };
     }
 
@@ -350,18 +343,22 @@ export function dicaPara(jogo) {
         return {
             tipo: "canto",
             ponto: canto,
+            pedras: [],
             regiao: regiaoDoCanto(tamanho, canto),
-            falaRegiao: { texto: "Nenhum grupo está em perigo. No começo, os cantos valem mais: ali as bordas ajudam a cercar área. Este canto ainda está vazio.", pose: "explicando" },
-            falaPonto: { texto: "Jīn jiǎo yín biān, canto de ouro, lado de prata! O ponto de estrela marcado é um bom jeito de começar a ocupar o canto.", pose: "apontando", expressao: "feliz" }
+            falaOndeOlhar: { texto: `${aviso ? "" : "Nenhum grupo está em perigo. "}No começo, os cantos valem mais: ali as bordas ajudam a cercar área. Este canto ainda está vazio.`, pose: "explicando" },
+            falaPonto: { texto: "Jīn jiǎo yín biān, canto de ouro, lado de prata! O ponto de estrela marcado é um bom jeito de começar a ocupar o canto.", pose: "apontando", expressao: "feliz" },
+            aviso
         };
     }
 
     return {
         tipo: "nada",
         ponto: null,
+        pedras: [],
         regiao: null,
-        falaRegiao: null,
-        falaPonto: { texto: "Não vejo nada urgente: nenhum grupo em atari e nenhuma captura. Nàixīn, paciência: procure uma área grande que ainda está vazia ou reforce um grupo fraco.", pose: "maos" }
+        falaOndeOlhar: null,
+        falaPonto: { texto: "Não vejo nada urgente: nenhum grupo para salvar e nenhuma captura. Nàixīn, paciência: procure uma área grande que ainda está vazia ou reforce um grupo fraco.", pose: "maos" },
+        aviso
     };
 }
 

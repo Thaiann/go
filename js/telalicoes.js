@@ -6,7 +6,8 @@
 // 2. Modo lição: o tabuleiro da partida mostra a posição do exercício,
 //    a barra da lição fica embaixo dele e o Mestre fala no canto.
 // 3. Partida contra o Mestre: o jogador é o Preto; o Mestre joga de
-//    Branco sozinho e comenta os lances perigosos.
+//    Branco sozinho, com o mesmo motor do computador (js/tela.js), e
+//    comenta os lances perigosos.
 // Os dados das lições ficam em js/licoes.js e a lógica em
 // js/tutorial.js. Usa tela.js, dica.js (Mestre do canto) e sons.js.
 // =====================================================================
@@ -17,14 +18,14 @@ import { elemento } from "./dom.js";
 import { LICOES, PARTIDA_DO_MESTRE } from "./licoes.js";
 import { BRANCO, VAZIO, copiarTabuleiro, criarJogo, grupoDe, jogar, passar } from "./regras.js";
 import { resumoParaSom, somDaAcao, tocarSom } from "./sons.js";
-import { depoisDe } from "./relogio.js";
-import { atualizarTudo, comSom, mostrarMensagem, mostrarPartida, mostrarTelaNovoJogo } from "./tela.js";
+import { acompanharMaquina, atualizarTudo, comSom, mostrarMensagem, mostrarPartida, mostrarTelaNovoJogo } from "./tela.js";
 import { agirNaLicao, comentarioNaPartida, escolherLanceDoMestre, iniciarExercicio, opcoesDoPlacar, passoAtual, todasAsLicoesFeitas } from "./tutorial.js";
 
 /** @typedef {import("./regras.js").Cor} Cor */
 /** @typedef {import("./regras.js").Jogo} Jogo */
 /** @typedef {import("./licoes.js").Fala} Fala */
-/** @typedef {import("./relogio.js").Cancelar} Cancelar */
+/** @typedef {import("./computador.js").LanceEscolhido} LanceEscolhido */
+/** @typedef {import("./niveis.js").NumeroDoNivel} NumeroDoNivel */
 /** @typedef {import("./tela.js").MarcasDoMestre} MarcasDoMestre */
 /** @typedef {import("./tutorial.js").AcaoNaLicao} AcaoNaLicao */
 /** @typedef {import("./tutorial.js").NivelDoMestre} NivelDoMestre */
@@ -47,6 +48,8 @@ export const CHAVE_LICOES = "jogoDeGo.licoesFeitas";
  * @typedef {object} PartidaDoMestre
  * @property {Cor} cor A cor do Mestre.
  * @property {NivelDoMestre} nivel Nível do Mestre.
+ * @property {boolean} [discordou] Já continuaram a partida por discordar das pedras mortas (js/contagem.js).
+ * @property {number} [discordouNoLance] Quantos lances a partida tinha nessa hora.
  */
 
 // A partida que estava aberta antes de entrar nas lições, para voltar a
@@ -54,18 +57,17 @@ export const CHAVE_LICOES = "jogoDeGo.licoesFeitas";
 /** @type {Jogo | null} */
 export let jogoForaDasLicoes = null;
 
-// Relógio do lance do Mestre (ele "pensa" um pouquinho antes de jogar).
-// É uma tarefa do relógio único (relogio.js): com a aba escondida, ele
-// espera a aba voltar para jogar.
-/** @type {Cancelar | null} */
-export let relogioDoMestre = null;
+/** O nível do motor (js/niveis.js) de cada Mestre. @param {NivelDoMestre} nivel @returns {NumeroDoNivel} */
+export const nivelNoMotor = nivel => nivel === "aprendiz" ? 1 : 3;
 
-/** Tira o lance do Mestre que estava agendado (se havia um). */
-export function cancelarLanceDoMestre() {
-    relogioDoMestre?.();
-    relogioDoMestre = null;
+/**
+ * O lance do Mestre quando o motor falha: a lógica antiga (js/tutorial.js).
+ * @param {Jogo} jogo
+ * @param {NumeroDoNivel} nivel
+ */
+export function lanceDeReservaDoMestre(jogo, nivel) {
+    return escolherLanceDoMestre(jogo, nivel === nivelNoMotor("aprendiz") ? "aprendiz" : "mestre");
 }
-export const TEMPO_DO_MESTRE = 700;
 
 // ---------------------------------------------------------------------
 // Progresso
@@ -111,6 +113,7 @@ export function abrirTelaLicoes() {
     elemento("areaJogo").hidden = true;
     elemento("telaLicoes").hidden = false;
     montarListaDeLicoes();
+    acompanharMaquina(); // fora da partida, o Mestre para de pensar
 }
 
 // Volta da lista para a tela inicial.
@@ -167,7 +170,6 @@ export function comecarLicao(numero, exercicio = 0) {
     if (app.licao === null) {
         jogoForaDasLicoes = app.jogo;
     }
-    cancelarLanceDoMestre();
     const estado = iniciarExercicio(LICOES[numero].exercicios[exercicio]);
     app.licao = { numero, exercicio, estado };
     app.jogo = estado.jogo;
@@ -347,7 +349,6 @@ export function mostrarBarraLicao() {
 /** @param {NivelDoMestre} nivel */
 export function comecarPartidaDoMestre(nivel) {
     sairDoModoLicao();
-    cancelarLanceDoMestre();
     app.jogo = criarJogo(9);
     app.partidaDoMestre = { cor: BRANCO, nivel };
     app.computador = null;
@@ -381,38 +382,23 @@ export function jogarContraOMestre(linha, coluna) {
     atualizarTudo();
 }
 
-// Chamado por tela.js a cada mudança na partida contra o Mestre: se é a
-// vez dele, ele joga daqui a pouco.
-export function acompanharPartidaDoMestre() {
-    if (app.partidaDoMestre === null || app.jogo.fim || app.jogo.vez !== app.partidaDoMestre.cor || relogioDoMestre !== null) {
-        return;
-    }
-    const jogoDaVez = app.jogo;
-    relogioDoMestre = depoisDe(TEMPO_DO_MESTRE, () => {
-        relogioDoMestre = null;
-        // Algo mudou enquanto ele pensava (saiu da partida, desfez, abriu
-        // a revisão...): não joga.
-        const naPartida = !elemento("areaJogo").hidden && app.revisao === null && app.licao === null;
-        if (app.jogo !== jogoDaVez || app.partidaDoMestre === null || !naPartida || app.jogo.fim || app.jogo.vez !== app.partidaDoMestre.cor) {
-            return;
+// O Mestre joga (ou passa) o lance que o motor ou a reserva escolheu
+// (chamado por turnoDoComputador, em tela.js).
+/**
+ * @param {LanceEscolhido} lance
+ * @returns {string} "" ou o motivo de não poder.
+ */
+export function jogarPeloMestre({ linha, coluna }) {
+    const passou = linha < 0;
+    const motivo = comSom(() => passou ? passar(app.jogo) : jogar(app.jogo, linha, coluna));
+    if (motivo === "") {
+        mostrarMensagem(passou ? "O Mestre passou a vez." : "", "info");
+        // Se o passe dele acabou a partida, não há mais o que explicar.
+        if (passou && !app.jogo.fim) {
+            abrirMestreDoCanto([{ texto: PARTIDA_DO_MESTRE.passe, pose: "explicando" }], "partida");
         }
-        fazerLanceDoMestre(app.partidaDoMestre.nivel);
-    });
-}
-
-// O Mestre joga (ou passa, se não vê mais nada a ganhar).
-/** @param {NivelDoMestre} nivel */
-export function fazerLanceDoMestre(nivel) {
-    const ponto = escolherLanceDoMestre(app.jogo, nivel);
-    if (ponto === null) {
-        comSom(() => passar(app.jogo));
-        mostrarMensagem("O Mestre passou a vez.", "info");
-        abrirMestreDoCanto([{ texto: PARTIDA_DO_MESTRE.passe, pose: "explicando" }], "partida");
-    } else {
-        comSom(() => jogar(app.jogo, ...ponto));
-        mostrarMensagem("");
     }
-    atualizarTudo();
+    return motivo;
 }
 
 // ---------------------------------------------------------------------

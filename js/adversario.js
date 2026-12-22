@@ -4,6 +4,7 @@
 // Workers (js/trabalhador.js), divide a busca entre eles, junta as
 // respostas (js/niveis.js) e cancela quando a partida muda.
 //   const lance = await adversario.pensar(jogo, 3);  // null = cancelado
+//   const mortas = await adversario.sugerirMortas(jogo);  // na contagem
 // Sem lance fantasma: cada pedido tem um número, e só o pedido atual pode
 // dar um lance. Quem desfaz, desiste ou sai da partida chama `cancelar()`.
 // Nada pesado roda aqui: a thread da tela só manda e recebe mensagens.
@@ -16,8 +17,8 @@ import { dividirBusca, juntarResultados } from "./niveis.js";
 /** @typedef {import("./niveis.js").NumeroDoNivel} NumeroDoNivel */
 /** @typedef {import("./niveis.js").ParteDaBusca} ParteDaBusca */
 
-/** @typedef {{ tipo: "pensar", id: number, partida: PartidaParaOMotor, parte: ParteDaBusca } | { tipo: "cancelar" }} MensagemParaOTrabalhador */
-/** @typedef {{ tipo: "resultado", id: number, resultado: ResultadoDaBusca } | { tipo: "erro", id: number, mensagem: string }} RespostaDoTrabalhador */
+/** @typedef {{ tipo: "pensar", id: number, partida: PartidaParaOMotor, parte: ParteDaBusca & { tudoVivo?: boolean } } | { tipo: "mortas", id: number, partida: PartidaParaOMotor } | { tipo: "cancelar" }} MensagemParaOTrabalhador */
+/** @typedef {{ tipo: "resultado", id: number, resultado: ResultadoDaBusca | string[] } | { tipo: "erro", id: number, mensagem: string }} RespostaDoTrabalhador */
 
 /**
  * O que o adversário usa de um Worker (os testes passam um de mentira).
@@ -36,6 +37,9 @@ const MAXIMO_DE_TRABALHADORES = 8;
 
 /** Tempo além do teto da busca antes de desistir de um Worker que não responde (ms). */
 const FOLGA = 8000;
+
+/** Teto do cálculo das pedras mortas, sem a folga (no 19x19 ele leva menos de 1 s). */
+const TETO_DAS_MORTAS = 2000;
 
 /** Espera máxima pela conferência dos arquivos (ms). */
 const ESPERA_DOS_ARQUIVOS = 3000;
@@ -79,6 +83,9 @@ export function resumirPartida(jogo) {
     });
 }
 
+/** @typedef {ResultadoDaBusca | string[]} Resposta */
+/** @typedef {{ teto: number, mensagem: (id: number) => MensagemParaOTrabalhador }} Tarefa O que pedir a um Worker e o teto de tempo (ms). */
+
 export class Adversario {
     #maximo;
     #criar;
@@ -117,26 +124,53 @@ export class Adversario {
      * @param {PartidaParaOMotor} jogo Copiado na hora; pode mudar depois.
      * @param {NumeroDoNivel} nivel
      * @param {number} [semente] Para repetir a mesma busca (padrão: ao acaso).
+     * @param {boolean} [tudoVivo] A contagem não tira pedras mortas (js/busca.js).
      * @returns {Promise<ResultadoDaBusca | null>} null se o pedido foi cancelado.
      * @throws {Error} Se nenhum Worker conseguiu responder.
      */
-    async pensar(jogo, nivel, semente = Math.floor(Math.random() * 2 ** 32)) {
+    async pensar(jogo, nivel, semente = Math.floor(Math.random() * 2 ** 32), tudoVivo = false) {
+        const partida = resumirPartida(jogo);
+        const partes = dividirBusca(nivel, this.#maximo, semente);
+        const respostas = await this.#fazerPedido(partes.map(parte => ({
+            teto: parte.milissegundos,
+            mensagem: id => ({ tipo: "pensar", id, partida, parte: tudoVivo ? { ...parte, tudoVivo } : parte }),
+        })));
+        return respostas && juntarResultados(/** @type {ResultadoDaBusca[]} */ (respostas));
+    }
+
+    /**
+     * As pedras mortas da posição, para a contagem. Também cancela o pedido anterior.
+     * @param {PartidaParaOMotor} jogo Copiado na hora.
+     * @returns {Promise<string[] | null>} "linha,coluna" de cada pedra; null se o pedido foi cancelado.
+     * @throws {Error} Se o Worker não conseguiu responder.
+     */
+    async sugerirMortas(jogo) {
+        const partida = resumirPartida(jogo);
+        const respostas = await this.#fazerPedido([{ teto: TETO_DAS_MORTAS, mensagem: id => ({ tipo: "mortas", id, partida }) }]);
+        return respostas && /** @type {string[]} */ (respostas[0]);
+    }
+
+    /**
+     * Um pedido novo aos Workers, no lugar do anterior.
+     * @param {Tarefa[]} tarefas Uma por Worker.
+     * @returns {Promise<Resposta[] | null>} Pelo menos uma resposta, ou null se foi cancelado.
+     */
+    async #fazerPedido(tarefas) {
         this.cancelar();
         const id = ++this.#pedido;
-        const partida = resumirPartida(jogo);
         /** @type {Promise<null>} */
         const cancelado = new Promise(resolver => {
             this.#soltar = () => resolver(null);
         });
         try {
-            const respostas = await Promise.race([cancelado, this.#buscar(id, partida, nivel, semente)]);
+            const respostas = await Promise.race([cancelado, this.#distribuir(id, tarefas)]);
             if (!respostas || id !== this.#pedido) {
                 return null;
             }
             if (respostas.length === 0) {
                 throw new Error("O computador não conseguiu pensar (nenhum Worker respondeu).");
             }
-            return juntarResultados(respostas);
+            return respostas;
         } finally {
             if (id === this.#pedido) {
                 this.#soltar = null;
@@ -170,12 +204,10 @@ export class Adversario {
      * Manda as partes aos Workers e espera todos. Worker que falha ou não
      * responde fica de fora (e é trocado no próximo pedido).
      * @param {number} id
-     * @param {PartidaParaOMotor} partida
-     * @param {NumeroDoNivel} nivel
-     * @param {number} semente
-     * @returns {Promise<ResultadoDaBusca[]>}
+     * @param {Tarefa[]} tarefas
+     * @returns {Promise<Resposta[]>}
      */
-    async #buscar(id, partida, nivel, semente) {
+    async #distribuir(id, tarefas) {
         // Rede que falha ou não responde não prende o jogo: segue com as cópias que houver.
         this.#preparado ??= Promise.race([
             this.#preparar().catch(() => {}),
@@ -185,11 +217,10 @@ export class Adversario {
         if (id !== this.#pedido) {
             return [];
         }
-        const partes = dividirBusca(nivel, this.#maximo, semente);
-        while (this.#trabalhadores.length < partes.length) {
+        while (this.#trabalhadores.length < tarefas.length) {
             this.#trabalhadores.push(this.#criar());
         }
-        const respostas = await Promise.all(partes.map((parte, i) => this.#pedir(this.#trabalhadores[i], id, partida, parte)));
+        const respostas = await Promise.all(tarefas.map((tarefa, i) => this.#pedir(this.#trabalhadores[i], id, tarefa)));
         return respostas.filter(resposta => resposta !== null);
     }
 
@@ -197,19 +228,18 @@ export class Adversario {
      * Um pedido a um Worker; null se ele falhou ou passou do tempo.
      * @param {Trabalhador} trabalhador
      * @param {number} id
-     * @param {PartidaParaOMotor} partida
-     * @param {ParteDaBusca} parte
-     * @returns {Promise<ResultadoDaBusca | null>}
+     * @param {Tarefa} tarefa
+     * @returns {Promise<Resposta | null>}
      */
-    #pedir(trabalhador, id, partida, parte) {
-        const { promise, resolve } = /** @type {PromiseWithResolvers<ResultadoDaBusca | null>} */ (Promise.withResolvers());
+    #pedir(trabalhador, id, { teto, mensagem }) {
+        const { promise, resolve } = /** @type {PromiseWithResolvers<Resposta | null>} */ (Promise.withResolvers());
         const descartar = () => {
             trabalhador.terminate();
             this.#trabalhadores = this.#trabalhadores.filter(outro => outro !== trabalhador);
             resolve(null);
         };
         // Pedido cancelado não descarta o Worker: ele já pode estar noutro.
-        const prazo = setTimeout(() => id === this.#pedido ? descartar() : resolve(null), parte.milissegundos + this.#folga);
+        const prazo = setTimeout(() => id === this.#pedido ? descartar() : resolve(null), teto + this.#folga);
         trabalhador.onmessage = ({ data }) => {
             // Resposta atrasada de um pedido cancelado: ignora.
             if (data.id === id) {
@@ -217,7 +247,7 @@ export class Adversario {
             }
         };
         trabalhador.onerror = descartar;
-        trabalhador.postMessage({ tipo: "pensar", id, partida, parte });
+        trabalhador.postMessage(mensagem(id));
         return promise.finally(() => clearTimeout(prazo));
     }
 }

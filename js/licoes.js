@@ -497,3 +497,12 @@ export const PARTIDA_DO_MESTRE = {
     derrota: [{ texto: "Desta vez eu venci. Nàixīn, paciência: cada partida ensina alguma coisa. Revise os lances e jogue de novo!", pose: "explicando" }],
     passe: "Não vejo mais nada a ganhar: eu passo. Se você também passar, a partida acaba e contamos os pontos."
 };
+
+// O que o Mestre diz quando o computador vence (js/dica.js). Na derrota por
+// pontos, a diferença ("Foi por 3,5 pontos.") entra depois da 1ª fala.
+export const DERROTA_PARA_O_COMPUTADOR = {
+    pontos: "Desta vez o computador venceu. Bié huīxīn, não desanime: toda partida ensina alguma coisa.",
+    desistencia: "Você desistiu, e o computador venceu. Méi guānxi, não faz mal: saber a hora de desistir também faz parte do Go.",
+    revisar: "Clique em Revisar lances e eu comento cada jogada: assim você descobre onde a partida mudou.",
+    nivelMenor: "Se foi difícil demais, tente um nível abaixo e suba aos poucos."
+};

@@ -7,6 +7,7 @@
 // =====================================================================
 
 import { app } from "./app.js";
+import { esquecerDiscordancia } from "./contagem.js";
 import { comentarNaRevisao, esconderMestreDoCanto } from "./dica.js";
 import { elemento } from "./dom.js";
 import { nomeDaCor, refazerLances } from "./regras.js";
@@ -187,6 +188,7 @@ export function jogarDaPosicaoRevisada() {
     }
     fecharRevisao();
     app.jogo = novo;
+    esquecerDiscordancia(app.partidaDoMestre ?? app.computador, novo);
     mostrarPartida(); // também salva a partida
     mostrarMensagem(`Partida continuada a partir do lance ${n}.`, "info");
 }

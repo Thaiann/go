@@ -1,7 +1,7 @@
 // @ts-check
 // testes.js - Testes automáticos do jogo (abertos por testes.html).
 
-import { capturasPossiveis, comentarLance, dicaPara, gruposEmAtari, regiaoEmVolta, salvamentosPossiveis, simularLance } from "../js/analise.js";
+import { capturasPossiveis, comentarLance, dicaPara, gruposEmAtari, salvamentosPossiveis, simularLance } from "../js/analise.js";
 import { moverPetala, novaPetala, perfilDasMontanhas, sorteador, ventoNoTempo } from "../js/fundo.js";
 import { LICOES } from "../js/licoes.js";
 import { COR_MESTRE, EXPRESSOES, MESTRE_ALTURA, MESTRE_LARGURA, POSES, continuarConversa, criarConversa, ehUltimaFala, escreverLetra, falaAtual, falaCompleta, gradeDoMestre, pularConversa, textoVisivel } from "../js/mestre.js";
@@ -1306,14 +1306,13 @@ teste("Análise: acha os grupos em atari de cada cor", () => {
     igual(gruposEmAtari(jogo, PRETO).length, 0, "preto com 2 liberdades");
 });
 
-teste("Dica: captura um grupo em atari, mostrando a região e depois o ponto", () => {
+teste("Dica: captura um grupo em atari, mostrando as pedras e depois o ponto", () => {
     const dica = dicaDe(posicao(["OX"]));
     igual(dica.tipo, "capturar", "tipo");
     mesmoPonto(dica.ponto, [1, 0], "ponto da captura");
-    const regiao = existe(dica.regiao, "região");
-    igual(regiao.linhaMin, 0, "região começa no canto");
-    igual(regiao.linhaMax - regiao.linhaMin + 1 >= 4, true, "região com pelo menos 4 linhas");
-    igual(existe(dica.falaRegiao, "fala da região").texto.length > 0 && dica.falaPonto.texto.length > 0, true, "duas falas");
+    mesmoPonto(dica.pedras, [[0, 0]], "destaca só a pedra em atari");
+    igual(dica.regiao, null, "sem região");
+    igual(existe(dica.falaOndeOlhar, "fala do 1º clique").texto.length > 0 && dica.falaPonto.texto.length > 0, true, "duas falas");
 });
 
 teste("Dica: salva o próprio grupo em atari estendendo para ter 2 liberdades", () => {
@@ -1341,6 +1340,15 @@ teste("Dica: dá atari num grupo com 2 liberdades", () => {
     const dica = dicaDe(posicao(["", "", "", "....X", "....O", "....X"]));
     igual(dica.tipo, "atari", "tipo");
     igual(JSON.stringify([[4, 3], [4, 5]]).includes(JSON.stringify(dica.ponto)), true, "uma das duas liberdades");
+    mesmoPonto(dica.pedras, [[4, 4]], "destaca só o grupo do adversário");
+});
+
+teste("Dica: uma captura de dois grupos no mesmo lance destaca os dois", () => {
+    const dica = dicaDe(posicao(["O.OX", "X.X"]));
+    igual(dica.tipo, "capturar", "tipo");
+    mesmoPonto(dica.ponto, [0, 1], "ponto que captura os dois");
+    mesmoPonto(dica.pedras, [[0, 0], [0, 2]], "as duas pedras");
+    igual(existe(dica.falaOndeOlhar, "fala do 1º clique").texto.includes("estes grupos"), true, "a fala diz que são grupos");
 });
 
 teste("Dica: no tabuleiro vazio, aponta um ponto de estrela de canto", () => {
@@ -1348,7 +1356,29 @@ teste("Dica: no tabuleiro vazio, aponta um ponto de estrela de canto", () => {
     igual(dica.tipo, "canto", "tipo");
     mesmoPonto(dica.ponto, [2, 2], "estrela do canto");
     mesmoPonto(dica.regiao, { linhaMin: 0, linhaMax: 4, colunaMin: 0, colunaMax: 4 }, "região do canto");
+    igual(dica.pedras.length, 0, "sem pedras para destacar");
     igual(dicaDe(criarJogo(19)).ponto?.[0], 3, "no 19x19, a estrela fica na 4ª linha");
+});
+
+teste("Dica: avisa das próprias pedras em atari que nenhum lance salva", () => {
+    // Posição de uma partida de verdade: as 2 brancas da direita saem agora;
+    // as 2 pretas da esquerda, se fugirem, continuam com uma liberdade.
+    const jogo = posicao([".XXX", ".OOOX", ".OXOXX", "..XOX.XXX", "OOOOOXXOO", ".X.OXXXX", "...OOOX", "...O.OOO", "...OO.O"]);
+    const dica = dicaDe(jogo);
+    igual(dica.tipo, "capturar", "tipo");
+    mesmoPonto(dica.pedras, [[4, 7], [4, 8]], "destaca só as brancas");
+    const aviso = textoDa(existe(dica.aviso, "aviso"));
+    igual(aviso.includes("suas 2 pedras em atari"), true, aviso);
+    igual(aviso.length <= 110, true, "curto, para caber no celular");
+    igual(dicaDe(posicao(["XO"])).aviso, null, "pedra que dá para salvar não tem aviso");
+});
+
+teste("Dica: com uma pedra perdida em atari, o Mestre não diz que nenhum grupo está em perigo", () => {
+    const dica = dicaDe(posicao(["XOO", ".", "OO"]));
+    igual(dica.tipo, "canto", "tipo");
+    igual(textoDa(existe(dica.falaOndeOlhar, "fala do 1º clique")).includes("perigo"), false, "não nega o perigo");
+    igual(textoDa(existe(dica.aviso, "aviso")).includes("sua pedra em atari"), true, "avisa da pedra");
+    igual(textoDa(existe(dicaDe(criarJogo(9)).falaOndeOlhar, "fala")).includes("Nenhum grupo está em perigo"), true, "sem atari, a fala de sempre");
 });
 
 teste("Dica: sem nada para provar, o Mestre diz que não há nada urgente", () => {
@@ -1356,7 +1386,7 @@ teste("Dica: sem nada para provar, o Mestre diz que não há nada urgente", () =
     const dica = dicaDe(jogo);
     igual(dica.tipo, "nada", "tipo");
     igual(dica.ponto, null, "sem ponto");
-    igual(dica.falaRegiao, null, "só uma fala");
+    igual(dica.falaOndeOlhar, null, "só uma fala");
     igual(dicaPara({ ...jogo, fim: true }), null, "partida acabada não tem dica");
 });
 
@@ -1412,13 +1442,6 @@ teste("Comentário: passe e fim da partida; lance comum não tem comentário", (
     const [fim] = comentar(jogo, { cor: BRANCO, passe: true });
     igual(fim.texto.includes("dois passes"), true, "fim");
     igual(comentar(criarJogo(9), { cor: PRETO, linha: 4, coluna: 4 }).length, 0, "nada a dizer");
-});
-
-teste("Análise: a região da dica fica dentro do tabuleiro e tem pelo menos 4 casas de lado", () => {
-    const regiao = regiaoEmVolta(9, [[8, 8]]);
-    mesmoPonto(regiao, { linhaMin: 5, linhaMax: 8, colunaMin: 5, colunaMax: 8 }, "canto de baixo");
-    const meio = regiaoEmVolta(9, [[4, 4]]);
-    igual(meio.linhaMax - meio.linhaMin + 1, 4, "4 linhas no meio");
 });
 
 // ---------------------------------------------------------------
@@ -2435,6 +2458,16 @@ totalFalhou += testador18b.falhou;
 const { resultado: etapa18c } = await import("./testes-etapa-18c.js");
 totalPassou += etapa18c.passou;
 totalFalhou += etapa18c.falhou;
+
+// Testes da etapa 18d (partida salva, escolha guardada e pedras mortas).
+const { resultado: etapa18d } = await import("./testes-etapa-18d.js");
+totalPassou += etapa18d.passou;
+totalFalhou += etapa18d.falhou;
+
+// Testes da etapa 18d escritos pelo testador (arquivo à parte).
+const { resultado: testador18d } = await import("./testador-18d.js");
+totalPassou += testador18d.passou;
+totalFalhou += testador18d.falhou;
 
 // Resumo no topo da página.
 var resumo =existe(document.getElementById("resumo"), "#resumo");

@@ -11,22 +11,27 @@
 
 import { app } from "./app.js";
 import { elemento } from "./dom.js";
-import { nomeDaCor } from "./regras.js";
+import { ehCor, ehNivel } from "./escolha.js";
+import { lerJogadores } from "./personagens.js";
+import { BRANCO, PRETO, VAZIO, nomeDaCor } from "./regras.js";
 import { abrirRevisaoDeTexto } from "./revisao.js";
 import { dataDeHojeSgf, gerarSgf } from "./sgf.js";
 import { tocarSom } from "./sons.js";
 import { mostrarMensagem, mostrarPartida } from "./tela.js";
 
 /** @typedef {import("./regras.js").Jogo} Jogo */
+/** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
 
 // Nome da gaveta do localStorage onde a partida fica guardada.
 export const CHAVE_PARTIDA_SALVA = "jogoDeGo.partidaSalva";
 
 // Versão do formato salvo. Se um dia o formato mudar, partidas salvas
 // com uma versão antiga são ignoradas em vez de abrir errado.
+// O adversário (etapa 18d) é um campo a mais: sem ele, como nas partidas
+// salvas antes, a partida é entre dois jogadores.
 export const VERSAO_SALVAMENTO = 1;
 
-// Guarda a partida atual no localStorage.
+// Guarda a partida atual no localStorage, com o computador, se é contra ele.
 // Uma partida que acabou de vez (desistência ou contagem aceita pelos
 // dois) não tem mais o que continuar: nesse caso o salvamento é apagado.
 export function salvarPartida() {
@@ -38,7 +43,7 @@ export function salvarPartida() {
             localStorage.removeItem(CHAVE_PARTIDA_SALVA);
             return;
         }
-        localStorage.setItem(CHAVE_PARTIDA_SALVA, JSON.stringify({ versao: VERSAO_SALVAMENTO, jogo: app.jogo }));
+        localStorage.setItem(CHAVE_PARTIDA_SALVA, JSON.stringify({ versao: VERSAO_SALVAMENTO, jogo: app.jogo, computador: app.computador }));
     } catch {
         // Alguns navegadores bloqueiam o localStorage (por exemplo, em
         // janela anônima ou com o arquivo aberto direto do disco).
@@ -46,9 +51,42 @@ export function salvarPartida() {
     }
 }
 
-// Lê a partida salva. Devolve o jogo, ou null se não houver uma
-// partida salva válida (ou se o localStorage estiver bloqueado).
-/** @returns {Jogo | null} */
+/**
+ * O adversário guardado, conferido; null se não há um que sirva.
+ * @param {unknown} guardado
+ * @returns {PartidaDoComputador | null}
+ */
+export function lerComputadorSalvo(guardado) {
+    if (typeof guardado !== "object" || guardado === null) {
+        return null;
+    }
+    const { cor, nivel, jogadores, discordou, discordouNoLance } = /** @type {Record<string, unknown>} */ (guardado);
+    return ehCor(cor) && ehNivel(nivel)
+        ? { cor, nivel, jogadores: lerJogadores(JSON.stringify(jogadores ?? {})), discordou: discordou === true, ...(typeof discordouNoLance === "number" ? { discordouNoLance } : {}) }
+        : null;
+}
+
+/**
+ * A partida guardada tem a forma que a tela espera? (Um salvamento
+ * estragado some, em vez de quebrar a página ao continuar.)
+ * @param {any} jogo
+ * @returns {jogo is Jogo}
+ */
+export function ehJogoSalvo(jogo) {
+    const casas = [VAZIO, PRETO, BRANCO];
+    /** @type {(valor: unknown) => boolean} */
+    const ehObjeto = valor => typeof valor === "object" && valor !== null;
+    return ehObjeto(jogo) && [9, 13, 19].includes(jogo.tamanho) && ehCor(jogo.vez)
+        && Array.isArray(jogo.lances) && Array.isArray(jogo.historico)
+        && ehObjeto(jogo.mortas) && ehObjeto(jogo.capturas) && ehObjeto(jogo.acordo)
+        && Array.isArray(jogo.tabuleiro) && jogo.tabuleiro.length === jogo.tamanho
+        && jogo.tabuleiro.every((/** @type {unknown} */ linha) => Array.isArray(linha) && linha.length === jogo.tamanho && linha.every(casa => casas.includes(casa)));
+}
+
+// Lê a partida salva. Devolve o jogo e o adversário (null entre dois
+// jogadores), ou null se não houver uma partida salva válida (ou se o
+// localStorage estiver bloqueado).
+/** @returns {{ jogo: Jogo, computador: PartidaDoComputador | null } | null} */
 export function lerPartidaSalva() {
     try {
         const texto = localStorage.getItem(CHAVE_PARTIDA_SALVA);
@@ -57,10 +95,10 @@ export function lerPartidaSalva() {
         }
         const dados = JSON.parse(texto);
         const salvo = dados.jogo;
-        if (dados.versao !== VERSAO_SALVAMENTO || !salvo?.tabuleiro || !salvo.lances || !salvo.historico) {
+        if (dados.versao !== VERSAO_SALVAMENTO || !ehJogoSalvo(salvo)) {
             return null;
         }
-        return salvo;
+        return { jogo: salvo, computador: lerComputadorSalvo(dados.computador) };
     } catch {
         return null;
     }
@@ -75,8 +113,10 @@ export function mostrarAvisoPartidaSalva() {
         aviso.hidden = true;
         return;
     }
-    const situacao = salvo.fim ? "na contagem de pontos" : "vez do " + nomeDaCor(salvo.vez);
-    elemento("textoPartidaSalva").textContent = `Você tem uma partida salva: tabuleiro ${salvo.tamanho}x${salvo.tamanho}, ${salvo.lances.length} lances, ${situacao}.`;
+    const { jogo: { tamanho, lances, fim, vez }, computador } = salvo;
+    const situacao = fim ? "na contagem de pontos" : "vez do " + nomeDaCor(vez);
+    const adversario = computador === null ? "" : ` contra o computador (nível ${computador.nivel})`;
+    elemento("textoPartidaSalva").textContent = `Você tem uma partida salva${adversario}: tabuleiro ${tamanho}x${tamanho}, ${lances.length} ${lances.length === 1 ? "lance" : "lances"}, ${situacao}.`;
     aviso.hidden = false;
 }
 
@@ -87,10 +127,10 @@ export function aoContinuarPartidaSalva() {
         mostrarAvisoPartidaSalva();
         return;
     }
-    app.jogo = salvo;
-    // A partida salva é sempre entre dois jogadores.
+    app.jogo = salvo.jogo;
+    app.computador = salvo.computador;
+    // A partida contra o Mestre não é salva.
     app.partidaDoMestre = null;
-    app.computador = null;
     mostrarMensagem("Partida salva carregada.", "info");
     mostrarPartida();
     tocarSom("inicio");

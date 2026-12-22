@@ -146,6 +146,8 @@ class No {
  * @property {() => number} [agora] Relógio em ms (padrão performance.now).
  * @property {number} [maxNos] Teto de nós da árvore (padrão MAX_NOS).
  * @property {number} [quantosMelhores] Tamanho da lista `melhores` (padrão 5).
+ * @property {boolean} [tudoVivo] A contagem não tira pedras mortas (padrão false):
+ *     depois de uma discordância na contagem, só sai do tabuleiro o que for capturado.
  * @property {number} [fatia] Em `buscarEmPartes`: ms de trabalho entre duas pausas (padrão 20).
  */
 
@@ -198,6 +200,7 @@ export function* buscarEmPartes(motor, opcoes = {}) {
         maxNos = MAX_NOS,
         quantosMelhores = 5,
         fatia = 20,
+        tudoVivo = false,
     } = opcoes;
     const sortear = criarSorteio(semente);
     const inicio = motor.lances;
@@ -220,15 +223,16 @@ export function* buscarEmPartes(motor, opcoes = {}) {
     }
 
     /** As pedras mortas da posição da raiz, estimadas só se fizerem falta (contagem prudente para quem joga). @type {Uint8Array | null} */
-    let mortas = null;
+    let mortas = tudoVivo ? new Uint8Array(motor.total) : null;
     /** A estimativa gasta no máximo 1/4 do tempo (é a única parte sem pausa). */
     const estimar = () => estimarPosicao(motor, undefined, () => agora() < comeco + milissegundos / 4);
     // O adversário passou e a partida já é nossa com folga: passar a termina ganha.
     if (motor.passesSeguidos === 1) {
         const estimativa = estimar();
-        mortas = pedrasMortas(motor, vezDaRaiz, estimativa);
-        if (estimativa.playouts >= MINIMO_DA_ESTIMATIVA && passarGanha(motor, vezDaRaiz, komi, estimativa)) {
-            const chanceDoAdversario = yield* chanceSePassar(motor, { milissegundos: fimDoTempo - agora(), komi, agora, fatia });
+        mortas ??= pedrasMortas(motor, vezDaRaiz, estimativa);
+        const ganhaNaContagem = !tudoVivo || (motor.saldoDeArea() > komi ? PRETO : BRANCO) === vezDaRaiz;
+        if (ganhaNaContagem && estimativa.playouts >= MINIMO_DA_ESTIMATIVA && passarGanha(motor, vezDaRaiz, komi, estimativa)) {
+            const chanceDoAdversario = yield* chanceSePassar(motor, { milissegundos: fimDoTempo - agora(), komi, agora, fatia, tudoVivo });
             if (chanceDoAdversario < CHANCE_SEGURA) {
                 // Vale pela busca toda, para pesar na soma dos Workers.
                 const visitas = Number.isFinite(playouts) ? playouts : PLAYOUTS_DA_CONFERENCIA;
@@ -386,7 +390,7 @@ export function* buscarEmPartes(motor, opcoes = {}) {
  * A chance de vitória do adversário se a cor da vez passar e ele puder jogar.
  * A semente é fixa, para os Workers concordarem. Sem playouts suficientes, 1.
  * @param {Motor} motor Volta como estava (e em cada pausa).
- * @param {OpcoesDaBusca} opcoes Tempo, komi, relógio e fatia.
+ * @param {OpcoesDaBusca} opcoes Tempo, komi, relógio, fatia e tudoVivo.
  * @returns {Generator<void, number, void>}
  */
 function* chanceSePassar(motor, opcoes) {

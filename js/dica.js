@@ -1,9 +1,9 @@
 // @ts-check
 // =====================================================================
 // dica.js - O Mestre no canto da partida.
-// 1. Botão "Dica": o 1º clique mostra a região (cantoneiras douradas no
-//    tabuleiro) e o Mestre explica o que está acontecendo ali; o 2º
-//    mostra o ponto exato e o porquê. A dica vale só para a posição em
+// 1. Botão "Dica": o 1º clique contorna as pedras de que a dica fala (ou
+//    a região, num canto vazio) e o Mestre explica o que acontece ali;
+//    o 2º mostra o ponto exato e o porquê. A dica vale só para a posição em
 //    que foi pedida: qualquer lance, passe ou desfazer apaga.
 // 2. Comentários na revisão de lances: o Mestre comenta o lance mostrado
 //    (captura, ko, atari, auto-atari, captura perdida...). Um botão liga
@@ -16,11 +16,11 @@ import { app } from "./app.js";
 import { comentarLance, dicaPara } from "./analise.js";
 import { elemento } from "./dom.js";
 import { jogadoresDaPartida } from "./jogadores.js";
-import { PARTIDA_DO_MESTRE } from "./licoes.js";
+import { DERROTA_PARA_O_COMPUTADOR, PARTIDA_DO_MESTRE } from "./licoes.js";
 import { BalaoDeFala, Mestre } from "./mestre.js";
 import { nomeDoJogador } from "./personagens.js";
 import { VAZIO, formatarPontos, nomeDaCor, outraCor, refazerLances, tabuleiroEmTexto } from "./regras.js";
-import { desenhar, vezDoComputador } from "./tela.js";
+import { desenhar, vezDaMaquina } from "./tela.js";
 import { marcasDaLicao } from "./telalicoes.js";
 
 /** @typedef {import("./regras.js").Jogo} Jogo */
@@ -33,15 +33,15 @@ import { marcasDaLicao } from "./telalicoes.js";
  * A dica pedida e até onde ela já foi mostrada.
  * @typedef {object} DicaPedida
  * @property {Dica} dica
- * @property {0 | 1 | 2} nivel 1 = região mostrada, 2 = ponto mostrado.
+ * @property {0 | 1 | 2} nivel 1 = mostrou onde olhar, 2 = ponto mostrado.
  * @property {string} chave A posição em que a dica foi pedida (chaveDaPosicao).
  */
 
 // Gaveta do localStorage com a escolha dos comentários na revisão.
 export const CHAVE_COMENTARIOS = "jogoDeGo.comentariosDoMestre";
 
-// Dica pedida: null, ou { dica, nivel, chave }. "nivel" é 1 (região) ou
-// 2 (ponto); "chave" identifica a posição em que a dica foi pedida.
+// Dica pedida: null, ou { dica, nivel, chave }. "nivel" é 1 (onde olhar)
+// ou 2 (ponto); "chave" identifica a posição em que a dica foi pedida.
 /** @type {DicaPedida | null} */
 export let dicaAtual = null;
 
@@ -86,8 +86,8 @@ export const dicaDeAgora = () => dicaAtual !== null && app.revisao === null && d
 // A dica pedida ainda vale para a posição de agora?
 export const dicaValida = () => dicaDeAgora() !== null;
 
-// O que desenhar no tabuleiro: { regiao, ponto, cor } (cada um pode ser
-// null). Usado por desenharMarcasDoMestre, em tela.js.
+// O que desenhar no tabuleiro: { pedras, regiao, ponto, cor }, cada um
+// opcional. Usado por desenharMarcasDoMestre, em tela.js.
 /** @returns {MarcasDoMestre} */
 export function marcasDoMestre() {
     if (app.licao !== null) {
@@ -101,7 +101,7 @@ export function marcasDoMestre() {
         return { regiao: null, ponto: null, cor: VAZIO };
     }
     const { dica, nivel } = pedida;
-    return { regiao: dica.regiao, ponto: nivel === 2 ? dica.ponto : null, cor: app.jogo.vez };
+    return { pedras: dica.pedras, regiao: dica.regiao, ponto: nivel === 2 ? dica.ponto : null, cor: app.jogo.vez };
 }
 
 // Mostra o Mestre no canto falando as falas indicadas.
@@ -132,7 +132,7 @@ export function esconderMestreDoCanto() {
 
 // Botão "Dica" / "Mostrar o ponto".
 export function aoPedirDica() {
-    if (app.jogo.fim || app.revisao !== null || vezDoComputador()) {
+    if (app.jogo.fim || app.revisao !== null || vezDaMaquina()) {
         return;
     }
     let pedida = dicaDeAgora();
@@ -145,13 +145,16 @@ export function aoPedirDica() {
     }
     dicaAtual = pedida;
     const { dica } = pedida;
-    // Sem região (nada urgente), a dica já vai direto para a fala final.
-    if (pedida.nivel === 0 && dica.falaRegiao !== null) {
+    const aviso = dica.aviso ? [dica.aviso] : [];
+    // Sem nada urgente, a dica já vai direto para a fala final.
+    if (pedida.nivel === 0 && dica.falaOndeOlhar !== null) {
         pedida.nivel = 1;
-        abrirMestreDoCanto([dica.falaRegiao], "dica");
+        abrirMestreDoCanto([dica.falaOndeOlhar, ...aviso], "dica");
     } else {
+        // O aviso sai uma vez só: no 2º clique, a pessoa já o viu no 1º.
+        const falas = pedida.nivel === 0 ? [dica.falaPonto, ...aviso] : [dica.falaPonto];
         pedida.nivel = 2;
-        abrirMestreDoCanto([dica.falaPonto], "dica");
+        abrirMestreDoCanto(falas, "dica");
     }
     desenhar();
     atualizarBotaoDica();
@@ -168,7 +171,7 @@ export function atualizarBotaoDica() {
             esconderMestreDoCanto();
         }
     }
-    botao.disabled = app.jogo.fim || vezDoComputador();
+    botao.disabled = app.jogo.fim || vezDaMaquina();
     botao.textContent = dicaDeAgora()?.nivel === 1 ? "Mostrar o ponto" : "Dica";
     darParabens();
 }
@@ -179,7 +182,8 @@ export function atualizarBotaoDica() {
 export let partidaComParabens = null;
 
 // Quando a partida acaba de vez (contagem aceita ou desistência), o
-// Mestre aparece para dar os parabéns a quem venceu.
+// Mestre aparece para dar os parabéns a quem venceu (ou consolar quem
+// perdeu do computador).
 export function darParabens() {
     const acabou = app.jogo.contagemConfirmada || app.jogo.motivoFim === "desistencia";
     if (!acabou || partidaComParabens === app.jogo || !mestreDoCanto) {
@@ -194,8 +198,20 @@ export function darParabens() {
     }
     // Com os nomes digitados na escolha dos jogadores (js/jogadores.js).
     const corDoVencedor = app.jogo.vencedor;
-    // Se o computador venceu, não há parabéns: o resultado já diz.
-    if (corDoVencedor === VAZIO || corDoVencedor === app.computador?.cor) {
+    if (corDoVencedor === VAZIO) {
+        return;
+    }
+    // O computador venceu: o Mestre consola e mostra como aprender com a derrota.
+    if (corDoVencedor === app.computador?.cor) {
+        const { pontos, desistencia, revisar, nivelMenor } = DERROTA_PARA_O_COMPUTADOR;
+        const diferenca = app.jogo.resultado?.diferenca ?? 0;
+        const comoFoi = app.jogo.motivoFim === "desistencia"
+            ? desistencia
+            : `${pontos} Foi por ${diferenca === 0.5 ? "meio ponto" : `${formatarPontos(diferenca)} pontos`}.`;
+        abrirMestreDoCanto([
+            { texto: comoFoi, pose: "explicando" },
+            { texto: app.computador.nivel > 1 ? `${revisar} ${nivelMenor}` : revisar, pose: "apontando" }
+        ], "parabens");
         return;
     }
     const nomes = jogadoresDaPartida();

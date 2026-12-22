@@ -8,11 +8,12 @@
 // É um palpite estatístico, não uma prova (a prova de vida é o Benson de
 // regras.js). A busca (js/busca.js) usa na contagem depois de dois passes
 // e para saber se passar já ganha.
+// Na contagem da partida, o Worker manda a lista à tela (chavesMortas).
 // Puro e sem tela; o motor volta como estava.
 // =====================================================================
 
 import { criarSorteio, lanceDoPlayout } from "./heuristicas.js";
-import { BRANCO, PRETO, VAZIO } from "./regras.js";
+import { BRANCO, PRETO, VAZIO, chaveDe, vidaGarantida } from "./regras.js";
 
 /** @typedef {import("./motor.js").Motor} Motor */
 /** @typedef {import("./regras.js").Cor} Cor */
@@ -131,6 +132,24 @@ export function pedrasMortas(motor, prudente, { risco } = estimarPosicao(motor))
         }
     }
     return mortas;
+}
+
+/**
+ * As pedras mortas para marcar na contagem, no formato de `jogo.mortas`.
+ * Grupo com vida garantida (Benson) nunca entra: a tela também o recusa.
+ * @param {Motor} motor Volta como estava.
+ * @returns {string[]} "linha,coluna" de cada pedra.
+ */
+export function chavesMortas(motor) {
+    const { tamanho } = motor;
+    const mortas = pedrasMortas(motor);
+    const indices = Array.from({ length: tamanho }, (_, i) => i);
+    const tabuleiro = indices.map(linha => indices.map(coluna => /** @type {import("./regras.js").Casa} */ (motor.cor(motor.ponto(linha, coluna)))));
+    const vivas = { ...vidaGarantida({ tamanho, tabuleiro }, PRETO), ...vidaGarantida({ tamanho, tabuleiro }, BRANCO) };
+    return indices.flatMap(linha => indices
+        .filter(coluna => mortas[motor.ponto(linha, coluna)] !== 0)
+        .map(coluna => chaveDe(linha, coluna))
+        .filter(chave => !vivas[chave]));
 }
 
 /**

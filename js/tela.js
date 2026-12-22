@@ -12,7 +12,8 @@
 
 import { Adversario } from "./adversario.js";
 import { app, corDaMaquina } from "./app.js";
-import { TurnoDoComputador, podeDesfazerContraOComputador } from "./computador.js";
+import { TurnoDoComputador, comReserva, podeDesfazerContraOComputador } from "./computador.js";
+import { SugestaoDeMortas, anotarDiscordancia, esquecerDiscordancia, fecharContagem, mortasDe, pedrasEmDesacordo } from "./contagem.js";
 import { atualizarBotaoDica, marcasDoMestre } from "./dica.js";
 import { elemento } from "./dom.js";
 import { atualizarJogadoresNaPartida, escolherJogadores, jogadoresDaPartida, reagirPersonagens } from "./jogadores.js";
@@ -22,12 +23,12 @@ import { BRANCO, KOMI, PRETO, VAZIO, calcularPontos, chaveDe, concordar, continu
 import { mostrarBarraRevisao } from "./revisao.js";
 import { mostrarAvisoPartidaSalva, salvarPartida } from "./salvar.js";
 import { resumoParaSom, somDaAcao, tocarSom } from "./sons.js";
-import { abrirTelaLicoes, acompanharPartidaDoMestre, aoClicarNaLicao, jogarContraOMestre, mostrarBarraLicao } from "./telalicoes.js";
+import { abrirTelaLicoes, aoClicarNaLicao, jogarContraOMestre, jogarPeloMestre, lanceDeReservaDoMestre, mostrarBarraLicao, nivelNoMotor } from "./telalicoes.js";
 
 // `elemento` continua saindo daqui para quem já importava de tela.js.
 export { elemento };
 
-/** @typedef {import("./busca.js").ResultadoDaBusca} ResultadoDaBusca */
+/** @typedef {import("./computador.js").LanceEscolhido} LanceEscolhido */
 /** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
 /** @typedef {import("./regras.js").Cor} Cor */
 /** @typedef {import("./regras.js").Casa} Casa */
@@ -40,6 +41,7 @@ export { elemento };
 /**
  * O que o Mestre marca no tabuleiro (dica, comentário da revisão, lição).
  * @typedef {object} MarcasDoMestre
+ * @property {Ponto[]} [pedras] Pedras com um contorno dourado em volta do grupo.
  * @property {Regiao | null} [regiao] Região com cantoneiras douradas.
  * @property {Ponto | null} [ponto] Ponto com quadrado dourado.
  * @property {Casa} [cor] Cor da pedra fantasma no ponto (VAZIO = sem pedra).
@@ -112,6 +114,11 @@ export const CASA_MINIMA_PARA_O_DEDO = 30;
 /** @type {{ jogo: Jogo, cor: Cor, lances: number } | null} */
 export let pedidoDeDesistencia = null;
 
+// Entre dois jogadores, a contagem em que pediram "Sugerir pedras mortas"
+// (só até a resposta chegar), ou null.
+/** @type {Jogo | null} */
+export let sugestaoPedida = null;
+
 // Elementos da página que vamos usar (preenchidos em iniciar(), que roda
 // antes de qualquer outra função deste arquivo).
 /** @type {HTMLCanvasElement} */
@@ -138,6 +145,10 @@ export let botaoPretoConcorda;
 export let botaoBrancoConcorda;
 /** @type {HTMLButtonElement} */
 export let botaoContinuar;
+/** @type {HTMLButtonElement} */
+export let botaoSugerirMortas;
+/** @type {HTMLButtonElement} */
+export let botaoUsarMarcas;
 /** @type {HTMLElement} */
 export let telaNovoJogo;
 /** @type {HTMLElement} */
@@ -187,6 +198,11 @@ export function desenhar() {
     // Na contagem (e depois dela), mostra o território de cada um.
     if (app.jogo.fim && app.jogo.motivoFim === "passes") {
         desenharTerritorio(pontosParaMostrar().donos);
+    }
+    // As pedras em que o jogador e o computador (ou o Mestre) discordam.
+    for (const chave of desacordo()) {
+        const [linha, coluna] = chave.split(",").map(Number);
+        desenharMarcasDoMestre({ ponto: [linha, coluna] });
     }
 
     // Marca a última jogada com um quadradinho amarelo no centro da pedra.
@@ -282,8 +298,8 @@ export function desenharPontoMouse() {
     const cor = app.jogo.tabuleiro[linha][coluna];
 
     if (!app.jogo.fim && cor === VAZIO) {
-        // Na vez do computador, a pedra fantasma seria da cor dele.
-        if (!vezDoComputador()) {
+        // Na vez do computador ou do Mestre, a pedra fantasma seria da cor dele.
+        if (!vezDaMaquina()) {
             desenharPedra(linha, coluna, app.jogo.vez, true);
         }
         return;
@@ -303,12 +319,13 @@ export function desenharPontoMouse() {
 }
 
 // Marcas do Mestre (dica, comentários da revisão e lições, veja
-// js/dica.js e js/telalicoes.js): cantoneiras douradas nos cantos da
-// região e um quadrado dourado em volta do ponto. Na dica, o ponto vazio
+// js/dica.js e js/telalicoes.js): contorno dourado em volta das pedras
+// de um grupo, cantoneiras douradas nos cantos da região e um quadrado
+// dourado em volta do ponto. Na dica, o ponto vazio
 // ganha também a pedra "fantasma" da cor de quem joga. Nas lições,
 // "liberdades" são pontinhos verdes nos pontos indicados.
 /** @param {MarcasDoMestre} marcas */
-export function desenharMarcasDoMestre({ regiao, ponto, cor = VAZIO, liberdades = [] }) {
+export function desenharMarcasDoMestre({ pedras = [], regiao, ponto, cor = VAZIO, liberdades = [] }) {
     for (const [linha, coluna] of liberdades) {
         const x = posicaoEmPixels(coluna);
         const y = posicaoEmPixels(linha);
@@ -321,6 +338,26 @@ export function desenharMarcasDoMestre({ regiao, ponto, cor = VAZIO, liberdades 
     /** @type {[x: number, y: number, largura: number, altura: number][]} */
     const barras = [];
     const meia = Math.floor(CASA / 2);
+
+    // O contorno segue a forma do grupo: só entram os lados da casa que não
+    // encostam em outra pedra dele, e o cantinho das curvas para dentro.
+    const doGrupo = new Set(pedras.map(([l, c]) => chaveDe(l, c)));
+    for (const [linha, coluna] of pedras) {
+        /** @type {(dl: number, dc: number) => boolean} */
+        const tem = (dl, dc) => doGrupo.has(chaveDe(linha + dl, coluna + dc));
+        const x = posicaoEmPixels(coluna) - meia;
+        const y = posicaoEmPixels(linha) - meia;
+        const fim = CASA - 2;
+        if (!tem(-1, 0)) barras.push([x, y, CASA, 2]);
+        if (!tem(1, 0)) barras.push([x, y + fim, CASA, 2]);
+        if (!tem(0, -1)) barras.push([x, y, 2, CASA]);
+        if (!tem(0, 1)) barras.push([x + fim, y, 2, CASA]);
+        for (const [dl, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+            if (tem(dl, 0) && tem(0, dc) && !tem(dl, dc)) {
+                barras.push([dc < 0 ? x : x + fim, dl < 0 ? y : y + fim, 2, 2]);
+            }
+        }
+    }
 
     if (regiao) {
         const x1 = posicaoEmPixels(regiao.colunaMin) - meia;
@@ -468,7 +505,7 @@ export function mostrarVez() {
 // no fim), o placar de capturas e os botões.
 export function atualizarTextos() {
     // O computador começa a pensar, continua ou para, conforme a posição.
-    acompanharComputador();
+    acompanharMaquina();
     // Na revisão de lances, os textos e botões são outros (revisao.js),
     // e a posição revisada não é salva por cima da partida.
     mostrarPlacar();
@@ -486,13 +523,10 @@ export function atualizarTextos() {
     }
 
     // Toda mudança na partida passa por aqui, então é a hora de salvar
-    // (salvarPartida fica em js/salvar.js). A partida contra o Mestre ou
-    // contra o computador não é salva (a partida salva de antes continua
-    // guardada); contra o Mestre, é a hora de ver se ele precisa jogar.
-    if (corDaMaquina() === null) {
+    // (salvarPartida fica em js/salvar.js). Só a partida contra o Mestre não
+    // é salva (a partida salva de antes continua guardada).
+    if (app.partidaDoMestre === null) {
         salvarPartida();
-    } else {
-        acompanharPartidaDoMestre();
     }
 
     // Os botões da contagem só aparecem durante a contagem.
@@ -503,6 +537,10 @@ export function atualizarTextos() {
     botaoPretoConcorda.hidden = !contando || maquina === PRETO;
     botaoBrancoConcorda.hidden = !contando || maquina === BRANCO;
     botaoContinuar.hidden = !contando;
+    botaoSugerirMortas.hidden = !contando || maquina !== null;
+    botaoSugerirMortas.disabled = sugestaoDeMortas.calculando;
+    botaoUsarMarcas.hidden = desacordo().length === 0;
+    botaoUsarMarcas.textContent = `Usar as marcas do ${app.partidaDoMestre !== null ? "Mestre" : "computador"}`;
     botaoDesfazer.disabled = app.computador === null
         ? !podeDesfazer(app.jogo)
         : !podeDesfazerContraOComputador(app.jogo, app.computador.cor);
@@ -548,18 +586,19 @@ export function atualizarTextos() {
         } else {
             textoVez.textContent = "Contagem de pontos";
             const pontosAgora = `Pontos agora: ${textoDosPontos(pontos)} (o branco tem ${formatarPontos(KOMI)} de komi).`;
-            textoResultado.textContent = app.computador !== null
-                ? `Marque só as pedras presas na área do outro, sem saída (clique de novo desmarca). O computador aceita a sua marcação; na dúvida, clique em Continuar jogando. ${pontosAgora}`
+            textoResultado.textContent = maquina !== null
+                ? `${textoDaContagemComMaquina(maquina)} ${pontosAgora}`
                 : `Marquem só as pedras presas na área do outro, sem saída (clique de novo desmarca). Os dois precisam concordar; se não, cliquem em Continuar jogando. ${pontosAgora} ${textoDoAcordo()}`;
             // Quem já concordou fica com o botão desligado.
-            botaoPretoConcorda.disabled = app.jogo.acordo[PRETO];
-            botaoBrancoConcorda.disabled = app.jogo.acordo[BRANCO];
+            // Enquanto as pedras mortas são calculadas, ninguém fecha a contagem.
+            botaoPretoConcorda.disabled = app.jogo.acordo[PRETO] || sugestaoDeMortas.calculando;
+            botaoBrancoConcorda.disabled = app.jogo.acordo[BRANCO] || sugestaoDeMortas.calculando;
         }
         return;
     }
 
-    textoVez.textContent = vezDoComputador() && !desistindo && !turnoDoComputador.falhou
-        ? "O computador está pensando..."
+    textoVez.textContent = vezDaMaquina() && !desistindo && !turnoDoComputador.falhou
+        ? `${nomeDaMaquina()} está pensando...`
         : textoDaVezDe(nomes, app.jogo.vez);
     if (desistindo) {
         const quemDesiste = corDeQuemDesiste();
@@ -567,7 +606,7 @@ export function atualizarTextos() {
         return;
     }
     if (turnoDoComputador.falhou) {
-        textoResultado.textContent = "O computador não conseguiu pensar. Clique em Tentar de novo.";
+        textoResultado.textContent = `${nomeDaMaquina()} não conseguiu pensar. Clique em Tentar de novo.`;
         return;
     }
     // Se todas as jogadas seriam suicídio (ou ko/superko), avisa que o jeito é passar.
@@ -577,21 +616,125 @@ export function atualizarTextos() {
 }
 
 // ---------------------------------------------------------------------
-// Partida contra o computador (a lógica fica em js/computador.js)
+// Partida contra o computador ou o Mestre (a lógica fica em
+// js/computador.js): os dois pensam com o mesmo motor
 // ---------------------------------------------------------------------
 
-// É a vez do computador numa partida aberta na tela?
-export const vezDoComputador = () => app.computador !== null && app.revisao === null && app.licao === null
-    && !app.jogo.fim && app.jogo.vez === app.computador.cor;
+export const nomeDaMaquina = () => app.partidaDoMestre !== null ? "O Mestre" : "O computador";
+
+// É a vez do computador (ou do Mestre) numa partida aberta na tela?
+export const vezDaMaquina = () => app.revisao === null && app.licao === null
+    && !app.jogo.fim && app.jogo.vez === corDaMaquina();
+
+// O Mestre não deixa o aluno na mão: se o motor falhar, vale a lógica
+// antiga dele (js/tutorial.js).
+export const adversario = new Adversario();
+export const mestreQuePensa = comReserva(adversario, lanceDeReservaDoMestre);
 
 export const turnoDoComputador = new TurnoDoComputador({
-    quemPensa: new Adversario(),
-    jogar: jogarPeloComputador,
+    quemPensa: {
+        pensar: (...pedido) => (app.partidaDoMestre !== null ? mestreQuePensa : adversario).pensar(...pedido),
+        cancelar: () => adversario.cancelar()
+    },
+    jogar: lance => app.partidaDoMestre !== null ? jogarPeloMestre(lance) : jogarPeloComputador(lance),
     aoMudar: atualizarTudo
 });
 
+// ---------------------------------------------------------------------
+// Pedras mortas calculadas na contagem (a lógica fica em js/contagem.js)
+// ---------------------------------------------------------------------
+
+const CALCULANDO_MORTAS = "Calculando as pedras mortas...";
+
+// Um Worker só dele: assim uma conta cancelada não mexe no lance que o
+// computador começou a pensar logo depois.
+export const sugestaoDeMortas = new SugestaoDeMortas({
+    quemSugere: new Adversario({ maximo: 1 }),
+    aoReceber: receberMarcas,
+    aoMudar: () => {
+        // Entre dois jogadores não há com quem comparar: a resposta (ou a falha) encerra o pedido.
+        if (corDaMaquina() === null) {
+            mostrarMensagem(sugestaoDeMortas.falhou
+                ? "Não deu para calcular as pedras mortas. Marquem clicando nelas."
+                : Object.keys(app.jogo.mortas).length > 0
+                    ? "Sugestão marcada com um X. É um palpite: confiram e mudem o que quiserem."
+                    : "Nenhuma pedra parece morta. Se discordarem, marquem clicando numa pedra.", "info");
+            sugestaoPedida = null;
+        }
+        atualizarTudo();
+    }
+});
+
+// As marcas chegaram: vão para o tabuleiro. Contra o computador, as do
+// jogador (partida salva retomada na contagem) continuam como estavam.
+/**
+ * @param {Jogo} jogo
+ * @param {readonly string[]} marcas
+ */
+export function receberMarcas(jogo, marcas) {
+    if (corDaMaquina() === null || Object.keys(jogo.mortas).length === 0) {
+        usarMarcas(jogo, marcas);
+    }
+}
+
+/**
+ * @param {Jogo} jogo
+ * @param {readonly string[]} marcas
+ */
+export function usarMarcas(jogo, marcas) {
+    jogo.mortas = mortasDe(marcas);
+    jogo.acordo = { [PRETO]: false, [BRANCO]: false };
+}
+
+// As pedras em que o jogador e o computador (ou o Mestre) discordam agora.
+/** @returns {string[]} */
+export function desacordo() {
+    const { marcas } = sugestaoDeMortas;
+    return marcas !== null && corDaMaquina() !== null && app.revisao === null && app.licao === null && emContagem(app.jogo)
+        ? pedrasEmDesacordo(app.jogo.mortas, marcas)
+        : [];
+}
+
+// O que fazer agora na contagem contra o computador ou o Mestre.
+/** @param {Cor} maquina */
+export function textoDaContagemComMaquina(maquina) {
+    const nome = nomeDaMaquina();
+    if (sugestaoDeMortas.calculando) {
+        return `${nome} está vendo quais pedras estão mortas...`;
+    }
+    if (sugestaoDeMortas.falhou) {
+        return `${nome} não conseguiu calcular as pedras mortas e aceita as suas marcas: clique só nas pedras presas na área do outro, sem saída (clique de novo desmarca).`;
+    }
+    if (desacordo().length > 0) {
+        return (app.partidaDoMestre ?? app.computador)?.discordou
+            ? `${nome} ainda discorda das pedras em destaque. Se você concordar assim, elas contam como vivas: só saem as pedras que os dois marcaram.`
+            : `${nome} discorda das pedras em destaque. Clique em Continuar jogando para resolver no tabuleiro, ou use as marcas dele.`;
+    }
+    const marcou = Object.keys(app.jogo.mortas).length > 0
+        ? `${nome} marcou com um X as pedras que vê como mortas (presas, sem saída).`
+        : `${nome} não vê nenhuma pedra morta (presa, sem saída).`;
+    return `${marcou} Clique em ${maquina === PRETO ? "Branco" : "Preto"} concorda, ou numa pedra para mudar a marca do grupo dela.`;
+}
+
+// Botão "Sugerir pedras mortas" (entre dois jogadores).
+export function aoSugerirMortas() {
+    sugestaoDeMortas.esquecer(app.jogo);
+    sugestaoPedida = app.jogo;
+    mostrarMensagem(CALCULANDO_MORTAS, "info");
+    atualizarTudo();
+}
+
+// Botão "Usar as marcas do computador" (ou do Mestre).
+export function aoUsarMarcas() {
+    if (sugestaoDeMortas.marcas !== null && emContagem(app.jogo)) {
+        usarMarcas(app.jogo, sugestaoDeMortas.marcas);
+        mostrarMensagem("");
+        atualizarTudo();
+    }
+}
+
 // Põe no tabuleiro o lance que o computador escolheu (ou passa).
-/** @param {ResultadoDaBusca} resultado */
+/** @param {LanceEscolhido} lance */
 export function jogarPeloComputador({ linha, coluna }) {
     const passou = linha < 0;
     const motivo = comSom(() => passou ? passar(app.jogo) : jogar(app.jogo, linha, coluna));
@@ -601,11 +744,24 @@ export function jogarPeloComputador({ linha, coluna }) {
     return motivo;
 }
 
-// Chamado a cada mudança: o computador só pensa com a partida na tela,
-// na vez dele e sem a pergunta de desistir aberta. Fora disso, para.
-export function acompanharComputador() {
-    const deveJogar = vezDoComputador() && !areaJogo.hidden && !desistenciaPendente();
-    turnoDoComputador.acompanhar(deveJogar ? app.jogo : null, app.computador?.nivel ?? 1);
+// Chamado a cada mudança: o computador (ou o Mestre) só pensa com a
+// partida na tela, na vez dele e sem a pergunta de desistir aberta. Fora
+// disso, para. Na contagem, é a hora de calcular as pedras mortas.
+export function acompanharMaquina() {
+    const naTela = !areaJogo.hidden && app.revisao === null && app.licao === null;
+    const contando = naTela && app.jogo !== null && emContagem(app.jogo);
+    if (!contando) {
+        if (sugestaoPedida !== null && textoMensagem.textContent === CALCULANDO_MORTAS) {
+            mostrarMensagem(""); // a conta foi abandonada
+        }
+        sugestaoPedida = null;
+    }
+    sugestaoDeMortas.acompanhar(contando && (corDaMaquina() !== null || sugestaoPedida === app.jogo) ? app.jogo : null);
+
+    const { computador, partidaDoMestre } = app;
+    const deveJogar = naTela && app.jogo !== null && vezDaMaquina() && !desistenciaPendente();
+    const nivel = partidaDoMestre !== null ? nivelNoMotor(partidaDoMestre.nivel) : computador?.nivel ?? 1;
+    turnoDoComputador.acompanhar(deveJogar ? app.jogo : null, nivel, (partidaDoMestre ?? computador)?.discordou);
 }
 
 // Botão "Tentar de novo".
@@ -644,13 +800,19 @@ export function comSom(acao) {
 }
 
 // Botões "Preto concorda" e "Branco concorda".
-// O Mestre e o computador concordam junto (o jogador marca as pedras mortas).
+// O Mestre e o computador concordam junto se as marcas forem iguais às deles.
 /** @param {Cor} cor */
 export function aoConcordar(cor) {
+    if (sugestaoDeMortas.calculando) {
+        return;
+    }
+    const maquina = corDaMaquina();
     mostrarMensagem(comSom(() => {
-        const motivo = concordar(app.jogo, cor);
-        const maquina = corDaMaquina();
-        return motivo === "" && maquina !== null ? concordar(app.jogo, maquina) : motivo;
+        if (maquina === null) {
+            return concordar(app.jogo, cor);
+        }
+        const { motivo, discorda } = fecharContagem(app.jogo, maquina, sugestaoDeMortas.marcas, (app.partidaDoMestre ?? app.computador)?.discordou === true);
+        return discorda ? `${nomeDaMaquina()} não concorda com essas marcas.` : motivo;
     }));
     atualizarTudo();
 }
@@ -663,6 +825,7 @@ export function aoDesfazer() {
         if (motivo === "" && app.jogo.vez === corDaMaquina() && podeDesfazer(app.jogo)) {
             desfazer(app.jogo);
         }
+        esquecerDiscordancia(app.partidaDoMestre ?? app.computador, app.jogo);
         return motivo;
     }), "Jogada desfeita.");
     atualizarTudo();
@@ -670,6 +833,12 @@ export function aoDesfazer() {
 
 // Botão "Continuar jogando": apaga as marcações e volta à partida.
 export function aoContinuar() {
+    // Continuar por discordar do computador (ou do Mestre): daqui em diante
+    // a dúvida se resolve capturando de verdade (js/contagem.js).
+    const partida = app.partidaDoMestre ?? app.computador;
+    if (partida !== null && desacordo().length > 0) {
+        anotarDiscordancia(partida, app.jogo);
+    }
     mostrarResultadoDaAcao(comSom(() => continuarJogando(app.jogo)), "Partida retomada para resolver a dúvida no tabuleiro.");
     atualizarTudo();
 }
@@ -736,8 +905,9 @@ export function aoClicar(evento) {
         return;
     }
 
-    // O computador está pensando: o tabuleiro espera o lance dele.
-    if (vezDoComputador()) {
+    // O computador (ou o Mestre) está pensando, ou as pedras mortas estão
+    // sendo calculadas: o tabuleiro espera.
+    if (vezDaMaquina() || sugestaoDeMortas.calculando) {
         return;
     }
 
@@ -811,6 +981,8 @@ export function iniciar() {
     botaoPretoConcorda = elemento("botaoPretoConcorda", HTMLButtonElement);
     botaoBrancoConcorda = elemento("botaoBrancoConcorda", HTMLButtonElement);
     botaoContinuar = elemento("botaoContinuar", HTMLButtonElement);
+    botaoSugerirMortas = elemento("botaoSugerirMortas", HTMLButtonElement);
+    botaoUsarMarcas = elemento("botaoUsarMarcas", HTMLButtonElement);
 
     botaoPassar.addEventListener("click", aoPassar);
     botaoDesistir.addEventListener("click", aoDesistir);
@@ -818,6 +990,8 @@ export function iniciar() {
     botaoPretoConcorda.addEventListener("click", () => aoConcordar(PRETO));
     botaoBrancoConcorda.addEventListener("click", () => aoConcordar(BRANCO));
     botaoContinuar.addEventListener("click", aoContinuar);
+    botaoSugerirMortas.addEventListener("click", aoSugerirMortas);
+    botaoUsarMarcas.addEventListener("click", aoUsarMarcas);
     elemento("botaoConfirmarDesistir").addEventListener("click", aoConfirmarDesistencia);
     elemento("botaoCancelarDesistir").addEventListener("click", aoCancelarDesistencia);
     elemento("botaoTentarDeNovo").addEventListener("click", aoTentarDeNovo);
@@ -876,7 +1050,7 @@ export function iniciar() {
 export function mostrarTelaNovoJogo() {
     telaNovoJogo.hidden = false;
     areaJogo.hidden = true;
-    acompanharComputador(); // fora da partida, ele para de pensar
+    acompanharMaquina(); // fora da partida, ele para de pensar
     botaoCancelarNovoJogo.hidden = app.jogo === null;
     // Se há uma partida salva de outra visita, pergunta se quer continuar.
     mostrarAvisoPartidaSalva();

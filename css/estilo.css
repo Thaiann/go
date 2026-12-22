@@ -625,30 +625,52 @@ canvas.mestre {
    mais largo quando a janela tem espaço sobrando à esquerda do
    tabuleiro. O grupo encosta perto do tabuleiro (a 24px dele):
    --lado-tabuleiro é a largura do tabuleiro na página, atualizada por
-   js/tela.js a cada ajuste de tamanho. */
+   js/tela.js a cada ajuste de tamanho. O grupo ocupa o espaço entre a
+   borda da janela e o tabuleiro: se o Mestre e o balão não couberem lado
+   a lado, o balão desce para baixo dele (sem o rabicho, que apontaria
+   para o vazio), em vez de o Mestre sair da tela. */
 #mestreCanto {
     position: fixed;
     top: 40vh;
+    left: 8px;
     right: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px);
+    container-type: inline-size;
     z-index: 5;
     margin: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 14px;
     align-items: flex-start;
 }
 
 #balaoCanto {
-    width: clamp(250px, calc(50vw - 420px), 330px);
+    flex: 1 1 250px;
     min-width: 0;
-    max-width: calc(100vw - 130px);
+    max-width: 330px;
     padding: 8px 12px 2px 12px;
 }
 
+/* Mestre (96px) + espaço (14px) + balão (250px e as bordas) */
+@container (max-width: 400px) {
+    #balaoCanto::before {
+        display: none;
+    }
+}
+
 /* Janela estreita: não sobra espaço ao lado do tabuleiro, então o
-   Mestre volta para a borda esquerda (e o balão passa por cima). */
+   Mestre fica na borda esquerda (e o balão passa por cima). */
 @media (max-width: 1150px) {
     #mestreCanto {
+        container-type: normal;
+        flex-wrap: nowrap;
         right: auto;
         left: 10px;
+    }
+
+    #balaoCanto {
+        flex: none;
+        width: 250px;
+        max-width: calc(100vw - 130px);
     }
 }
 
