@@ -2,7 +2,7 @@
 
 Jogo de Go para jogar no navegador, duas pessoas no mesmo computador ou celular, ou contra o computador (versão 2).
 
-O jogo roda por um servidor: local (WAMP) em http://localhost/go/, o site no GitHub Pages ou o app instalado (PWA). Desde a versão 2 não abre mais com duplo clique no index.html (módulos ES, Workers e Service Worker exigem servidor).
+O jogo roda por um servidor: local (WAMP) em http://localhost/go/ ou o site no GitHub Pages. Desde a versão 2 não abre mais com duplo clique no index.html (módulos ES e Workers exigem servidor).
 O andamento detalhado fica no PROGRESSO.md (só local, fora do Git).
 
 - Prova visual (skill verificar-site): URL http://localhost/go/ · larguras 375 e 1280 · roteiro em docs/verificar-site.md
