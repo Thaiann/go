@@ -13,6 +13,7 @@ desktop.ini
 
 # Progresso interno das sessões (só local, nunca vai para o GitHub)
 PROGRESSO.md
+PROGRESSO-historico.md
 
 # Arquivos temporários
 *.tmp
