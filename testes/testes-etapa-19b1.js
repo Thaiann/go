@@ -272,7 +272,7 @@ async function naPagina(funcao, banco = BANCO_DA_PAGINA) {
         janela.addEventListener("unhandledrejection", (/** @type {PromiseRejectionEvent} */ evento) => erros.push(String(evento.reason)));
         const script = janela.document.createElement("script");
         script.type = "module";
-        script.textContent = 'const nomes = ["app", "tela", "biblioteca", "salvar", "revisao", "regras"]; const m = await Promise.all(nomes.map(nome => import(`./js/${nome}.js`))); window.doTeste = Object.fromEntries(nomes.map((nome, i) => [nome, m[i]]));';
+        script.textContent = 'const nomes = ["app", "tela", "biblioteca", "salvar", "revisao", "regras", "telalicoes"]; const m = await Promise.all(nomes.map(nome => import(`./js/${nome}.js`))); window.doTeste = Object.fromEntries(nomes.map((nome, i) => [nome, m[i]]));';
         janela.document.head.append(script);
         await esperarAte(() => janela.doTeste !== undefined, "os módulos da página");
         modulos = janela.doTeste;
@@ -515,6 +515,33 @@ await testeLimpo("Página: a conexão cai com aviso, e jogar de um lance da term
         const textos = await lista();
         igual(textos.length, 2, "as duas na lista");
         igual(textos.some(texto => texto.includes("desistiu")), true, "e a terminada como estava");
+    });
+});
+
+await testeLimpo("Página: Continuar avisa antes de perder a partida contra o Mestre", async () => {
+    await naPagina(async ({ app, botaoDaLista, clicar, comecar, jogarEm, lista, modulos, pegar }) => {
+        const pergunta = () => pegar("painelConfirmar").open;
+        comecar(13, ANA_E_BIA);
+        jogarEm(4, 4);
+        modulos.telalicoes.comecarPartidaDoMestre("aprendiz");
+        // Os dois lances sem os Workers, como na partida contra o computador.
+        igual(modulos.regras.jogar(app.jogo, 2, 2) + modulos.regras.jogar(app.jogo, 6, 6), "", "lances contra o Mestre");
+        await lista();
+        botaoDaLista(0, 0);
+        await esperarAte(pergunta, "a pergunta");
+        igual(pegar("textoConfirmar").textContent.includes("contra o Mestre"), true, "diz o que se perde");
+        clicar("botaoConfirmarNao");
+        igual(app.partidaDoMestre !== null && app.jogo.lances.length === 2 && !pegar("telaBiblioteca").hidden, true, "Cancelar não muda nada");
+        botaoDaLista(0, 0);
+        await esperarAte(pergunta, "a pergunta de novo");
+        clicar("botaoConfirmarSim");
+        igual(app.partidaDoMestre === null && app.jogo.tamanho === 13 && pegar("telaBiblioteca").hidden, true, "Sim abre a outra");
+        // Sem lances, não há o que perder.
+        modulos.telalicoes.comecarPartidaDoMestre("aprendiz");
+        await lista();
+        botaoDaLista(0, 0);
+        await esperarAte(() => app.jogo.tamanho === 13, "abrir direto");
+        igual(pergunta(), false, "sem lances, não pergunta");
     });
 });
 

@@ -63,7 +63,7 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 
 Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 365 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
+Os 366 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 

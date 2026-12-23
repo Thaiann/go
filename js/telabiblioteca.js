@@ -8,7 +8,7 @@
 
 import { app } from "./app.js";
 import { criarArvore } from "./arvore.js";
-import { NOME_DO_BANCO, biblioteca, quemJogou, situacaoDaPartida } from "./biblioteca.js";
+import { NOME_DO_BANCO, biblioteca, partidaTerminada, quemJogou, situacaoDaPartida } from "./biblioteca.js";
 import { elemento } from "./dom.js";
 import { desenharPersonagem } from "./personagens.js";
 import { BRANCO, PRETO } from "./regras.js";
@@ -142,14 +142,25 @@ async function abrirPartida(resumo) {
         mostrarAviso("Não deu para abrir esta partida. Recarregue a página e tente de novo.");
         return;
     }
-    elemento("telaBiblioteca").hidden = true;
     if (resumo.situacao === "terminada") {
+        elemento("telaBiblioteca").hidden = true;
         entrarRevisao("biblioteca", criarArvore(partida.jogo.tamanho, partida.jogo.lances), 0, partida);
         mostrarMensagem(`${quemJogou(resumo)}. ${situacaoDaPartida(resumo)}.`, "info");
-    } else {
+        return;
+    }
+    const continuar = () => {
+        elemento("telaBiblioteca").hidden = true;
         continuarPartida(partida);
+    };
+    if (mestreEmAndamento()) {
+        pedirConfirmacao("Continuar esta partida? A partida contra o Mestre, que está aberta, será perdida.", continuar);
+    } else {
+        continuar();
     }
 }
+
+/** Há uma partida contra o Mestre no meio? Ela não fica guardada: abrir outra a perde. */
+const mestreEmAndamento = () => app.partidaDoMestre !== null && app.jogo.lances.length > 0 && !partidaTerminada(app.jogo);
 
 /** Enquanto o banco apaga, nenhum botão da tela responde. @param {boolean} travada */
 const travarTela = travada => elemento("telaBiblioteca").querySelectorAll("button").forEach(botao => { botao.disabled = travada; });
