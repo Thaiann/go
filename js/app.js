@@ -13,6 +13,7 @@
 /** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
 /** @typedef {import("./personagens.js").Jogadores} Jogadores */
 /** @typedef {import("./analise.js").Comentario} Comentario */
+/** @typedef {import("./biblioteca.js").Registro} Registro */
 
 /**
  * @typedef {object} EstadoDoApp
@@ -21,6 +22,7 @@
  * @property {LicaoAberta | null} licao Lição aberta, ou null fora das lições (telalicoes.js).
  * @property {PartidaDoMestre | null} partidaDoMestre Partida contra o Mestre, ou null nas outras.
  * @property {PartidaDoComputador | null} computador Partida contra o computador (cor e nível dele, e os jogadores dela), ou null nas outras.
+ * @property {Registro | null} registro A identidade desta partida em "Minhas partidas" (biblioteca.js); null antes do 1º lance e contra o Mestre.
  * @property {Jogadores} jogadores Nome e personagem de cada cor na partida entre dois jogadores (jogadores.js; guardado no localStorage).
  * @property {Comentario | null} comentario Comentário do Mestre na revisão marcado no tabuleiro: o que ele está falando ou o último que falou deste lance (dica.js).
  */
@@ -36,6 +38,7 @@ export const app = {
     licao: null,
     partidaDoMestre: null,
     computador: null,
+    registro: null,
     jogadores: /** @type {Jogadores} */ (/** @type {unknown} */ (null)),
     comentario: null
 };

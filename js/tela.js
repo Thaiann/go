@@ -1115,6 +1115,7 @@ export function comecarPartida(tamanho, computador = null) {
     app.jogo = criarJogo(tamanho);
     app.partidaDoMestre = null;
     app.computador = computador;
+    app.registro = null; // outra partida em "Minhas partidas", a partir do 1º lance
     mostrarMensagem("");
     mostrarPartida();
     tocarSom("inicio");

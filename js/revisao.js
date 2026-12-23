@@ -7,6 +7,7 @@
 // =====================================================================
 
 import { app } from "./app.js";
+import { biblioteca, partidaTerminada } from "./biblioteca.js";
 import { caminhoAte, caminhoPor, continuacaoDe, criarArvore, lancesDe, linhaDe, proximosDe, todosOsNos } from "./arvore.js";
 import { esquecerDiscordancia } from "./contagem.js";
 import { comentarNaRevisao, esconderMestreDoCanto } from "./dica.js";
@@ -15,16 +16,19 @@ import { nomeDaCor, refazerLances } from "./regras.js";
 import { lerPartidaSalva } from "./salvar.js";
 import { importarSgf } from "./sgf.js";
 import { resumoParaSom, somDaAcao, tocarSom } from "./sons.js";
+import { abrirTelaBiblioteca } from "./telabiblioteca.js";
 import { ajustarTamanho, areaJogo, atualizarTudo, desenhar, mostrarMensagem, mostrarPartida, mostrarTelaNovoJogo, reencaixarTabuleiro, telaNovoJogo, textoResultado, textoVez } from "./tela.js";
 
 /** @typedef {import("./arvore.js").Arvore} Arvore */
 /** @typedef {import("./arvore.js").No} No */
 /** @typedef {import("./regras.js").Jogo} Jogo */
+/** @typedef {import("./salvar.js").PartidaGuardada} PartidaGuardada */
 
 /**
  * Estado da revisão (fica em app.revisao; null = fora da revisão).
  * @typedef {object} Revisao
- * @property {"partida" | "arquivo"} origem "partida" veio da partida em andamento; "arquivo", de um .sgf.
+ * @property {"partida" | "arquivo" | "biblioteca"} origem "partida" veio da partida em andamento; "arquivo", de um .sgf; "biblioteca", de uma terminada em "Minhas partidas".
+ * @property {PartidaGuardada | null} guardada A partida terminada, quando veio da biblioteca.
  * @property {Arvore} arvore A partida revisada, com as variações.
  * @property {ReadonlySet<No>} partida Os nós da partida de verdade; os outros são variações.
  * @property {No[]} linha O caminho que "Voltar" e "Avançar" seguem: da raiz até o fim da partida ou de uma variação.
@@ -55,11 +59,13 @@ const lancesAteAqui = revisao => lancesDe(caminhoAte(noAtual(revisao)));
  * @param {Revisao["origem"]} origem
  * @param {Arvore} arvore
  * @param {number} posicao
+ * @param {PartidaGuardada | null} [guardada]
  */
-export function entrarRevisao(origem, arvore, posicao) {
+export function entrarRevisao(origem, arvore, posicao, guardada = null) {
     const nos = [...todosOsNos(arvore.raiz)];
     app.revisao = {
         origem,
+        guardada,
         arvore,
         partida: new Set(linhaDe(arvore.raiz)),
         linha: caminhoPor(arvore.raiz),
@@ -322,7 +328,8 @@ export function fecharRevisao() {
 }
 
 // Botão "Sair da revisão": volta para onde estava, sem mudar nada. Da
-// partida, volta para a partida; de um arquivo, para a tela inicial.
+// partida, volta para a partida; de um arquivo, para a tela inicial; da
+// biblioteca, para a lista.
 export function aoSairRevisao() {
     if (app.revisao === null) {
         return;
@@ -335,13 +342,17 @@ export function aoSairRevisao() {
     fecharRevisao();
     if (origem === "partida") {
         mostrarPartida();
+    } else if (origem === "biblioteca") {
+        abrirTelaBiblioteca();
     } else {
         mostrarTelaNovoJogo();
     }
 }
 
 // Botão "Jogar a partir daqui": a posição revisada vira a partida e o
-// jogo continua dali. Pede confirmação quando algo vai ser perdido.
+// jogo continua dali. Pede confirmação quando algo vai ser perdido: com
+// a biblioteca, só os lances da partida em andamento e a partida contra o
+// Mestre, que não fica guardada.
 export function aoJogarDaqui() {
     const { revisao } = app;
     if (revisao === null) {
@@ -358,10 +369,18 @@ export function aoJogarDaqui() {
             aoSairRevisao();
             return;
         }
+        if (continuaEmOutra()) {
+            jogarDaPosicaoRevisada();
+            return;
+        }
         const apagados = foraDaqui === 1
             ? "O último lance da partida será apagado."
             : `Os ${foraDaqui} últimos lances da partida serão apagados.`;
         aviso = `Continuar jogando a partir do lance ${n}? ${apagados}`;
+    } else if (biblioteca.disponivel) {
+        if (revisao.jogoAntes !== null && app.partidaDoMestre !== null) {
+            aviso = `Continuar jogando a partir do lance ${n}? A partida contra o Mestre, que está aberta, será perdida.`;
+        }
     } else if (revisao.jogoAntes !== null || lerPartidaSalva() !== null) {
         aviso = `Continuar jogando a partir do lance ${n} deste arquivo? A partida que estava em andamento (ou salva) será substituída.`;
     }
@@ -373,6 +392,13 @@ export function aoJogarDaqui() {
     }
 }
 
+/**
+ * A partida aberta já acabou e está na biblioteca? Então jogar de um lance
+ * dela começa outra, e ela fica como terminou.
+ */
+const continuaEmOutra = () => biblioteca.disponivel && app.partidaDoMestre === null
+    && app.revisao?.jogoAntes != null && partidaTerminada(app.revisao.jogoAntes);
+
 // Transforma a posição revisada na partida atual (com o histórico para
 // o "Desfazer") e volta ao modo de jogo.
 export function jogarDaPosicaoRevisada() {
@@ -382,10 +408,16 @@ export function jogarDaPosicaoRevisada() {
     const lances = lancesAteAqui(app.revisao);
     const novo = refazerLances(app.revisao.arvore.tamanho, lances, Infinity).jogo;
     // Um arquivo vira partida entre dois jogadores; a partida contra o
-    // Mestre ou o computador continua contra ele.
-    if (app.revisao.origem !== "partida") {
+    // Mestre ou o computador continua contra ele, e a da biblioteca, com os
+    // jogadores dela.
+    const { origem, guardada } = app.revisao;
+    if (origem !== "partida" || continuaEmOutra()) {
+        app.registro = null; // outra partida em "Minhas partidas"
+    }
+    if (origem !== "partida") {
         app.partidaDoMestre = null;
-        app.computador = null;
+        app.computador = guardada?.computador ?? null;
+        app.jogadores = guardada?.jogadores ?? app.jogadores;
     }
     fecharRevisao();
     app.jogo = novo;
@@ -430,12 +462,16 @@ export function abrirRevisaoDeTexto(texto) {
 // navegador, que alguns navegadores bloqueiam)
 // ---------------------------------------------------------------------
 
-// O que fazer quando o jogador clicar em "Sim" (null = caixa fechada).
+// O que fazer quando o jogador clicar em "Sim".
 /** @type {(() => void) | null} */
 export let acaoAoConfirmar = null;
 
+const painelConfirmar = () => /** @type {HTMLDialogElement} */ (elemento("painelConfirmar"));
+
 // Abre a caixa com a pergunta "texto". Se o jogador clicar em "Sim",
-// a função "aoSim" é chamada; em "Não" (ou Esc), nada acontece.
+// a função "aoSim" é chamada; em "Cancelar" (ou Esc), nada acontece.
+// Como <dialog> modal, ela recebe o foco (em "Cancelar"), o resto da página
+// não responde e, ao fechar, o foco volta para onde estava.
 /**
  * @param {string} texto
  * @param {() => void} aoSim
@@ -443,13 +479,13 @@ export let acaoAoConfirmar = null;
 export function pedirConfirmacao(texto, aoSim) {
     acaoAoConfirmar = aoSim;
     elemento("textoConfirmar").textContent = texto;
-    elemento("painelConfirmar").hidden = false;
+    painelConfirmar().showModal();
 }
 
 // Fecha a caixa de confirmação sem fazer nada.
 export function fecharConfirmacao() {
     acaoAoConfirmar = null;
-    elemento("painelConfirmar").hidden = true;
+    painelConfirmar().close();
 }
 
 // Liga os botões e o teclado quando a página termina de carregar.
@@ -471,7 +507,7 @@ export function iniciarRevisao() {
     elemento("botaoConfirmarNao").addEventListener("click", fecharConfirmacao);
 
     // Teclado na revisão: setas (para cima e para baixo trocam a variação),
-    // Home e End. Esc fecha a confirmação.
+    // Home e End.
     // Cada tecla diz para qual lance ir, a partir da posição atual.
     // (Números além do fim ficam no último lance: veja irParaLance.)
     /** @type {Partial<Record<string, (posicao: number) => number>>} */
@@ -482,10 +518,8 @@ export function iniciarRevisao() {
         End: () => Infinity
     };
     document.addEventListener("keydown", evento => {
-        if (!elemento("painelConfirmar").hidden) {
-            if (evento.key === "Escape") {
-                fecharConfirmacao();
-            }
+        // Com a confirmação aberta, as teclas são dela (o Esc a fecha sozinho).
+        if (painelConfirmar().open) {
             return;
         }
         if (app.revisao === null) {

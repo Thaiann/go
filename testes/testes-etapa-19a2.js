@@ -302,7 +302,7 @@ await teste("Página: num arquivo, jogar da variação vira a partida, e sem par
         tecla("ArrowDown");
         tecla("ArrowRight");
         clicar("botaoJogarDaqui");
-        igual(pegar("painelConfirmar").hidden, true, "não pergunta");
+        igual(pegar("painelConfirmar").open, false, "não pergunta");
         igual(app.jogo.lances.length, 3, "a partida é a variação");
         igual(app.jogo.tabuleiro[6][2], BRANCO, "com o lance dela");
         igual(app.jogo.vez, BRANCO, "vez certa");

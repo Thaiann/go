@@ -75,7 +75,7 @@ function Get-TestesIniciados {
 
 $url = "${endereco}?t=$(Get-Date -Format yyyyMMddHHmmss)$(if ($Pesado) { '&pesado' })$(if ($So) { "&so=$So" })"
 $argumentos = "--headless=new --disable-gpu --no-first-run --user-data-dir=`"$perfil`" " +
-    "--enable-logging=stderr --v=0 --virtual-time-budget=10000 --dump-dom `"$url`""
+    "--enable-logging=stderr --v=0 --virtual-time-budget=30000 --dump-dom `"$url`""
 $inicio = Get-Date
 $processo = Start-Process $chrome -ArgumentList $argumentos -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput $saida -RedirectStandardError $log

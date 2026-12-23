@@ -50,6 +50,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 
 **No dia a dia**
 - A partida é salva sozinha no navegador e pode ser continuada depois, também contra o computador (com o mesmo nível e a mesma cor).
+- **Minhas partidas:** as partidas entre duas pessoas e contra o computador ficam guardadas no navegador (IndexedDB), com data, jogadores e resultado. Dá para continuar as que estão em andamento, rever as terminadas e apagar as que não quiser mais.
 - Exportar e abrir partidas em .sgf, o formato padrão dos programas de Go.
 - No celular e no tablet, o tabuleiro ocupa a largura da tela. Quando as casas ficam pequenas para o dedo, o primeiro toque mostra a pedra e o segundo confirma a jogada.
 
@@ -62,7 +63,7 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 
 Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 331 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
+Os 365 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 
@@ -93,6 +94,7 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/adversario.js`, `js/trabalhador.js`, `js/computador.js` | Web Workers e a vez do computador na partida |
 | `js/contagem.js`, `js/escolha.js` | Pedras mortas na contagem e a escolha de quem joga |
 | `js/arvore.js`, `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Árvore de variações, arquivos .sgf, salvamento e revisão de lances |
+| `js/biblioteca.js`, `js/telabiblioteca.js` | As partidas guardadas no IndexedDB e a tela "Minhas partidas" |
 | `js/principal.js`, `js/paginaregras.js`, `js/paginamestre.js` | Entrada de cada página (módulos ES com import map) |
 | `js/app.js`, `js/dom.js`, `js/relogio.js` | Estado compartilhado, busca de elementos com tipo e um relógio único de animação |
 | `ferramentas/` | Scripts para rodar os testes, checar os tipos e trocar a versão do cache, sem instalar nada |

@@ -19,6 +19,7 @@ import { iniciarRevisao } from "./revisao.js";
 import { iniciarSalvar } from "./salvar.js";
 import { iniciarSons } from "./sons.js";
 import { iniciar } from "./tela.js";
+import { iniciarBiblioteca } from "./telabiblioteca.js";
 import { iniciarLicoes } from "./telalicoes.js";
 
 addEventListener("load", () => {
@@ -29,6 +30,7 @@ addEventListener("load", () => {
     iniciarMusica();
     iniciar();
     iniciarSalvar();
+    iniciarBiblioteca();
     iniciarRevisao();
     prepararFalasDoMestre();
     iniciarAbertura();

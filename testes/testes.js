@@ -2470,7 +2470,9 @@ const ARQUIVOS = [
     "testador-18d",
     "testes-etapa-19a1", // árvore de variações e SGF completo
     "testador-19a1",
-    "testes-etapa-19a2" // variações na revisão, contorno e aviso de posição repetida (19a3)
+    "testes-etapa-19a2", // variações na revisão, contorno e aviso de posição repetida (19a3)
+    "testes-etapa-19b1", // biblioteca de partidas
+    "testador-19b1"
 ];
 for (const arquivo of ARQUIVOS) {
     if (SO === null || SO === arquivo) {
