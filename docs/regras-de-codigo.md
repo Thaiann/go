@@ -2,7 +2,7 @@
 
 Parte das regras de trabalho do projeto (o índice fica no `CLAUDE.md`). Leia antes de escrever ou mudar qualquer `.js`, `.css` ou `.html`.
 
-- Só HTML, CSS e JavaScript puro, sem frameworks, sem npm e sem etapa de build. 100% gratuito e sem nada de terceiros: nada de engines, bibliotecas, CDNs, fontes ou imagens externas; só o que o navegador oferece e o que for escrito aqui.
+- Só HTML, CSS e JavaScript puro, sem frameworks, sem npm e sem etapa de build. 100% gratuito e sem nada de terceiros: nada de engines, bibliotecas, CDNs, fontes ou imagens externas; só o que o navegador oferece e o que for escrito aqui. Única exceção: as 3 fontes OFL embutidas em `css/fontes.css`, que ficam (decisão de 2026-12-23).
 - Módulos ES (`<script type="module">`, `import`/`export`). Cada página tem um import map com todos os módulos de `js/` e o `?v=` de cada um (o navegador do WAMP não recebe Cache-Control).
 - JSDoc completo e `// @ts-check` em todo arquivo .js; a checagem de tipos (`powershell -File ferramentas/checar-tipos.ps1`, TypeScript que vem no VS Code) precisa passar sem erros.
 - Use o JavaScript e as APIs mais atuais, robustos e de melhor desempenho (ternário `?:`, `const`/`let`, arrow functions, desestruturação, `?.`, `async/await`, classes com campos privados, Workers, OffscreenCanvas etc.). Não simplifique pensando em quem está aprendendo a linguagem: o objetivo é aprender a usar o Claude Code. (Os textos e telas do jogo continuam pensados para iniciantes no Go.)

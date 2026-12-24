@@ -54,9 +54,8 @@ function igual(obtido, esperado, descricao) {
 const respirar = (ms = 5) => new Promise(resolver => setTimeout(resolver, ms));
 
 /**
- * Espera a condição valer. Cada volta pede um arquivo ao servidor: no Chrome
- * sem janela o relógio é virtual e só para durante um pedido de rede (com
- * setTimeout, o tempo acabaria antes de o Worker de verdade responder).
+ * Espera a condição valer. Cada volta pede um arquivo ao servidor, o que dá
+ * tempo aos Workers e ao banco; depois de 3.000 voltas, desiste.
  * @param {() => boolean} condicao
  * @param {string} oQue
  */

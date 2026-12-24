@@ -84,7 +84,6 @@ await teste("P2: 5.000 variações num 19x19 abrem sem travar", () => {
     importarSgf(texto);
     const tempo = Math.round(performance.now() - inicio);
     // Leva uns 0,6 s; a folga é para a máquina ocupada (o defeito eram 2,6 s).
-    // Só mede com a página aberta: no Chrome sem janela o relógio não anda.
     igual(tempo < 2000, true, `levou ${tempo} ms`);
 });
 

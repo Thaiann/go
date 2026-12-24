@@ -21,8 +21,7 @@ Em toda etapa: **Teto** = no máximo 3 tentativas para o mesmo erro; depois, par
     - [x] 19b1. Biblioteca de partidas no IndexedDB: tela "Minhas partidas" para continuar, rever e apagar.
     - [x] 19b2. O personagem clicado vai junto para "Contra o computador", e um .sgf continua com dois jogadores ou contra o computador.
   - [x] 19c. Quem está ganhando: na revisão, uma barra ao lado do tabuleiro, como a do xadrez, com a chance de vitória estimada pelo motor.
-- [ ] 20. Fechamento da versão 2 e commit final: README da versão 2 com prints novos (inclusive o da dica, que está antigo) e documentos sem citar o que foi descartado.
-  - Pronto quando: o README mostra o jogo como ele está, com prints novos em 375 e 1280 px; `/security-review` sem nada grave; commit final na `versao-2`. Juntar na `main` e publicar, só quando o usuário pedir. · Teto: 2 tentativas · Tamanho P / M · Testador: não. · Prova visual: não (só os prints do README).
+- [x] 20. Fechamento da versão 2: README com 11 prints novos, documentos sem citar como futuro o que foi descartado e testes limpos. Juntar na `main` e publicar, só quando o usuário pedir.
 
 ## Regras do Go
 

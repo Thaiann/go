@@ -17,13 +17,6 @@ let falhou = 0;
 async function teste(nome, funcao) {
     console.info("[teste] " + nome);
     const item = document.createElement("li");
-    // Segura o relógio virtual do Chrome sem janela (veja testes-etapa-19b1.js).
-    let rodando = true;
-    const segurarRelogio = (async () => {
-        while (rodando) {
-            await (await fetch(import.meta.url, { cache: "no-store" })).text();
-        }
-    })();
     try {
         await funcao();
         item.className = "passou";
@@ -33,9 +26,6 @@ async function teste(nome, funcao) {
         item.className = "falhou";
         item.textContent = "FALHOU - [testador 19b2] " + nome + ": " + (erro instanceof Error ? erro.message : String(erro));
         falhou++;
-    } finally {
-        rodando = false;
-        await segurarRelogio;
     }
     document.getElementById("lista")?.appendChild(item);
 }
@@ -52,8 +42,8 @@ function igual(obtido, esperado, descricao) {
 }
 
 /**
- * Espera pela rede, e não por setTimeout: no Chrome sem janela o relógio
- * da página corre mais que os Workers.
+ * Espera a condição valer. Cada volta pede um arquivo ao servidor, o que dá
+ * tempo aos Workers e ao banco; depois de 3.000 voltas, desiste.
  * @param {() => boolean} condicao
  * @param {string} oQue
  */

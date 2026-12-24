@@ -20,15 +20,6 @@ let falhou = 0;
 async function teste(nome, funcao) {
     console.info("[teste] " + nome);
     const item = document.createElement("li");
-    // No Chrome sem janela, o relógio da página para enquanto há um pedido de
-    // rede, mas não enquanto o IndexedDB responde: sem isto, o tempo dela
-    // (rodar-testes.ps1) acabaria no meio do teste.
-    let rodando = true;
-    const segurarRelogio = (async () => {
-        while (rodando) {
-            await Promise.all(Array.from({ length: 12 }, async () => (await fetch(import.meta.url, { cache: "no-store" })).text()));
-        }
-    })();
     try {
         await funcao();
         item.className = "passou";
@@ -38,9 +29,6 @@ async function teste(nome, funcao) {
         item.className = "falhou";
         item.textContent = "FALHOU - [testador 19b1] " + nome + ": " + (erro instanceof Error ? erro.message : String(erro));
         falhou++;
-    } finally {
-        rodando = false;
-        await segurarRelogio;
     }
     document.getElementById("lista")?.appendChild(item);
 }
@@ -57,8 +45,8 @@ function igual(obtido, esperado, descricao) {
 }
 
 /**
- * Espera pela rede, e não por setTimeout: no Chrome sem janela o relógio
- * da página corre mais que os Workers.
+ * Espera a condição valer. Cada volta pede um arquivo ao servidor, o que dá
+ * tempo aos Workers e ao banco; depois de 3.000 voltas, desiste.
  * @param {() => boolean} condicao
  * @param {string} oQue
  */
@@ -320,7 +308,7 @@ await testeLimpo("P2 duas abas: um lance na aba atrasada não apaga a partida qu
             desistirNaTela(abaA);
             const terminada = `${ANA_X_BIA} | Preto venceu: Branco desistiu`;
             igual((await abaA.lista()).join(";"), terminada, "terminou na aba A");
-            // O relógio da página de teste pode estar parado: a aba B joga depois.
+            // A aba B joga bem depois da aba A (relógio adiantado em 1 minuto).
             const depois = Date.now() + 60000;
             janelaDe(abaB).Date.now = () => depois;
             abaB.jogarEm(3, 3);

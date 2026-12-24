@@ -2263,11 +2263,11 @@ function partidaSorteada(qual, tamanho, sortear) {
 
 /**
  * Partidas por segundo de um dos dois, com um número fixo de partidas, e
- * não "até passar N ms": no Chrome sem janela do rodar-testes.ps1 o relógio
- * da página pode parar, e o laço por tempo nunca terminaria.
+ * não "até passar N ms": a quantidade de trabalho é a mesma em toda máquina,
+ * e o laço sempre termina.
  * @param {"motor" | "regras"} qual
  * @param {number} partidas
- * @returns {number | null} null = relógio parado, sem medida.
+ * @returns {number | null} null = rápido demais para o relógio medir.
  */
 function partidasPorSegundo(qual, partidas) {
     const sortear = sorteador(17);

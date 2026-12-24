@@ -12,12 +12,14 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 |---|---|
 | ![Tela inicial com o Mestre dando as boas-vindas e os tamanhos de tabuleiro](imagens/inicio.png) | ![Partida 9x9 com os personagens dos dois jogadores ao lado do tabuleiro](imagens/partida.png) |
 | **Tela inicial:** o Mestre dá as boas-vindas e o jogador escolhe o tabuleiro. | **Partida:** os personagens dos jogadores reagem às jogadas. |
-| ![O Mestre mostra a dica no tabuleiro: a região e o ponto para tirar um grupo do atari](imagens/dica.png) | ![Revisão de lances com o comentário do Mestre sobre uma captura](imagens/revisao.png) |
-| **Dica:** primeiro onde olhar, depois o ponto, sempre com o porquê. | **Revisão:** lance por lance, com comentários do Mestre. |
+| ![Partida 13x13 contra o computador no nível 3, na vez da jogadora](imagens/computador.png) | ![Tela Minhas partidas, com duas partidas em andamento e uma terminada](imagens/biblioteca.png) |
+| **Contra o computador:** cinco níveis, nos três tamanhos de tabuleiro. | **Minhas partidas:** continuar, rever ou apagar as partidas guardadas. |
+| ![O Mestre mostra a dica no tabuleiro: a pedra em atari contornada e o ponto que a salva](imagens/dica.png) | ![Revisão de lances com a barra de quem está ganhando ao lado do tabuleiro e o comentário do Mestre sobre uma captura](imagens/revisao.png) |
+| **Dica:** primeiro as pedras em questão, depois o ponto, sempre com o porquê. | **Revisão:** lance por lance, com a barra de quem está ganhando e os comentários do Mestre. |
 | ![Lição 2, Capturar: o Mestre explica e o exercício pede para capturar a pedra branca](imagens/licao.png) | ![Página de regras com diagramas das liberdades e o Mestre explicando](imagens/regras.png) |
 | **Lições:** 6 lições com exercícios conferidos pelas regras. | **Regras:** tudo explicado com diagramas. |
 
-<p align="center"><img src="imagens/celular.png" alt="Partida no celular: personagens lado a lado, tabuleiro na largura da tela e botões embaixo" width="300"><br><b>No celular</b></p>
+<p align="center"><img src="imagens/celular.png" alt="Partida no celular: personagens lado a lado, tabuleiro na largura da tela e botões embaixo" width="300"> <img src="imagens/celular-revisao.png" alt="Revisão no celular: barra de quem está ganhando ao lado do tabuleiro e a chance escrita embaixo dos botões" width="300"><br><b>No celular:</b> a partida e a revisão</p>
 
 ## Funcionalidades
 
@@ -38,9 +40,9 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - **Revisão de lances** com comentários do Mestre (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), que dá para ligar e desligar; as pedras de que ele fala ficam contornadas no tabuleiro. Dá para continuar jogando de qualquer ponto.
 - **Variações na revisão:** ao abrir um .sgf com variações, dá para trocar entre os caminhos (A, B, C...) e ler os comentários do arquivo. O jogo avisa se o arquivo repete uma posição (superko). De qualquer lance, dá para continuar jogando, com dois jogadores ou contra o computador.
 - **Quem está ganhando:** na revisão, uma barra ao lado do tabuleiro, como a do xadrez, mostra a chance de vitória no lance, estimada pelo motor do jogo em Web Workers, sem travar a tela.
-- **Página de regras** com 19 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
+- **Página de regras** com 16 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
 - O Mestre é chinês e solta de vez em quando uma palavra em mandarim, sempre com a tradução logo depois ("Xiǎoxīn, cuidado!").
-- O Mestre só afirma o que as regras provam: não há IA de rede neural, e nada de palpites.
+- O Mestre só afirma o que as regras provam. O que é estimativa (a barra e as pedras mortas sugeridas) vem do motor do jogo, sem rede neural, e a barra avisa que pode errar.
 
 **Visual e som, tudo gerado por código** (sem nenhuma imagem nem arquivo de áudio)
 - Pixel art estilo 8/16 bits: tabuleiro de madeira, pedras com brilho, botões que afundam ao clicar.
@@ -52,7 +54,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 **No dia a dia**
 - A partida é salva sozinha no navegador e pode ser continuada depois, também contra o computador (com o mesmo nível e a mesma cor).
 - **Minhas partidas:** as partidas entre duas pessoas e contra o computador ficam guardadas no navegador (IndexedDB), com data, jogadores e resultado. Dá para continuar as que estão em andamento, rever as terminadas e apagar as que não quiser mais.
-- Exportar e abrir partidas em .sgf, o formato padrão dos programas de Go.
+- Exportar e abrir partidas em .sgf, o formato padrão dos programas de Go (no computador).
 - No celular e no tablet, o tabuleiro ocupa a largura da tela. Quando as casas ficam pequenas para o dedo, o primeiro toque mostra a pedra e o segundo confirma a jogada.
 
 ## Como rodar
@@ -70,12 +72,12 @@ Os 404 testes automáticos ficam em `testes.html` (a versão publicada tem os de
 
 O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude-code), o assistente de programação da Anthropic, como exercício para aprender a criar um projeto do zero com ele. Eu descrevia cada etapa, o Claude Code escrevia o código e os testes, e eu testava no navegador antes de seguir para a próxima.
 
-- **Uma etapa por vez:** o jogo cresceu em cerca de 20 etapas, do tabuleiro vazio às regras completas, e depois visual, sons, o Mestre, as lições, os personagens e o celular. Cada etapa terminava com os testes verdes, um commit em português e a minha aprovação.
+- **Uma etapa por vez:** a versão 1 foi do tabuleiro vazio às regras completas, e depois visual, sons, o Mestre, as lições, os personagens e o celular. A versão 2 trouxe os módulos ES, o motor rápido, o adversário computador, as variações na revisão, a biblioteca de partidas e a barra de quem está ganhando. Cada etapa terminava com os testes verdes, um commit em português e a minha aprovação.
 - **Regras no `CLAUDE.md`:** o arquivo [`CLAUDE.md`](CLAUDE.md) é um índice curto com as regras que valem sempre e aponta para os arquivos por assunto em [`docs/`](docs/) (plano, regras de código, textos do Mestre, automações), que o Claude Code lê quando a tarefa toca o assunto. Juntos eles guardam o plano e as regras de trabalho: só HTML, CSS e JavaScript puro, sem frameworks e sem build; lógica das regras separada do desenho na tela; toda regra nova com teste; comentários em português; e o jeito de falar do Mestre.
 - **Lógica testada, tela separada:** as regras do Go (`js/regras.js`), a análise da dica (`js/analise.js`), as lições (`js/tutorial.js`) e até partes do fundo, da música e dos personagens são funções puras com testes. O que desenha na tela fica em outros arquivos.
 - **Arte e som em código:** sprites em grades de letras, pinturas em canvas e sons montados com a Web Audio API, sem nenhum arquivo de imagem ou áudio.
 - **Automações do Claude Code:** a pasta [`.claude/`](.claude) tem dois subagentes revisores: um para os textos e o jeito de falar do Mestre, outro para a lógica das regras. Um script de [`ferramentas/`](ferramentas) troca a versão dos arquivos a cada etapa, para o navegador não usar o cache antigo. Os testes no Chrome headless antes de cada resposta terminar e o ritual de fim de etapa (`/fechar-etapa`, com os passos do Go em [`docs/fechar-etapa.md`](docs/fechar-etapa.md)) vêm da configuração global do Claude Code, que acha os scripts de `ferramentas/` por convenção.
-- **Conferido no navegador:** o Claude Code abria o jogo num navegador embutido para conferir cada tela, inclusive no tamanho de celular. Os prints deste README foram tirados por ele com o Chrome sem janela (headless).
+- **Conferido no navegador:** o Claude Code abria o jogo num navegador embutido para conferir cada tela, inclusive no tamanho de celular. Os prints deste README foram tirados por ele, clicando no jogo de verdade num Chrome sem janela (headless), em 1280 e 375 px de largura.
 
 ## Estrutura
 
@@ -89,7 +91,8 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/tela.js` | Desenho do tabuleiro e cliques |
 | `js/analise.js`, `js/dica.js` | Dica e comentários do Mestre |
 | `js/licoes.js`, `js/tutorial.js`, `js/telalicoes.js` | Lições (dados, lógica e tela) |
-| `js/mestre.js`, `js/personagens.js`, `js/jogadores.js` | Mestre e personagens |
+| `js/mestre.js`, `js/boasvindas.js`, `js/personagens.js`, `js/jogadores.js` | Mestre, boas-vindas e personagens |
+| `js/pixelart.js`, `js/diagramas.js` | Desenho em pixel art e os diagramas das regras |
 | `js/fundo.js`, `js/musica.js`, `js/sons.js`, `js/abertura.js` | Paisagem, música, efeitos sonoros e abertura |
 | `js/motor.js`, `js/busca.js`, `js/heuristicas.js`, `js/mortas.js`, `js/niveis.js` | O motor e a busca do computador |
 | `js/adversario.js`, `js/trabalhador.js`, `js/computador.js` | Web Workers e a vez do computador na partida |

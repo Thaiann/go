@@ -422,9 +422,8 @@ teste("Busca: notas de partida (captura sobe, auto-atari desce)", () => {
 
 if (PESADO) {
     // Medida: playouts por segundo com as heurísticas, no 9x9 e no 19x19.
-    // Número fixo de playouts, e não "até passar 1 segundo": no Chrome sem
-    // janela do rodar-testes.ps1 (--virtual-time-budget) o relógio da
-    // página pode parar, e o laço por tempo nunca terminaria (etapa 18a).
+    // Número fixo de playouts, e não "até passar 1 segundo": a quantidade de
+    // trabalho é a mesma em toda máquina, e o laço sempre termina.
     const medir = (/** @type {number} */ tamanho, /** @type {number} */ quantos) => {
         const motor = new Motor(tamanho);
         const sortear = criarSorteio(3);

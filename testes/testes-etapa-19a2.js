@@ -46,8 +46,8 @@ function igual(obtido, esperado, descricao) {
 }
 
 /**
- * Espera pela rede, e não por setTimeout: no Chrome sem janela o relógio
- * da página corre mais que os Workers.
+ * Espera a condição valer. Cada volta pede um arquivo ao servidor, o que dá
+ * tempo aos Workers e ao banco; depois de 3.000 voltas, desiste.
  * @param {() => boolean} condicao
  * @param {string} oQue
  */

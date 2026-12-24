@@ -1588,8 +1588,9 @@ button,
 }
 
 /* Só no computador: some no celular (tela de toque sem mouse, pequena
-   em pé ou deitada). Hoje: os botões de arquivo .sgf (revisar um
-   arquivo e exportar); no celular fica só a revisão da partida atual. */
+   em pé ou deitada). Hoje: a instrução de teclado da revisão e os
+   botões de arquivo .sgf (revisar um arquivo e exportar); no celular
+   fica só a revisão da partida atual. */
 @media (hover: none) and (pointer: coarse) and (max-width: 560px),
        (hover: none) and (pointer: coarse) and (max-height: 560px) {
     .soNoComputador {

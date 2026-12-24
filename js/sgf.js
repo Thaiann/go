@@ -443,7 +443,7 @@ function conferirNo(posicao, noSgf) {
     // Pedras colocadas antes da partida (handicap ou posição montada)
     // não existem neste jogo: em vez de abrir errado, recusa.
     if (AB || AW || AE) {
-        throw new ErroDeSgf("Este arquivo começa com pedras já colocadas no tabuleiro (handicap ou posição montada), e este jogo ainda não tem essa opção.");
+        throw new ErroDeSgf("Este arquivo começa com pedras já colocadas no tabuleiro (handicap ou posição montada), e este jogo não tem essa opção.");
     }
     if (noSgf.quebrado) {
         throw new ErroDeSgf("Arquivo com formato inválido.");
