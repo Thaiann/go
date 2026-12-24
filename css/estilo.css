@@ -231,12 +231,22 @@ button:focus-visible,
     margin: 2px 0 8px 0;
 }
 
+/* O tabuleiro e, na revisão, a barra de quem está ganhando à esquerda. A
+   largura é a do conteúdo: js/tela.js mede quanto a barra ocupa. */
+#quadroTabuleiro {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    width: max-content;
+    margin: 0 auto;
+}
+
 /* O tamanho do tabuleiro na tela é calculado em js/tela.js
    (ajustarTamanho). "pixelated" mantém os pixels nítidos se o
    navegador precisar ampliar o desenho. */
 #tabuleiro {
     display: block;
-    margin: 0 auto;
+    flex: none;
     cursor: pointer;
     image-rendering: pixelated;
 }
@@ -553,13 +563,139 @@ button:focus-visible,
     scrollbar-color: var(--madeira-clara) transparent;
 }
 
+/* Quem está ganhando: o botão e duas linhas de texto. As alturas são
+   fixas, para o tabuleiro não mudar de tamanho a cada lance. */
+#botaoChance {
+    margin: 6px 5px;
+}
+
+#textosChance {
+    box-sizing: border-box;
+    width: min(640px, 100%);
+    margin: 6px auto;
+    padding: 4px 10px;
+    background: rgba(18, 26, 38, 0.9);
+}
+
+#textoChance,
+#estadoChance {
+    margin: 2px 0;
+    min-height: 1.1em;
+    line-height: 1.1;
+}
+
+#estadoChance {
+    font-size: 18px;
+    color: var(--sombra-branca);
+}
+
+/* A barra ao lado do tabuleiro, da altura dele (o quadro é flex). O fundo
+   é a parte do Branco; a do Preto desce de cima, até --chance-preto. */
+#barraChance {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 34px;
+    overflow: hidden;
+    border: 3px solid var(--contorno);
+    background: var(--pedra-branca);
+    font-size: 18px;
+    line-height: 1;
+}
+
+#barraChance::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: var(--chance-preto, 50%);
+    background: var(--pedra-preta);
+    transition: height 0.3s;
+}
+
+/* A marca do meio: partida igual */
+#barraChance::after {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 1px) 0 auto 0;
+    height: 2px;
+    background: var(--madeira);
+}
+
+#barraChance span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    text-shadow: none;
+}
+
+#numeroPreto {
+    top: 4px;
+    color: var(--texto);
+}
+
+#numeroBranco {
+    bottom: 4px;
+    color: var(--contorno);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #barraChance::before {
+        transition: none;
+    }
+}
+
+/* Janela estreita: barra fina, sem o número (o texto embaixo já diz) */
+@media (max-width: 560px) {
+    #quadroTabuleiro {
+        gap: 4px;
+    }
+
+    #barraChance {
+        width: 16px;
+        border-width: 2px;
+    }
+
+    #barraChance span {
+        display: none;
+    }
+}
+
 /* Janela mais larga que alta: as variações e o comentário vão para a
    direita do tabuleiro (onde ficam os personagens na partida), para ele
    não encolher. Numa janela alta, sobra espaço embaixo e falta ao lado. */
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
-    #painelVariacoes {
+    /* O botão e os textos em cima, e as variações embaixo dele (--altura-chance vem
+       de js/barrachance.js) */
+    #painelChance {
         position: absolute;
         top: calc(var(--topo-tabuleiro, 160px) + 4px);
+        left: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px);
+        right: 12px;
+        z-index: 4;
+        max-width: 360px;
+        text-align: left;
+    }
+
+    #textosChance {
+        width: auto;
+        margin: 6px 5px;
+    }
+
+    /* O mesmo espaço da barra do outro lado: o tabuleiro fica no centro,
+       e o que se posiciona ao lado dele não muda de lugar */
+    #barraChance:not([hidden]) ~ #tabuleiro {
+        margin-right: 42px;
+    }
+
+    /* O Mestre do canto dá lugar à barra */
+    :root:has(#barraChance:not([hidden])) {
+        --espaco-barra: 42px;
+    }
+
+    #painelVariacoes {
+        position: absolute;
+        top: calc(var(--topo-tabuleiro, 160px) + 4px + var(--altura-chance, 58px));
         left: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px);
         right: 12px;
         z-index: 4;
@@ -567,12 +703,12 @@ button:focus-visible,
         flex-direction: column;
         max-width: 360px;
         /* Da altura do tabuleiro: não cobre o texto embaixo dele */
-        max-height: calc(var(--lado-tabuleiro, 420px) - 8px);
+        max-height: calc(var(--lado-tabuleiro, 420px) - 8px - var(--altura-chance, 58px));
     }
 
     #escolhaVariacao {
         flex: none;
-        max-height: calc(var(--lado-tabuleiro, 420px) / 2);
+        max-height: calc((var(--lado-tabuleiro, 420px) - var(--altura-chance, 58px)) / 2);
         text-align: left;
     }
 
@@ -788,7 +924,7 @@ canvas.mestre {
     position: fixed;
     top: 40vh;
     left: 8px;
-    right: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px);
+    right: calc(50% + var(--lado-tabuleiro, 420px) / 2 + 24px + var(--espaco-barra, 0px));
     container-type: inline-size;
     z-index: 5;
     margin: 0;

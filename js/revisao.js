@@ -9,6 +9,7 @@
 import { app } from "./app.js";
 import { biblioteca, partidaTerminada } from "./biblioteca.js";
 import { caminhoAte, caminhoPor, continuacaoDe, criarArvore, lancesDe, linhaDe, proximosDe, todosOsNos } from "./arvore.js";
+import { iniciarBarraChance, mostrarBarraChance, pararBarraChance } from "./barrachance.js";
 import { esquecerDiscordancia } from "./contagem.js";
 import { comentarNaRevisao, esconderMestreDoCanto } from "./dica.js";
 import { elemento } from "./dom.js";
@@ -312,6 +313,8 @@ export function mostrarBarraRevisao() {
     elemento("botaoRevisaoAvancar", HTMLButtonElement).disabled = noFim;
     elemento("botaoRevisaoFim", HTMLButtonElement).disabled = noFim;
 
+    mostrarBarraChance(); // quem está ganhando, se ligada (js/barrachance.js)
+
     if (focoNasVariacoes) {
         const escolhida = elemento("opcoesVariacao").querySelector("button[aria-pressed=true]");
         const destino = escolhida instanceof HTMLElement ? escolhida : elemento(noFim ? "botaoRevisaoVoltar" : "botaoRevisaoAvancar");
@@ -322,6 +325,7 @@ export function mostrarBarraRevisao() {
 // Sai do modo revisão e volta os botões normais da partida.
 export function fecharRevisao() {
     app.revisao = null;
+    pararBarraChance();
     // O comentário do Mestre era sobre um lance da revisão: some junto.
     app.comentario = null;
     esconderMestreDoCanto();
@@ -517,6 +521,7 @@ export function iniciarRevisao() {
     elemento("botaoVoltarAPartida").addEventListener("click", aoVoltarAPartida);
     elemento("botaoJogarDaqui").addEventListener("click", aoJogarDaqui);
     elemento("botaoSairRevisao").addEventListener("click", aoSairRevisao);
+    iniciarBarraChance();
 
     elemento("botaoConfirmarSim").addEventListener("click", () => {
         const acao = acaoAoConfirmar;

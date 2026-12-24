@@ -1129,7 +1129,10 @@ export function comecarPartida(tamanho, computador = null) {
 // celular, innerWidth cresce junto com o que passa da tela, e o tabuleiro
 // grande demais (ao girar o aparelho, por exemplo) nunca encolheria.
 export function ladoDisponivel() {
-    const largura = document.documentElement.clientWidth;
+    // A barra de quem está ganhando (js/barrachance.js) divide a largura com ele.
+    const quadro = canvas.closest("#quadroTabuleiro");
+    const aoLado = quadro === null ? 0 : quadro.getBoundingClientRect().width - canvas.getBoundingClientRect().width;
+    const largura = document.documentElement.clientWidth - aoLado;
     const alturaPagina = document.body.getBoundingClientRect().height;
     const alturaTabuleiro = canvas.getBoundingClientRect().height;
     const resto = alturaPagina - alturaTabuleiro;

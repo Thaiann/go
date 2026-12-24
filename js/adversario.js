@@ -41,6 +41,12 @@ const FOLGA = 8000;
 /** Teto do cálculo das pedras mortas, sem a folga (no 19x19 ele leva menos de 1 s). */
 const TETO_DAS_MORTAS = 2000;
 
+/** Semente das buscas que avaliam uma posição para a barra de quem está ganhando. */
+const SEMENTE_DA_AVALIACAO = 20261223;
+
+/** Nós da árvore dessas buscas, que são curtas. */
+const MAX_NOS_DA_AVALIACAO = 300_000;
+
 /** Espera máxima pela conferência dos arquivos (ms). */
 const ESPERA_DOS_ARQUIVOS = 3000;
 
@@ -136,6 +142,22 @@ export class Adversario {
             mensagem: id => ({ tipo: "pensar", id, partida, parte: tudoVivo ? { ...parte, tudoVivo } : parte }),
         })));
         return respostas && juntarResultados(/** @type {ResultadoDaBusca[]} */ (respostas));
+    }
+
+    /**
+     * Avalia uma posição com uma busca de um Worker só, para a barra da
+     * revisão (js/chances.js). A semente é fixa: a mesma posição dá sempre a
+     * mesma conta. Também cancela o pedido anterior.
+     * @param {PartidaParaOMotor} jogo Copiado na hora.
+     * @param {{ playouts: number, milissegundos: number }} limites
+     * @returns {Promise<ResultadoDaBusca | null>} null se o pedido foi cancelado.
+     * @throws {Error} Se o Worker não conseguiu responder.
+     */
+    async avaliar(jogo, { playouts, milissegundos }) {
+        const partida = resumirPartida(jogo);
+        const parte = { playouts, milissegundos, semente: SEMENTE_DA_AVALIACAO, maxNos: MAX_NOS_DA_AVALIACAO };
+        const respostas = await this.#fazerPedido([{ teto: milissegundos, mensagem: id => ({ tipo: "pensar", id, partida, parte }) }]);
+        return respostas && /** @type {ResultadoDaBusca} */ (respostas[0]);
     }
 
     /**

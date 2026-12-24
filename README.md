@@ -37,6 +37,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - **Dica:** o Mestre destaca as pedras em questão e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio).
 - **Revisão de lances** com comentários do Mestre (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), que dá para ligar e desligar; as pedras de que ele fala ficam contornadas no tabuleiro. Dá para continuar jogando de qualquer ponto.
 - **Variações na revisão:** ao abrir um .sgf com variações, dá para trocar entre os caminhos (A, B, C...) e ler os comentários do arquivo. O jogo avisa se o arquivo repete uma posição (superko). De qualquer lance, dá para continuar jogando, com dois jogadores ou contra o computador.
+- **Quem está ganhando:** na revisão, uma barra ao lado do tabuleiro, como a do xadrez, mostra a chance de vitória no lance, estimada pelo motor do jogo em Web Workers, sem travar a tela.
 - **Página de regras** com 19 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
 - O Mestre é chinês e solta de vez em quando uma palavra em mandarim, sempre com a tradução logo depois ("Xiǎoxīn, cuidado!").
 - O Mestre só afirma o que as regras provam: não há IA de rede neural, e nada de palpites.
@@ -63,7 +64,7 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 
 Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 389 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
+Os 404 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 
@@ -94,6 +95,7 @@ O projeto inteiro foi desenvolvido com o [Claude Code](https://claude.com/claude
 | `js/adversario.js`, `js/trabalhador.js`, `js/computador.js` | Web Workers e a vez do computador na partida |
 | `js/contagem.js`, `js/escolha.js` | Pedras mortas na contagem e a escolha de quem joga |
 | `js/arvore.js`, `js/sgf.js`, `js/salvar.js`, `js/revisao.js` | Árvore de variações, arquivos .sgf, salvamento e revisão de lances |
+| `js/chances.js`, `js/barrachance.js` | A barra de quem está ganhando: o cálculo e a tela |
 | `js/biblioteca.js`, `js/telabiblioteca.js` | As partidas guardadas no IndexedDB e a tela "Minhas partidas" |
 | `js/principal.js`, `js/paginaregras.js`, `js/paginamestre.js` | Entrada de cada página (módulos ES com import map) |
 | `js/app.js`, `js/dom.js`, `js/relogio.js` | Estado compartilhado, busca de elementos com tipo e um relógio único de animação |

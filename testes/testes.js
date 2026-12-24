@@ -2474,7 +2474,8 @@ const ARQUIVOS = [
     "testes-etapa-19b1", // biblioteca de partidas
     "testador-19b1",
     "testes-etapa-19b2", // personagem ao trocar de modo e .sgf contra o computador
-    "testador-19b2"
+    "testador-19b2",
+    "testes-etapa-19c" // barra de quem está ganhando
 ];
 for (const arquivo of ARQUIVOS) {
     if (SO === null || SO === arquivo) {
