@@ -17,10 +17,9 @@ Em toda etapa: **Teto** = no máximo 3 tentativas para o mesmo erro; depois, par
 - [x] 18. Adversário computador (18a a 18d): busca, 5 níveis em Workers, tela, partida salva e pedras mortas.
 - [ ] 19. Revisão e biblioteca, em três partes:
   - [x] 19a. Variações e SGF completo (19a1 a 19a3): árvore, variações e comentários na revisão, contorno e aviso de posição repetida.
-  - [ ] 19b. Biblioteca de partidas e continuar um .sgf (dividida em partes em 2026-12-23, com o ok do usuário):
+  - [x] 19b. Biblioteca de partidas e continuar um .sgf (dividida em partes em 2026-12-23, com o ok do usuário):
     - [x] 19b1. Biblioteca de partidas no IndexedDB: tela "Minhas partidas" para continuar, rever e apagar.
-    - [ ] 19b2. Personagem e .sgf contra o computador. Em "Quem vai jogar?", ao trocar para "Contra o computador", levar também o personagem escolhido (hoje só vai o nome, e só se não houver outro guardado), com teste. E "Jogar a partir daqui" num arquivo .sgf abre a "Quem vai jogar?", com dois jogadores ou o computador (cor e nível), e a partida começa daquela posição; "Voltar" retorna à revisão, no mesmo lance (ok do usuário em 2026-12-22; hoje vira sempre partida entre dois jogadores).
-      - Pronto quando: o personagem vai junto ao trocar de modo (testado); de um .sgf, dá para continuar com dois jogadores ou contra o computador nas duas cores, ele joga se for a vez dele, e desfazer e recarregar funcionam (testado). · Tamanho P / M · Testador: entra (só no .sgf contra o computador). · Prova visual: sim.
+    - [x] 19b2. O personagem clicado vai junto para "Contra o computador", e um .sgf continua com dois jogadores ou contra o computador.
   - [ ] 19c. Gráfico de quem está ganhando, pela avaliação do motor (ok: layout e gráfico).
     - Pronto quando: ok do layout; o gráfico se calcula sem travar a tela (Worker). · Tamanho M / M · Testador: não.
 - [ ] 20. Fechamento da versão 2 e commit final: README da versão 2 com prints novos (inclusive o da dica, que está antigo) e documentos sem citar o que foi descartado.

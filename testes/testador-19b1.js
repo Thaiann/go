@@ -465,7 +465,7 @@ await testeLimpo("P3 resumo com data impossível não derruba a lista inteira", 
         await porEstragada(pagina, resumo => { resumo.mudada = 1e300; });
         pagina.modulos.tela.mostrarTelaNovoJogo();
         pagina.clicar("botaoMinhasPartidas");
-        await respirar();
+        await esperarAte(() => pagina.pegar("listaPartidas").children.length > 0 || pagina.pegar("mensagemBiblioteca").textContent !== "", "a lista");
         igual([...pagina.pegar("listaPartidas").children].some(item => item.textContent.includes("Ana")), true, "a partida boa aparece");
     });
 });
@@ -475,7 +475,7 @@ await testeLimpo("P3 partida com lance estragado: Rever avisa em vez de deixar a
         await porEstragada(pagina, (_, partida) => { partida.jogo.lances = [null]; });
         igual((await pagina.lista()).length, 1, "na lista");
         pagina.botaoDaLista(0, 0);
-        await respirar();
+        await esperarAte(() => pagina.pegar("mensagemBiblioteca").textContent !== "", "o aviso");
         const telas = ["telaBiblioteca", "areaJogo", "telaNovoJogo"].filter(id => !pagina.pegar(id).hidden).join();
         igual(telas + "/" + pagina.pegar("mensagemBiblioteca").textContent, "telaBiblioteca/Não deu para abrir esta partida. Recarregue a página e tente de novo.", "tela à vista e aviso");
     });

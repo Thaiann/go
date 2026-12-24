@@ -12,6 +12,7 @@ import { caminhoAte, caminhoPor, continuacaoDe, criarArvore, lancesDe, linhaDe, 
 import { esquecerDiscordancia } from "./contagem.js";
 import { comentarNaRevisao, esconderMestreDoCanto } from "./dica.js";
 import { elemento } from "./dom.js";
+import { escolherJogadores } from "./jogadores.js";
 import { nomeDaCor, refazerLances } from "./regras.js";
 import { lerPartidaSalva } from "./salvar.js";
 import { importarSgf } from "./sgf.js";
@@ -21,6 +22,7 @@ import { ajustarTamanho, areaJogo, atualizarTudo, desenhar, mostrarMensagem, mos
 
 /** @typedef {import("./arvore.js").Arvore} Arvore */
 /** @typedef {import("./arvore.js").No} No */
+/** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
 /** @typedef {import("./regras.js").Jogo} Jogo */
 /** @typedef {import("./salvar.js").PartidaGuardada} PartidaGuardada */
 
@@ -352,7 +354,8 @@ export function aoSairRevisao() {
 // Botão "Jogar a partir daqui": a posição revisada vira a partida e o
 // jogo continua dali. Pede confirmação quando algo vai ser perdido: com
 // a biblioteca, só os lances da partida em andamento e a partida contra o
-// Mestre, que não fica guardada.
+// Mestre, que não fica guardada. De um arquivo, os jogadores escolhem antes
+// quem vai jogar, e a pergunta vem ao começar a partida.
 export function aoJogarDaqui() {
     const { revisao } = app;
     if (revisao === null) {
@@ -385,11 +388,26 @@ export function aoJogarDaqui() {
         aviso = `Continuar jogando a partir do lance ${n} deste arquivo? A partida que estava em andamento (ou salva) será substituída.`;
     }
 
-    if (aviso === "") {
+    if (revisao.origem === "arquivo") {
+        escolherJogadores(revisao.arvore.tamanho, { lance: n, aviso, aoComecar: jogarDaPosicaoRevisada, aoVoltar: voltarARevisao });
+    } else if (aviso === "") {
         jogarDaPosicaoRevisada();
     } else {
         pedirConfirmacao(aviso, jogarDaPosicaoRevisada);
     }
+}
+
+// "Voltar" da tela "Quem vai jogar?": a revisão do arquivo reaparece no
+// mesmo lance e no mesmo caminho.
+function voltarARevisao() {
+    const { revisao } = app;
+    if (revisao === null) {
+        return;
+    }
+    areaJogo.hidden = false;
+    mostrarPosicao(revisao, revisao.posicao, false);
+    reencaixarTabuleiro();
+    elemento("botaoJogarDaqui").focus();
 }
 
 /**
@@ -401,13 +419,14 @@ const continuaEmOutra = () => biblioteca.disponivel && app.partidaDoMestre === n
 
 // Transforma a posição revisada na partida atual (com o histórico para
 // o "Desfazer") e volta ao modo de jogo.
-export function jogarDaPosicaoRevisada() {
+/** @param {PartidaDoComputador | null} [computador] Contra quem, de um arquivo (null = dois jogadores, os de app.jogadores). */
+export function jogarDaPosicaoRevisada(computador = null) {
     if (app.revisao === null) {
         return;
     }
     const lances = lancesAteAqui(app.revisao);
     const novo = refazerLances(app.revisao.arvore.tamanho, lances, Infinity).jogo;
-    // Um arquivo vira partida entre dois jogadores; a partida contra o
+    // De um arquivo, vale o que foi escolhido na tela; a partida contra o
     // Mestre ou o computador continua contra ele, e a da biblioteca, com os
     // jogadores dela.
     const { origem, guardada } = app.revisao;
@@ -416,7 +435,7 @@ export function jogarDaPosicaoRevisada() {
     }
     if (origem !== "partida") {
         app.partidaDoMestre = null;
-        app.computador = guardada?.computador ?? null;
+        app.computador = guardada === null ? computador : guardada.computador;
         app.jogadores = guardada?.jogadores ?? app.jogadores;
     }
     fecharRevisao();
@@ -522,7 +541,8 @@ export function iniciarRevisao() {
         if (painelConfirmar().open) {
             return;
         }
-        if (app.revisao === null) {
+        // Fora da revisão, ou escolhendo quem vai jogar a partir dela, também não.
+        if (app.revisao === null || areaJogo.hidden) {
             return;
         }
         // Com um caminho só, ou lendo o comentário do arquivo, as setas para

@@ -2472,7 +2472,9 @@ const ARQUIVOS = [
     "testador-19a1",
     "testes-etapa-19a2", // variações na revisão, contorno e aviso de posição repetida (19a3)
     "testes-etapa-19b1", // biblioteca de partidas
-    "testador-19b1"
+    "testador-19b1",
+    "testes-etapa-19b2", // personagem ao trocar de modo e .sgf contra o computador
+    "testador-19b2"
 ];
 for (const arquivo of ARQUIVOS) {
     if (SO === null || SO === arquivo) {
@@ -2499,3 +2501,10 @@ if (totalFalhou === 0) {
 } else {
     resumo.className = "falhou";
 }
+
+// O mesmo no console, para o rodar-testes.ps1. O resumo vai por último: é
+// ele que diz que a página terminou.
+for (const marca of ["falhou", "medida"]) {
+    document.querySelectorAll("#lista li." + marca).forEach(item => console.info(`[${marca}] ${item.textContent}`));
+}
+console.info("[resumo] " + resumo.textContent);

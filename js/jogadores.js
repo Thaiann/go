@@ -16,16 +16,28 @@
 import { app } from "./app.js";
 import { DESCRICAO_DO_NIVEL, NOME_DO_COMPUTADOR, comOComputador } from "./computador.js";
 import { dentroDe, elemento } from "./dom.js";
-import { escolhaEmTexto, lerEscolha, rascunhoAtual, trocarModo, trocarSuaCor } from "./escolha.js";
+import { escolhaEmTexto, escolherPersonagem, lerEscolha, rascunhoAtual, trocarModo, trocarSuaCor } from "./escolha.js";
 import { IDS_DOS_PERSONAGENS, PERSONAGENS, Personagem, expressaoDoJogador, lerJogadores, limparNome, reacoesDoLance, resumoParaPersonagens } from "./personagens.js";
 import { NIVEIS } from "./niveis.js";
 import { BRANCO, PRETO, nomeDaCor, outraCor } from "./regras.js";
-import { comecarPartida, mostrarTelaNovoJogo, turnoDoComputador } from "./tela.js";
+import { pedirConfirmacao } from "./revisao.js";
+import { areaJogo, comecarPartida, mostrarTelaNovoJogo, turnoDoComputador } from "./tela.js";
 
 /** @typedef {import("./regras.js").Cor} Cor */
 /** @typedef {import("./niveis.js").NumeroDoNivel} NumeroDoNivel */
 /** @typedef {import("./personagens.js").Jogadores} Jogadores */
 /** @typedef {import("./personagens.js").ResumoParaPersonagens} ResumoParaPersonagens */
+/** @typedef {import("./computador.js").PartidaDoComputador} PartidaDoComputador */
+
+/**
+ * Uma partida que continua de uma posição pronta (o lance de um .sgf), em
+ * vez de começar do tabuleiro vazio.
+ * @typedef {object} Continuacao
+ * @property {number} lance De qual lance ela continua.
+ * @property {string} aviso O que se perde ao começar, para perguntar antes ("" = nada).
+ * @property {(computador: PartidaDoComputador | null) => void} aoComecar
+ * @property {() => void} aoVoltar
+ */
 
 // As duas cores, na ordem da tela.
 /** @type {readonly Cor[]} */
@@ -47,6 +59,10 @@ export const escolha = lerEscolha(lerTextoGuardado(CHAVE_ESCOLHA), app.jogadores
 
 // Tamanho escolhido na tela "Novo jogo", esperando a escolha dos jogadores.
 export let tamanhoEscolhido = 9;
+
+// De onde a partida continua; null = partida nova, do tabuleiro vazio.
+/** @type {Continuacao | null} */
+let continuacao = null;
 
 // Personagens animados: os 4 de cada cor na tela de escolha
 // (cor → Map de id → Personagem) e os 2 da partida (cor → Personagem).
@@ -95,18 +111,27 @@ export function jogadoresDaPartida() {
 // 1. Tela de escolha
 // ---------------------------------------------------------------------
 
-// Mostra a tela de escolha depois do clique num tamanho de tabuleiro.
-/** @param {number} tamanho */
-export function escolherJogadores(tamanho) {
+// Mostra a tela de escolha: depois do clique num tamanho de tabuleiro ou,
+// com "deOnde", para continuar de um lance de um arquivo (js/revisao.js).
+/**
+ * @param {number} tamanho
+ * @param {Continuacao | null} [deOnde]
+ */
+export function escolherJogadores(tamanho, deOnde = null) {
     tamanhoEscolhido = tamanho;
+    continuacao = deOnde;
     elemento("telaNovoJogo").hidden = true;
+    areaJogo.hidden = true;
     elemento("telaJogadores").hidden = false;
     mostrarNomes();
     atualizarEscolha();
     for (const opcoes of Object.values(opcoesNaEscolha)) {
         opcoes.forEach(personagem => personagem.continuar());
     }
-    campoDoNome(escolha.contraComputador ? escolha.suaCor : PRETO).focus();
+    // Abre do começo: no celular, vindo do fim de outra tela, "Contra quem
+    // jogar" ficaria escondido acima.
+    campoDoNome(escolha.contraComputador ? escolha.suaCor : PRETO).focus({ preventScroll: true });
+    window.scrollTo(0, 0);
 }
 
 // Põe nos campos os nomes do rascunho.
@@ -161,7 +186,7 @@ export function atualizarAdversario() {
     marcar("[data-nivel]", botao => Number(botao.dataset.nivel) === nivel);
     elemento("opcoesComputador").hidden = !contraComputador;
     elemento("textoNivel").textContent = `Nível ${nivel}: ${DESCRICAO_DO_NIVEL[nivel]}`;
-    elemento("textoTamanhoEscolhido").textContent = `Tabuleiro ${tamanhoEscolhido}x${tamanhoEscolhido}. ${contraComputador
+    elemento("textoTamanhoEscolhido").textContent = `Tabuleiro ${tamanhoEscolhido}x${tamanhoEscolhido}${continuacao === null ? "" : `, continuando do lance ${continuacao.lance} do arquivo`}. ${contraComputador
         ? "Digite o seu nome e escolha os personagens, a sua cor e o nível."
         : "Cada jogador digita o nome e escolhe um personagem."}`;
     for (const cor of CORES) {
@@ -214,21 +239,39 @@ export function atualizarEscolha() {
  * @param {string} id
  */
 export function aoEscolherPersonagem(cor, id) {
-    rascunhoAtual(escolha)[cor].personagem = id;
+    escolherPersonagem(escolha, cor, id);
     atualizarEscolha();
     opcoesNaEscolha[cor].get(id)?.reagir("escolhido");
 }
 
+// Botão "Começar a partida" (ou Enter no nome): pergunta antes, se for
+// perder a partida que estava aberta.
 export function aoComecarPartida() {
+    const aviso = continuacao?.aviso ?? "";
+    if (aviso === "") {
+        comecarComAEscolha();
+    } else {
+        pedirConfirmacao(aviso, comecarComAEscolha);
+    }
+}
+
+// Começa a partida com o que foi escolhido na tela.
+function comecarComAEscolha() {
     lerNomes();
     fecharEscolha();
+    escolha.clicados = [];
     const { contraComputador, suaCor, nivel } = escolha;
     const jogadores = structuredClone(rascunhoAtual(escolha));
     if (!contraComputador) {
         app.jogadores = jogadores;
     }
     guardarEscolha();
-    comecarPartida(tamanhoEscolhido, contraComputador ? { cor: outraCor(suaCor), nivel, jogadores } : null); // js/tela.js
+    const computador = contraComputador ? { cor: outraCor(suaCor), nivel, jogadores } : null;
+    if (continuacao === null) {
+        comecarPartida(tamanhoEscolhido, computador); // js/tela.js
+    } else {
+        continuacao.aoComecar(computador);
+    }
 }
 
 // Monta os botões dos personagens de cada cor e liga os eventos.
@@ -254,7 +297,12 @@ export function prepararEscolha() {
         // Enter no nome começa a partida.
         campoDoNome(cor).addEventListener("keydown", evento => {
             if (evento.key === "Enter") {
-                aoComecarPartida();
+                // Sem isto, o mesmo Enter clicaria no "Cancelar" da pergunta.
+                evento.preventDefault();
+                // A tecla mantida apertada não reabre a pergunta.
+                if (!evento.repeat) {
+                    aoComecarPartida();
+                }
             }
         });
     }
@@ -290,7 +338,11 @@ export function prepararEscolha() {
     elemento("botaoVoltarJogadores").addEventListener("click", () => {
         lerNomes();
         fecharEscolha();
-        mostrarTelaNovoJogo();
+        if (continuacao === null) {
+            mostrarTelaNovoJogo();
+        } else {
+            continuacao.aoVoltar();
+        }
     });
 }
 

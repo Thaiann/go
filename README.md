@@ -36,7 +36,7 @@ Jogo de Go (围棋, *wéiqí*) para duas pessoas no mesmo computador ou celular,
 - **Partida contra o Mestre**, liberada depois das lições: o jogador joga de Preto no 9x9, em dois níveis (aprendiz e de verdade), contra o mesmo motor do computador.
 - **Dica:** o Mestre destaca as pedras em questão e, no segundo clique, o ponto exato, explicando o porquê (capturar, salvar um grupo em atari, dar atari ou ocupar um canto vazio).
 - **Revisão de lances** com comentários do Mestre (capturas, ko, atari, auto-atari, capturas perdidas e grupos abandonados), que dá para ligar e desligar; as pedras de que ele fala ficam contornadas no tabuleiro. Dá para continuar jogando de qualquer ponto.
-- **Variações na revisão:** ao abrir um .sgf com variações, dá para trocar entre os caminhos (A, B, C...) e ler os comentários do arquivo. O jogo avisa se o arquivo repete uma posição (superko).
+- **Variações na revisão:** ao abrir um .sgf com variações, dá para trocar entre os caminhos (A, B, C...) e ler os comentários do arquivo. O jogo avisa se o arquivo repete uma posição (superko). De qualquer lance, dá para continuar jogando, com dois jogadores ou contra o computador.
 - **Página de regras** com 19 diagramas e o Mestre comentando os exemplos, e um resumo rápido durante a partida.
 - O Mestre é chinês e solta de vez em quando uma palavra em mandarim, sempre com a tradução logo depois ("Xiǎoxīn, cuidado!").
 - O Mestre só afirma o que as regras provam: não há IA de rede neural, e nada de palpites.
@@ -63,7 +63,7 @@ O jeito mais fácil é abrir https://thaiann.github.io/go/. Para rodar no seu co
 
 Não tem nenhuma etapa de build: é o mesmo jeito que ele está publicado no GitHub Pages.
 
-Os 366 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
+Os 389 testes automáticos ficam em `testes.html` (a versão publicada tem os dela: https://thaiann.github.io/go/testes.html): abra no navegador e veja todos em verde. Também dá para rodar sem abrir janela, com `powershell -File ferramentas/rodar-testes.ps1` (Chrome headless), e conferir os tipos com `powershell -File ferramentas/checar-tipos.ps1` (JSDoc + `@ts-check`, usando o TypeScript que já vem no VS Code, sem instalar nada).
 
 ## Como foi feito
 

@@ -853,7 +853,8 @@ export function aoConcordar(cor) {
 export function aoDesfazer() {
     mostrarResultadoDaAcao(comSom(() => {
         const motivo = desfazer(app.jogo);
-        if (motivo === "" && app.jogo.vez === corDaMaquina() && podeDesfazer(app.jogo)) {
+        // Quase sempre é um lance só, mas um .sgf pode ter dois seguidos da mesma cor.
+        while (motivo === "" && app.jogo.vez === corDaMaquina() && podeDesfazer(app.jogo)) {
             desfazer(app.jogo);
         }
         esquecerDiscordancia(app.partidaDoMestre ?? app.computador, app.jogo);

@@ -10,7 +10,7 @@
 import { trocarCores } from "./computador.js";
 import { NIVEIS } from "./niveis.js";
 import { lerJogadores } from "./personagens.js";
-import { BRANCO, PRETO } from "./regras.js";
+import { BRANCO, PRETO, outraCor } from "./regras.js";
 
 /** @typedef {import("./regras.js").Cor} Cor */
 /** @typedef {import("./niveis.js").NumeroDoNivel} NumeroDoNivel */
@@ -22,6 +22,7 @@ import { BRANCO, PRETO } from "./regras.js";
  * @property {Cor} suaCor A cor da pessoa contra o computador.
  * @property {NumeroDoNivel} nivel
  * @property {{ dois: Jogadores, computador: Jogadores }} rascunhos Nomes e personagens de cada modo; só valem quando a partida começa.
+ * @property {Cor[]} clicados As cores que trocaram de personagem em "Dois jogadores" e ainda não o levaram para o outro modo (não fica guardado).
  */
 
 /** @type {(valor: unknown) => valor is Cor} */
@@ -53,6 +54,7 @@ export function lerEscolha(texto, jogadores) {
             dois: structuredClone(jogadores),
             computador: guardada.jogadores ? lerJogadores(JSON.stringify(guardada.jogadores)) : structuredClone(jogadores),
         },
+        clicados: [],
     };
 }
 
@@ -70,8 +72,38 @@ export const escolhaEmTexto = ({ contraComputador, suaCor, nivel, rascunhos }) =
 export const rascunhoAtual = ({ contraComputador, rascunhos }) => contraComputador ? rascunhos.computador : rascunhos.dois;
 
 /**
+ * Põe um personagem numa cor. Se era o da outra cor, as duas trocam entre
+ * si: os dois jogadores nunca ficam com o mesmo.
+ * @param {Jogadores} jogadores Muda.
+ * @param {Cor} cor
+ * @param {string} id
+ */
+function porPersonagem(jogadores, cor, id) {
+    const outro = jogadores[outraCor(cor)];
+    if (outro.personagem === id) {
+        outro.personagem = jogadores[cor].personagem;
+    }
+    jogadores[cor].personagem = id;
+}
+
+/**
+ * Clique num personagem, no modo de agora.
+ * @param {Escolha} escolha Muda.
+ * @param {Cor} cor
+ * @param {string} id
+ */
+export function escolherPersonagem(escolha, cor, id) {
+    porPersonagem(rascunhoAtual(escolha), cor, id);
+    if (!escolha.contraComputador && !escolha.clicados.includes(cor)) {
+        escolha.clicados.push(cor);
+    }
+}
+
+/**
  * Troca entre dois jogadores e contra o computador. Se ainda não há nome
- * contra o computador, vale o que já foi digitado no outro modo.
+ * contra o computador, vale o que já foi digitado no outro modo. O
+ * personagem clicado em "Dois jogadores" vai junto com o dono dele; sem
+ * clique, fica o que já estava contra o computador.
  * @param {Escolha} escolha Muda.
  * @param {boolean} contraComputador
  */
@@ -80,6 +112,20 @@ export function trocarModo(escolha, contraComputador) {
     const { rascunhos: { dois, computador }, suaCor } = escolha;
     if (contraComputador) {
         computador[suaCor].nome ||= dois[suaCor].nome || dois[PRETO].nome;
+        // Quem é a pessoa entre os dois jogadores: a do mesmo nome; sem
+        // nome, a da cor escolhida, se clicou; senão, a de Preto, se clicou.
+        // Só com o clique do outro cartão, o personagem vai para o computador.
+        const { nome } = computador[suaCor];
+        /** @type {Cor[]} */
+        const cores = [suaCor, outraCor(suaCor)];
+        /** @type {Cor[]} */
+        const preferidas = [suaCor, PRETO];
+        const pessoa = cores.find(cor => nome !== "" && dois[cor].nome === nome)
+            ?? preferidas.find(cor => escolha.clicados.includes(cor)) ?? suaCor;
+        for (const cor of escolha.clicados) {
+            porPersonagem(computador, cor === pessoa ? suaCor : outraCor(suaCor), dois[cor].personagem);
+        }
+        escolha.clicados = [];
     }
 }
 

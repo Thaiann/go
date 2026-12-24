@@ -286,7 +286,8 @@ await teste("Página: jogar de um lance anterior, contra o computador, continua 
     naPagina({ jogo: partidaCom([4, 4], [2, 2]), computador: { cor: BRANCO, nivel: 1, jogadores: {}, discordou: false } }, async ({ app, clicar, texto }) => {
         clicar("botaoRevisar");
         clicar("botaoRevisaoVoltar");
-        await new Promise(resolver => setTimeout(resolver, 50));
+        // Mais que a pausa de 0,6 s antes do lance dele, com folga para pensar.
+        await new Promise(resolver => setTimeout(resolver, 1500));
         igual(app.jogo.lances.length, 1, "na revisão, o computador não joga");
         clicar("botaoJogarDaqui");
         igual(texto("textoConfirmar"), "Continuar jogando a partir do lance 1? O último lance da partida será apagado.", "aviso");
@@ -302,6 +303,7 @@ await teste("Página: num arquivo, jogar da variação vira a partida, e sem par
         tecla("ArrowDown");
         tecla("ArrowRight");
         clicar("botaoJogarDaqui");
+        clicar("botaoComecarPartida"); // "Quem vai jogar?", desde a 19b2
         igual(pegar("painelConfirmar").open, false, "não pergunta");
         igual(app.jogo.lances.length, 3, "a partida é a variação");
         igual(app.jogo.tabuleiro[6][2], BRANCO, "com o lance dela");
@@ -319,8 +321,11 @@ await teste("Página: com partida salva, a variação de um arquivo só a substi
         tecla("ArrowUp");
         igual(salvo(), antes, "trocar de variação não grava");
         clicar("botaoJogarDaqui");
+        clicar("botaoComecarPartida");
         igual(texto("textoConfirmar").includes("será substituída"), true, "pergunta");
         clicar("botaoConfirmarNao");
+        igual(pegar("telaJogadores").hidden, false, "Cancelar fica na escolha");
+        clicar("botaoVoltarJogadores");
         clicar("botaoSairRevisao");
         igual(app.jogo, null, "sair não deixa o arquivo como partida aberta");
         igual(pegar("avisoPartidaSalva").hidden, false, "a partida salva continua oferecida");

@@ -1105,6 +1105,12 @@ canvas.mestre {
     text-shadow: 2px 2px 0 var(--contorno);
 }
 
+/* Quebra em duas linhas antes de chegar à lua. */
+#textoTamanhoEscolhido {
+    max-width: 580px;
+    margin-inline: auto;
+}
+
 /* Na página de regras, o texto longo fica num painel escuro por cima da
    paisagem. */
 .paginaRegras {
