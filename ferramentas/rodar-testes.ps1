@@ -84,6 +84,7 @@ if (-not $So -and -not $Pesado) {
     [array]::Reverse($nomes)
     $fila = [Collections.Generic.Queue[string]]::new([string[]]($nomes + 'testes'))
     $rodando = @()
+    $perfis = @()
     $passaram = 0
     $falharam = 0
     $codigo = 0
@@ -101,6 +102,7 @@ if (-not $So -and -not $Pesado) {
             $filho = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput $arquivo `
                 -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -So $nome -Teto $resta"
             $null = $filho.Handle # sem isto, o ExitCode vem vazio
+            $perfis += Join-Path $env:TEMP "go-testes-chrome-$($filho.Id)"
             $rodando += [pscustomobject]@{ Nome = $nome; Processo = $filho; Arquivo = $arquivo }
         }
         Start-Sleep -Milliseconds 200
@@ -121,6 +123,8 @@ if (-not $So -and -not $Pesado) {
             $rodando = @($rodando | Where-Object { $_ -ne $parte })
         }
     }
+    # O navegador também pode ter demorado a soltar o perfil de uma parte.
+    $perfis | Where-Object { Test-Path -LiteralPath $_ } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Get-ChildItem $env:TEMP -Filter "go-testes-parte-$PID-*.txt" | Remove-Item -Force -ErrorAction SilentlyContinue
     Write-Output "Testes: $passaram passaram, $falharam falharam ($($nomes.Count + 1) arquivos)"
     exit $codigo
@@ -172,8 +176,9 @@ while ((Get-DoConsole 'resumo').Count -eq 0) {
 Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" |
     Where-Object { $_.CommandLine -and $_.CommandLine.Contains($perfil) } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-# O Chrome encerrado demora um pouco para soltar os arquivos do perfil.
-for ($i = 0; $i -lt 10 -and (Test-Path $perfil); $i++) {
+# O Chrome encerrado demora para soltar os arquivos do perfil, ainda mais
+# com a máquina ocupada (até 9 s).
+for ($i = 0; $i -lt 30 -and (Test-Path $perfil); $i++) {
     Start-Sleep -Milliseconds 300
     Remove-Item $perfil -Recurse -Force -ErrorAction SilentlyContinue
 }
